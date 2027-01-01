@@ -114,7 +114,7 @@ try {
   await wait(150);
   await goTo(was);
   await click('Plan', '.fit nav');
-  assert.match(await body(), /Move \d+ sessions clear of your night shifts\?.*The first, .* would go from|Move \d+ sessions clear of your night shifts\?.*would be skipped/);
+  assert.match(await body(), /Move \d+ sessions clear of your night shifts\?.*would move to another day that week/);
   await shot('nights-ask');
   await click('Move them');
   assert.doesNotMatch(await body(), /clear of your night shifts/);

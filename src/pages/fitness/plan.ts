@@ -331,11 +331,15 @@ export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<st
     const busy = [...all.filter(s => !inside.has(s.id) && !s.data.skipped).map(s => s.data.day), ...list.map(w => w.data.day)];
     const days = keepOff(group.map(s => s.data), off, busy, t);
     const changes = group.flatMap((s, i) => (days[i] === s.data.day ? [] : [{ id: s.id, data: days[i] ? { day: days[i]! } : { skipped: true } }]));
-    const first = clash[0], to = changes.find(c => c.id === first.id)!.data.day, lost = changes.filter(c => c.data.skipped).length;
+    const one = clash.length === 1 ? clash[0] : null, to = one && changes.find(c => c.id === one.id)!.data.day;
+    const lost = changes.filter(c => c.data.skipped).length, moved = changes.length - lost, many = (k: number) => `${k} ${k === 1 ? 'session' : 'sessions'}`;
     const on = (d: Day) => `${DOW[dowOf(d)]} ${+d.slice(8)}`;
+    const verb = moved ? 'Move' : 'Skip';
     out.push({
-      key: `nights:${clash.map(s => s.id).join(',')}`, title: clash.length === 1 ? `Move ${first.data.title} clear of your night shift?` : `Move ${clash.length} sessions clear of your night shifts?`,
-      why: `${to ? `${clash.length === 1 ? 'It' : `The first, ${first.data.title},`} would go from ${on(first.data.day)} to ${on(to)}.` : ''}${lost ? `${to ? ' ' : ''}${lost === 1 ? 'One has' : `${lost} have`} no free day that week and would be skipped.` : ''}`, yes: clash.length === 1 ? 'Move it' : 'Move them', changes,
+      key: `nights:${clash.map(s => s.id).join(',')}`, title: one ? `${verb} ${one.data.title} ${moved ? 'clear of' : 'around'} your night shift?` : `${verb} ${clash.length} sessions ${moved ? 'clear of' : 'around'} your night shifts?`,
+      why: to ? `It would go from ${on(one.data.day)} to ${on(to)}.${lost ? ' It takes the place of an easy run, which would be skipped.' : ''}`
+        : moved ? `${many(moved)} would move to another day that week.${lost ? ` ${many(lost)} would be skipped, as there is no free day left.` : ''}` : 'There is no other free day that week.',
+      yes: `${verb} ${one ? 'it' : 'them'}`, changes,
     });
   }
 
