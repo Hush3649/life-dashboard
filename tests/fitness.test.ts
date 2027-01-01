@@ -1,0 +1,187 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, expect, test } from 'vitest';
+import { collection, getRec, remove, wipeDevice, type Rec } from '../src/core/store';
+import { addDays, daysBetween, weekStart } from '../src/core/dates';
+import { importHevy, parseHevy, parseWhen, statusOf } from '../src/pages/fitness/hevy';
+import { buildPlan, learn, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
+import { outlook, reachedOn, slope, type Log } from '../src/pages/fitness/goals';
+import { knownFoods, logSleep, logSteps, logWeight, minutesBetween, onDay, oneRep, parseFood, parseTime, perWeek, sleeps, steps, weights, workouts, type Goal, type Plan, type Session, type Workout } from '../src/pages/fitness/data';
+
+beforeEach(wipeDevice);
+const T = '2027-03-10'; // a Wednesday
+let n = 0;
+const rec = <D,>(data: D, id = `r${++n}`): Rec<D> => ({ id, kind: '', data, createdAt: n, updatedAt: n, deletedAt: null });
+const work = (x: Partial<Workout>) => rec<Workout>({ title: '', sport: 'run', day: T, time: null, minutes: null, km: null, kcal: null, hr: null, notes: '', exercises: [], source: 'manual', ...x });
+const run = (day: string, km: number, minutes = km * 6) => work({ day, km, minutes });
+const lift = (day: string, name: string, kg: number, reps: number[]) => work({ day, sport: 'strength', exercises: [{ name, sets: reps.map(r => ({ kg, reps: r })) }] });
+const sess = (x: Partial<Session>) => rec<Session>({ plan: 'p', week: 1, day: T, time: null, title: 'Run', sport: 'run', effort: 'steady', note: '', km: null, minutes: null, exercises: [], done: false, skipped: false, ...x });
+const ask = (x: Partial<Ask>): Ask => ({ name: '', aim: 'run', start: '2027-03-08', end: null, weekdays: [1, 3, 6], time: null, raceKm: null, equipment: 'gym', ...x });
+
+const HEAD = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"';
+const CSV = `${HEAD}
+"Push, heavy","5 Feb 2027, 18:02","5 Feb 2027, 19:05","Felt ""good""","Bench Press (Barbell)",,"",0,"warmup",40,10,,,
+"Push, heavy","5 Feb 2027, 18:02","5 Feb 2027, 19:05","Felt ""good""","Bench Press (Barbell)",,"line one
+line two",1,"normal",80,6,,,8
+"Push, heavy","5 Feb 2027, 18:02","5 Feb 2027, 19:05","Felt ""good""","Plank",,"",0,"normal",,,,60,
+"Jog","6 Feb 2027, 08:00","6 Feb 2027, 08:30","","Treadmill",,"",0,"normal",,,5.01,1800,
+"Broken","nonsense","","","Squat",,"",0,"normal",1,1,,,`;
+
+test('Hevy export', () => {
+  const f = parseHevy(CSV);
+  expect(f.badRows).toBe(1);
+  expect(f.items).toHaveLength(2);
+  const [a, b] = f.items.map(i => i.data);
+  expect(a).toMatchObject({ title: 'Push, heavy', day: '2027-02-05', time: '18:02', minutes: 63, sport: 'strength', notes: 'Felt "good"' });
+  expect(a.exercises.map(e => [e.name, e.sets.length])).toEqual([['Bench Press (Barbell)', 2], ['Plank', 1]]);
+  expect(a.exercises[0].sets[0].warmup).toBe(true);
+  expect(b).toMatchObject({ sport: 'run', km: 5.01, minutes: 30 });
+  expect(importHevy(f)).toEqual({ added: 2, updated: 0 });
+  expect(f.items.map(statusOf)).toEqual(['same', 'same']);
+  // What was added here survives a changed file, and a deleted workout stays deleted.
+  workouts.patch(f.items[0].id, { kcal: 300 });
+  remove(f.items[1].id);
+  const again = parseHevy(CSV.replace('80,6', '82.5,6'));
+  expect(again.items.map(statusOf)).toEqual(['changed', 'deleted']);
+  expect(importHevy(again)).toEqual({ added: 0, updated: 1 });
+  expect(workouts.get(f.items[0].id)!.data).toMatchObject({ kcal: 300 });
+  expect(workouts.all).toHaveLength(1);
+  expect(getRec(f.items[0].id)!.dirty).toBe(1);
+  expect(() => parseHevy('a,b\n1,2')).toThrow(/not a Hevy/);
+  expect(parseHevy(CSV.replace('weight_kg', 'weight_lbs')).items[0].data.exercises[0].sets[1].kg).toBe(36.29);
+  expect(parseWhen('Mar 28, 2025, 5:29 PM')).toMatchObject({ day: '2025-03-28', time: '17:29' });
+  expect(parseWhen('2025-03-28 12:05:00')).toMatchObject({ day: '2025-03-28', time: '12:05' });
+  expect(parseWhen('28 Mar 2025, 12:05 AM')).toMatchObject({ time: '00:05' });
+});
+
+test('daily values keep one record a day and never mix with examples', () => {
+  logWeight(T, 80.04); logWeight(T, 79.6);
+  expect(weights.all.map(w => w.data.kg)).toEqual([79.6]);
+  expect(() => logWeight(T, 5)).toThrow();
+  collection('fit-steps').add({ day: T, steps: 1, source: 'manual' }, 'example:x');
+  logSteps(T, 9000);
+  expect(steps.all.map(s => s.id)).toEqual([`steps:${T}`]);
+  logSleep(T, { quality: 4 }); logSleep(T, { minutes: 450 });
+  expect(onDay(sleeps.all, T)!.data).toMatchObject({ quality: 4, minutes: 450 });
+  expect(minutesBetween('23:15', '07:00')).toBe(465);
+  expect(parseTime('1:45:00')).toBe(6300);
+  expect(parseTime('25:30')).toBe(1530);
+  expect(parseTime('x')).toBe(null);
+  expect(parseFood('Two eggs on toast 320 kcal')).toEqual({ name: 'Two eggs on toast', kcal: 320 });
+  const food = (name: string, kcal: number) => rec({ day: T, meal: 'Lunch' as const, name, kcal, protein: null, carbs: null, fat: null });
+  expect(knownFoods([food('Egg', 70), food('Rice', 200), food('egg', 80)]).map(f => f.kcal)).toEqual([80, 200]);
+  expect(perWeek([run(T, 5), run('2027-03-07', 3), run('2026-01-01', 9)], T, 2, w => w.km!).map(w => w.value)).toEqual([3, 5]);
+});
+
+test('running plans grow gently, taper and say when a date is too soon', () => {
+  const longs = longRuns(5, 30, 20);
+  for (let i = 1; i < longs.length; i++) expect(longs[i]).toBeLessThanOrEqual(Math.max(...longs.slice(0, i)) * 1.101);
+  const log = [0, 3, 7, 10, 14, 17, 21, 24].map(d => run(addDays(T, -d - 1), 6));
+  const f = learn(log, T);
+  expect(f.longestKm).toBe(6);
+  expect(f.weeklyKm).toBe(12);
+  const easy = buildPlan(ask({ raceKm: 10 }), f);
+  expect(easy.realistic).toBe(true);
+  expect(easy.weeks).toBe(weeksToRun(6, 10));
+  expect(easy.sessions.at(-1)).toMatchObject({ effort: 'race', km: 10 });
+  expect(easy.sessions.filter(s => s.effort === 'race')).toHaveLength(1);
+  const tight = buildPlan(ask({ raceKm: 21.1, end: '2027-04-18' }), f);
+  expect(tight.realistic).toBe(false);
+  expect(tight.sessions.at(-1)!.day).toBe('2027-04-18');
+  expect(tight.sessions.filter(s => daysBetween(s.day, '2027-04-18') === 1)).toHaveLength(0);
+  expect(tight.notes.join()).toMatch(/tight/);
+  // Weekly distance climbs by about a tenth at most.
+  const week = (w: number) => easy.sessions.filter(s => s.week === w && s.effort !== 'race').reduce((a, s) => a + s.km!, 0);
+  expect(week(1)).toBeLessThanOrEqual(12 * 1.1 + 1);
+  // Nobody is asked to do intervals in their first weeks of running.
+  const fresh = buildPlan(ask({ raceKm: 5 }), learn([], T));
+  expect(fresh.sessions.some(s => s.effort === 'hard')).toBe(false);
+  expect(fresh.sessions[0].km).toBeLessThanOrEqual(2);
+  for (const p of [easy, tight, fresh]) for (const s of p.sessions) expect(s.day >= '2027-03-08' && s.day <= p.end).toBe(true);
+});
+
+test('strength and mixed plans', () => {
+  const f = learn([lift(addDays(T, -2), 'Incline Bench Press (Dumbbell)', 30, [8])], T);
+  const p = buildPlan(ask({ aim: 'muscle', weekdays: [0, 1, 3, 5] }), f);
+  expect(p.weeks).toBe(12);
+  expect(p.sessions).toHaveLength(48);
+  expect(p.sessions[0].exercises[0].name).toBe('Incline Bench Press (Dumbbell)');
+  for (const s of p.sessions) expect(new Set(s.exercises.map(e => e.name)).size).toBe(s.exercises.length);
+  expect(p.sessions.find(s => s.week === 6)!.exercises[0].sets).toBe(2);
+  expect(buildPlan(ask({ aim: 'strength', weekdays: [0] }), f).sessions[0].exercises[0]).toMatchObject({ lo: 3, hi: 6 });
+  const mixed = buildPlan(ask({ aim: 'mixed', weekdays: [0, 2, 4, 6] }), f);
+  expect(new Set(mixed.sessions.map(s => s.sport))).toEqual(new Set(['run', 'strength']));
+  for (const s of buildPlan(ask({ aim: 'muscle', equipment: 'none' }), f).sessions) for (const e of s.exercises) expect(e.name).not.toMatch(/Barbell|Dumbbell|Machine|Cable/);
+});
+
+test('workouts tick sessions off', () => {
+  const mon = weekStart(T);
+  const a = sess({ day: mon, km: 5 }), b = sess({ day: addDays(mon, 2), km: 5 }), long = sess({ day: addDays(mon, 6), km: 12 });
+  const all = [a, b, long];
+  expect(matchSessions(all, [run(mon, 5)]).has(a.id)).toBe(true);
+  // One run ticks one session, and the exact day is preferred.
+  const m = matchSessions(all, [run(addDays(mon, 2), 5)]);
+  expect([...m.keys()]).toEqual([b.id]);
+  expect([...matchSessions(all, [run(addDays(mon, 3), 5)]).keys()]).toEqual([b.id]);
+  expect(matchSessions(all, [run(addDays(mon, 6), 4)]).size).toBe(0);
+  expect(matchSessions([sess({ day: mon })], [run(addDays(mon, -1), 5)]).size).toBe(0);
+  expect(matchSessions([sess({ day: mon, sport: 'strength' })], [run(mon, 5)]).size).toBe(0);
+  expect(matchSessions([sess({ day: mon, noMatch: true })], [run(mon, 5)]).size).toBe(0);
+});
+
+test('weights to lift follow what was lifted', () => {
+  const e = { name: 'Squat (Barbell)', sets: 3, lo: 6, hi: 10 };
+  const at = (kg: number, reps: number[], d = -2) => lift(addDays(T, d), 'Squat (Barbell)', kg, reps);
+  expect(nextLoad(e, []).kg).toBe(null);
+  expect(nextLoad(e, [at(80, [10, 10, 10])]).kg).toBe(82.5);
+  expect(nextLoad(e, [at(80, [10, 8, 7])]).kg).toBe(80);
+  expect(nextLoad(e, [at(80, [6, 5, 5]), at(80, [5, 5, 5], -5)]).kg).toBe(72.5);
+  expect(nextLoad(e, [at(100, [3, 3])]).kg).toBe(80);
+  expect(oneRep({ kg: 100, reps: 1 })).toBe(100);
+  expect(oneRep({ kg: 50, reps: 20 })).toBe(0);
+});
+
+test('plan suggestions', () => {
+  const mon = weekStart(T);
+  const plan = rec<Plan>({ name: 'P', aim: 'run', start: addDays(mon, -28), end: addDays(mon, 27), raceKm: null, fixedEnd: false, weekdays: [0, 3], time: null, onCalendar: true, remind: true, notes: [] }, 'p');
+  const tips = (s: Rec<Session>[], l: Rec<Workout>[] = [], sl: Rec<any>[] = []) => tipsFor(plan, s, matchSessions(s, l), l, sl, T);
+  const missed = sess({ day: mon });
+  expect(tips([missed])[0]).toMatchObject({ key: `move:${missed.id}`, changes: [{ data: { day: T } }] });
+  expect(tips([missed, sess({ day: T })])[0].changes[0].data.day).toBe(addDays(T, 1));
+  const bad = [sess({ day: addDays(mon, -7) }), sess({ day: addDays(mon, -4) }), sess({ day: addDays(mon, 4) })];
+  const hold = tips(bad).find(x => x.key.startsWith('hold'))!;
+  expect(hold.changes).toHaveLength(3);
+  plan.data.fixedEnd = true;
+  expect(tips(bad).some(x => x.key.startsWith('trim'))).toBe(true);
+  const hard = sess({ effort: 'hard', km: 10 });
+  expect(tips([hard], [], [rec({ day: T, minutes: 300, quality: 3 })])[0].changes[0].data.km).toBe(7);
+  expect(tips([hard], [], [rec({ day: T, minutes: 420, quality: 3 })])).toEqual([]);
+  // Mondays never happen, Tuesdays do.
+  const habit = [1, 2, 3, 4].flatMap(w => [sess({ day: addDays(mon, -7 * w) }), sess({ day: addDays(mon, 3 - 7 * w), done: true })]).concat(sess({ day: addDays(mon, 7) }));
+  const tue = [1, 2, 3, 4].map(w => run(addDays(mon, 1 - 7 * w), 4));
+  plan.data.reviewed = mon;
+  expect(tips(habit, tue).at(-1)).toMatchObject({ title: 'Swap Mon for Tue?', changes: [{ data: { day: addDays(mon, 8) } }] });
+});
+
+test('goals: reached, and realistic dates', () => {
+  const log = (x: Partial<Log>): Log => ({ workouts: [], weights: [], steps: [], sleeps: [], ...x });
+  const goal = (x: Partial<Goal>): Goal => ({ title: '', type: 'weight', target: 75, start: 80, startDay: addDays(T, -30), by: null, doneDay: null, ...x });
+  const w = (d: number, kg: number) => rec({ day: addDays(T, d), kg, source: 'manual' as const });
+  expect(reachedOn(goal({}), log({ weights: [w(-9, 76), w(-5, 74.9), w(-1, 76)] }), T)).toBe(addDays(T, -5));
+  expect(reachedOn(goal({ target: 85 }), log({ weights: [w(-9, 84)] }), T)).toBe(null);
+  // A target that was met before the goal was set does not count.
+  expect(reachedOn(goal({}), log({ weights: [w(-40, 70), w(-1, 80)] }), T)).toBe(null);
+  const squat = goal({ type: 'lift', exercise: 'Squat', target: 100, start: 90 });
+  expect(reachedOn(squat, log({ workouts: [lift(T, 'Squat', 97.5, [5])] }), T)).toBe(null); // an estimate is not a lift
+  expect(reachedOn(squat, log({ workouts: [lift(T, 'squat', 100, [1])] }), T)).toBe(T);
+  const five = goal({ type: 'pace', km: 5, target: 1500, start: 1600 });
+  expect(reachedOn(five, log({ workouts: [run(T, 4, 15)] }), T)).toBe(null);
+  expect(reachedOn(five, log({ workouts: [run(T, 5.02, 25)] }), T)).toBe(T);
+  const losing = Array.from({ length: 15 }, (_, i) => w(-28 + 2 * i, 82 - i * 0.1));
+  expect(slope(losing.map(r => ({ day: r.data.day, value: r.data.kg })))).toBeCloseTo(-0.35);
+  const soon = outlook(goal({ by: addDays(T, 14) }), log({ weights: losing }), T);
+  expect(soon.tone).toBe('warn');
+  expect(outlook(goal({ by: addDays(T, 300) }), log({ weights: losing }), T).tone).toBe('good');
+  const avg = goal({ type: 'steps', target: 8000, start: null });
+  expect(reachedOn(avg, log({ steps: [1, 2, 3, 4, 5].map(d => rec({ day: addDays(T, -d), steps: 9000, source: 'manual' as const })) }), T)).toBe(T);
+  expect(reachedOn(avg, log({ steps: [1, 2].map(d => rec({ day: addDays(T, -d), steps: 9000, source: 'manual' as const })) }), T)).toBe(null);
+});
