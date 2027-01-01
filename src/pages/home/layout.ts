@@ -1,0 +1,81 @@
+/** Where each card goes. Columns are packed from the top, so no gaps are left between cards. */
+import type { HomeSpot } from '../../core/settings';
+
+export const GAP = 18;
+export const MIN_WIDTH = 340;
+export const columnsFor = (width: number) => Math.max(1, Math.min(4, Math.floor((width + GAP) / (MIN_WIDTH + GAP))));
+
+export interface Box { id: string; /** Columns wide. */ size: number; /** Left out, it goes to the shortest column. */ col?: number; h: number }
+export interface Place { id: string; col: number; size: number; top: number; h: number }
+
+export const arrange = (boxes: readonly Box[], cols: number, gap = GAP): Place[] => {
+  const bottoms = Array<number>(cols).fill(0);
+  const last = Array<Place | null>(cols).fill(null);
+  return boxes.map(b => {
+    const size = Math.min(b.size, cols);
+    const topAt = (c: number) => Math.max(...bottoms.slice(c, c + size));
+    let col = b.col !== undefined && b.col + size <= cols ? b.col : -1;
+    if (col < 0) for (let c = col = 0; c + size <= cols; c++) if (topAt(c) < topAt(col)) col = c;
+    const top = topAt(col);
+    // A wide card under columns of different lengths would leave a hole. The card above grows to fill it.
+    for (let c = col; c < col + size; c++) {
+      const up = last[c];
+      if (!up || bottoms[c] >= top || up.col < col || up.col + up.size > col + size) continue;
+      if (last.slice(up.col, up.col + up.size).some(x => x !== up)) continue;
+      up.h += top - bottoms[c];
+      for (let k = up.col; k < up.col + up.size; k++) bottoms[k] = top;
+    }
+    const place: Place = { id: b.id, col, size, top, h: b.h };
+    for (let c = col; c < col + size; c++) { bottoms[c] = top + b.h + gap; last[c] = place; }
+    return place;
+  });
+};
+export const heightOf = (places: readonly Place[]) => places.reduce((m, p) => Math.max(m, p.top + p.h), 0);
+
+/** The order and column that put `card` nearest to a point, given the top left corner it is held at. `step` is one column with its gap. */
+export const nearest = (rest: readonly Box[], card: Box, cols: number, step: number, x: number, y: number): Box[] => {
+  const size = Math.min(card.size, cols);
+  let best: Box[] = [...rest, card], off = Infinity;
+  for (let i = 0; i <= rest.length; i++) for (let col = 0; col + size <= cols; col++) {
+    const order = [...rest.slice(0, i), { ...card, col }, ...rest.slice(i)];
+    const p = arrange(order, cols)[i];
+    const d = Math.hypot(p.col * step - x, p.top - y);
+    if (d < off - 0.5) { off = d; best = order; }
+  }
+  return best;
+};
+
+export type Way = 'up' | 'down' | 'left' | 'right' | 'top';
+/** One step for the keyboard and the menu. Nothing comes back when there is nowhere to go. */
+export const nudge = (boxes: readonly Box[], id: string, way: Way, cols: number): Box[] | null => {
+  const places = arrange(boxes, cols), me = places.find(p => p.id === id);
+  if (!me) return null;
+  const list = boxes.map(b => ({ ...b, col: places.find(p => p.id === b.id)!.col }));
+  const at = list.findIndex(b => b.id === id), card = list[at], rest = list.filter(b => b.id !== id);
+  if (way === 'left' || way === 'right') {
+    const col = me.col + (way === 'left' ? -1 : 1);
+    return col < 0 || col + me.size > cols ? null : nearest(rest, { ...card, col }, cols, 1e5, col * 1e5, me.top);
+  }
+  const shares = (b: Box) => b.col! < me.col + me.size && b.col! + Math.min(b.size, cols) > me.col;
+  if (way === 'top') return rest.slice(0, at).some(shares) ? [card, ...rest] : null;
+  const over = way === 'up' ? rest.slice(0, at).findLastIndex(shares) : rest.findIndex((b, i) => i >= at && shares(b));
+  if (over < 0) return null;
+  const to = way === 'up' ? over : over + 1;
+  return [...rest.slice(0, to), card, ...rest.slice(to)];
+};
+
+/** What to keep after a move: the order from top to bottom, and every card's column on a screen this wide. */
+export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly HomeSpot[]): HomeSpot[] => {
+  const was = new Map(old.map(s => [s.id, s]));
+  // On one column the order is all there is to know.
+  const now: HomeSpot[] = (cols === 1 ? arrange(boxes, 1) : arrange(boxes, cols).sort((a, b) => a.top - b.top || a.col - b.col))
+    .map(p => ({ ...was.get(p.id), id: p.id, ...(cols > 1 ? { at: { ...was.get(p.id)?.at, [cols]: p.col } } : {}) }));
+  // A card with nothing to show today keeps its place, after the one it used to follow.
+  old.forEach((s, i) => { if (!now.some(n => n.id === s.id)) now.splice(i ? now.findIndex(n => n.id === old[i - 1].id) + 1 : 0, 0, s); });
+  return now;
+};
+/** Saved cards that still exist, then the ones that come with the app and were not taken off. */
+export const spotsNow = (saved: readonly HomeSpot[], off: readonly string[], known: (id: string) => boolean, standard: readonly string[]): HomeSpot[] => {
+  const kept = saved.filter((s, i) => known(s.id) && saved.findIndex(x => x.id === s.id) === i);
+  return [...kept, ...standard.filter(id => !off.includes(id) && !kept.some(s => s.id === id)).map(id => ({ id }))];
+};

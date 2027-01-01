@@ -4,9 +4,10 @@ import { allPages, definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, addMonths, daysBetween, describeRepeat, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, relative, today, weekStart, type Day } from '../../core/dates';
-import { clearFocus, route } from '../../core/nav';
+import { clearFocus, go, route } from '../../core/nav';
 import { setSetting, setting } from '../../core/settings';
 import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, Tile, toastDeleted, Toggle } from '../../core/ui';
+import { adding } from '../../shell/adding';
 import { linkOn } from '../connections/data';
 import { blankEvent, eventDates, events, googleDates, googleEvents, type CalEvent, type GoogleEvent } from './data';
 import { GoogleEditor } from './Google';
@@ -60,7 +61,7 @@ const EventEditor = ({ id, start, close }: { id?: string; start: CalEvent; close
 
 type Open = (it: FeedItem) => void;
 const Line = ({ it, open }: { it: FeedItem; open: Open }) => (
-  <li class={`line ${it.done ? 'done' : ''}`} data-type={typeOf(it)}>
+  <li class={`line ${it.done ? 'done' : ''}`} data-type={typeOf(it)} data-rec={it.id}>
     {it.toggle ? <input type="checkbox" class="tick" aria-label={`Done: ${it.title}`} checked={!!it.done} onChange={it.toggle} /> : <Tile page={it.page.id} icon={it.page.icon} size={16} />}
     <button type="button" onClick={() => open(it)}>
       <span>{it.title}</span>
@@ -132,15 +133,22 @@ const Page = () => {
     setDay(next);
     setTimeout(() => document.querySelector<HTMLElement>(`[data-day="${next}"]`)?.focus(), 0);
   };
+  const ticked = (it: FeedItem) => (it.toggle ? [{ label: it.done ? 'Mark not done' : 'Mark done', icon: 'check', run: it.toggle }] : []);
+  const itemMenu = (e: MouseEvent, it: FeedItem) => openMenu(e, [{ label: 'Open', icon: 'pencil', run: () => open(it) }, ...ticked(it), ...(it.page.id === 'calendar' ? [] : [{ label: `Show in ${it.page.title}`, icon: 'arrow-up-right', run: () => (it.open ? it.open() : go(it.page.id, it.id)) }])], it.title);
+  const dayMenu = (e: MouseEvent, d: Day) => openMenu(e, [
+    { label: 'New event', icon: 'plus', run: () => setEdit({ start: blankEvent(d) }) },
+    ...allPages().filter(p => p.addOnDay).map(p => ({ label: `New ${p.addOnDay!.label.toLowerCase()}`, icon: p.icon, run: () => { adding.value = { label: `${p.addOnDay!.label} on ${fmtShort(d)}`, run: text => p.addOnDay!.run(text, d) }; } })),
+    { label: 'Show this day', icon: 'calendar', line: true, run: () => setDay(d) },
+  ], fmtLong(d));
   const Cell = ({ d }: { d: Day }) => {
     const items = map.get(d) ?? [];
     const room = view === 'month' ? 3 : 12;
     return (
-      <div key={d} class={`cell ${d === t ? 'today' : ''} ${d === day ? 'picked' : ''} ${view === 'month' && d.slice(0, 7) !== day.slice(0, 7) ? 'out' : ''}`}>
+      <div key={d} class={`cell ${d === t ? 'today' : ''} ${d === day ? 'picked' : ''} ${view === 'month' && d.slice(0, 7) !== day.slice(0, 7) ? 'out' : ''}`} onContextMenu={e => dayMenu(e, d)}>
         <button type="button" class="cell-day" data-day={d} tabIndex={d === day ? 0 : -1} aria-pressed={d === day} aria-label={`${fmtLong(d)}, ${items.length || 'no'} ${items.length === 1 ? 'item' : 'items'}`} onClick={() => setDay(d)} onDblClick={() => setEdit({ start: blankEvent(d) })}>
           <b>{view === 'week' && <i>{fmtWeekday(d)}</i>}{fromDay(d).getDate()}</b></button>
         {/* Tab goes to the day, whose items are listed beside the month. These are for the mouse and for touch. */}
-        {items.slice(0, room).map(i => <button type="button" tabIndex={-1} class={`pip ${i.done ? 'done' : ''}`} data-type={typeOf(i)} title={`${i.title} (${TYPES[typeOf(i)]})`} key={`${i.page.id}${i.id}${i.day}`} onClick={() => { if (view === 'week' || d.slice(0, 7) === day.slice(0, 7)) setDay(d); open(i); }}>{i.time && <em>{i.time}</em>}{i.title}</button>)}
+        {items.slice(0, room).map(i => <button type="button" tabIndex={-1} class={`pip ${i.done ? 'done' : ''}`} data-type={typeOf(i)} title={`${i.title} (${TYPES[typeOf(i)]})`} key={`${i.page.id}${i.id}${i.day}`} data-rec={i.id} onContextMenu={e => itemMenu(e, i)} onClick={() => { if (view === 'week' || d.slice(0, 7) === day.slice(0, 7)) setDay(d); open(i); }}>{i.time && <em>{i.time}</em>}{i.title}</button>)}
         {items.length > room && <span class="pip more">{items.length - room} more</span>}
       </div>
     );

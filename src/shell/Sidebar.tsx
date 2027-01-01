@@ -5,6 +5,8 @@ import { go, route } from '../core/nav';
 import { tintOf } from '../core/looks';
 import { Icon } from '../core/icons';
 import { openMenu, Tile, useSortable, type MenuItem } from '../core/ui';
+import { useDragOut } from '../core/drag';
+import { homeItem } from '../pages/home/cards';
 import { searchOpen } from './Search';
 
 export const toggleStar = (id: string) => {
@@ -14,14 +16,15 @@ export const toggleStar = (id: string) => {
 export const tabMenu = (p: PageDef): MenuItem[] => {
   const pins = currentPins();
   return [
-    { label: setting('starred').includes(p.id) ? 'Remove star' : 'Star', run: () => toggleStar(p.id) },
-    { label: 'Open on start', off: setting('startPage') === p.id, run: () => setSetting('startPage', p.id) },
+    ...(p.id === 'home' ? [] : [homeItem(`page:${p.id}`)]),
+    { label: setting('starred').includes(p.id) ? 'Remove star' : 'Star', icon: 'star', run: () => toggleStar(p.id) },
+    { label: 'Open on start', icon: 'flag', off: setting('startPage') === p.id, run: () => setSetting('startPage', p.id) },
     {
-      label: 'Pin to the top, and the phone bar', off: pins.includes(p.id),
+      label: 'Pin to the top, and the phone bar', icon: 'map-pin', off: pins.includes(p.id),
       children: pins.map((old, i) => ({ label: `Swap with ${getPage(old)!.title}`, run: () => setSetting('pins', pins.map((x, j) => (j === i ? p.id : x))) })),
     },
     {
-      label: 'Move to group',
+      label: 'Move to group', icon: 'sidebar',
       children: GROUPS.filter(g => !currentLayout().find(l => l.id === g.id)!.tabs.includes(p.id)).map(g => ({ label: g.name, run: () => moveTab(p.id, g.id, 999) })),
     },
   ];
@@ -36,7 +39,7 @@ const Go = ({ p, done, plain }: { p: PageDef; done?: () => void; plain?: boolean
 const Tab = ({ p, sortable, done }: { p: PageDef; sortable?: boolean; done?: () => void }) => {
   const starred = setting('starred').includes(p.id);
   return (
-    <div class="tab" style={{ '--tint': tintOf(p.id) }} data-sort-id={sortable ? p.id : undefined} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}>
+    <div class="tab" style={{ '--tint': tintOf(p.id) }} data-sort-id={sortable ? p.id : undefined} data-out={`page:${p.id}`} data-out-name={p.title} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}>
       <Go p={p} done={done} />
       <button type="button" class="tab-star" data-no-drag aria-label={starred ? `Remove star from ${p.title}` : `Star ${p.title}`} aria-pressed={starred} onClick={() => toggleStar(p.id)}><Icon of={starred ? 'starred' : 'star'} size={14} /></button>
       {sortable && <span class="tab-grip" data-grip aria-hidden="true"><Icon of="grip" size={16} /></span>}
@@ -62,7 +65,7 @@ export const Tabs = ({ done }: { done?: () => void }) => {
   const flip = (id: string) => setSetting('closedGroups', closed.includes(id) ? closed.filter(x => x !== id) : [...closed, id]);
   const Group = ({ id, name, tabs, sortable }: { id: string; name: string; tabs: PageDef[]; sortable: boolean }) => (
     <section class="tab-group">
-      <button type="button" class="group-head" aria-expanded={!closed.includes(id)} onClick={() => flip(id)}><span>{name}</span><Icon of={closed.includes(id) ? 'right' : 'down'} size={14} /></button>
+      <button type="button" class="group-head" data-out={id === 'starred' ? undefined : `group:${id}`} data-out-name={name} aria-expanded={!closed.includes(id)} onClick={() => flip(id)}><span>{name}</span><Icon of={closed.includes(id) ? 'right' : 'down'} size={14} /></button>
       {!closed.includes(id) && <div data-sort-list={sortable ? id : undefined}>{tabs.map(p => <Tab key={p.id} p={p} sortable={sortable} done={done} />)}</div>}
     </section>
   );
@@ -75,16 +78,16 @@ export const Tabs = ({ done }: { done?: () => void }) => {
 };
 
 export const Sidebar = () => {
-  const slim = setting('sidebar') === 'slim', pins = currentPins();
+  const slim = setting('sidebar') === 'slim', pins = currentPins(), out = useDragOut();
   return (
-    <aside class={`sidebar ${slim ? 'slim' : ''}`} aria-label="Pages">
+    <aside class={`sidebar ${slim ? 'slim' : ''}`} aria-label="Pages" ref={out}>
       <div class="side-top">
         <button type="button" class="side-search" aria-label="Search" onClick={() => { searchOpen.value = true; }}><Icon of="search" size={18} /><span>Search</span><kbd>Ctrl F</kbd></button>
         <button type="button" class="icon-btn" aria-label={slim ? 'Open the sidebar' : 'Shrink the sidebar'} onClick={() => setSetting('sidebar', slim ? 'full' : 'slim')}><Icon of="sidebar" /></button>
       </div>
-      <div class="pins">{pins.map(id => { const p = getPage(id)!; return <div class="pin" key={id} style={{ '--tint': tintOf(id) }} data-sort-id={id} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}><Go p={p} /></div>; })}</div>
+      <div class="pins">{pins.map(id => { const p = getPage(id)!; return <div class="pin" key={id} style={{ '--tint': tintOf(id) }} data-sort-id={id} data-out={`page:${id}`} data-out-name={p.title} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}><Go p={p} /></div>; })}</div>
       <Tabs />
-      <div class="side-foot">{allPages().filter(p => p.group === 'system' && !pins.includes(p.id)).map(p => <div key={p.id} data-sort-id={p.id}><Go p={p} plain /></div>)}</div>
+      <div class="side-foot">{allPages().filter(p => p.group === 'system' && !pins.includes(p.id)).map(p => <div key={p.id} data-sort-id={p.id} data-out={`page:${p.id}`} data-out-name={p.title} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}><Go p={p} plain /></div>)}</div>
     </aside>
   );
 };
