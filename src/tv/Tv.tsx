@@ -60,7 +60,7 @@ const Lists = ({ parts }: { parts: string[] }) => {
   const at = now.value, t = today.value, late = (due: Day | null) => !!due && due <= t;
   const tasks = [...openTodos()].sort((a, b) => +late(b.data.due) - +late(a.data.due) || +!!b.data.starred - +!!a.data.starred || byOrder(a, b));
   return <div class="tv-lists">
-    {parts.includes('todo') && <section class="card"><h2><Icon of="todo" />To do</h2><Some of={tasks} max={7} none="All done" each={r => <li key={r.id} style={{ '--tint': 'var(--purple)' }}><i /><span>{r.data.text}{r.data.due && <small class={late(r.data.due) ? 'late' : ''}>{r.data.due === t ? 'Today' : fmtShort(r.data.due)}</small>}</span></li>} /></section>}
+    {parts.includes('todo') && <section class="card"><h2><Icon of="todo" />To do</h2><Some of={tasks} max={7} none="All done" each={r => <li key={r.id} style={{ '--tint': 'var(--purple)' }}><i /><div><span>{r.data.text}</span>{r.data.due && <small class={late(r.data.due) ? 'late' : ''}>{r.data.due === t ? 'Today' : fmtShort(r.data.due)}</small>}</div></li>} /></section>}
     {parts.includes('shopping') && <section class="card"><h2><Icon of="shopping-basket" />Shopping</h2><Some of={toBuy()} max={9} none="Nothing to buy" each={r => <li key={r.id} style={{ '--tint': 'var(--green)' }}><i /><span>{r.data.text}</span></li>} /></section>}
     {parts.includes('countdowns') && <section class="card tv-count"><h2><Icon of="hourglass" />Countdowns</h2><Some of={countdownsAhead(at)} max={6} none="Nothing to count down to" each={({ r, s }) => {
       const n = daysBetween(toDay(new Date(at)), s.day);

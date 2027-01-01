@@ -101,12 +101,14 @@ try {
   await until(phone, () => [...document.querySelectorAll('button')].some(b => b.textContent === 'Add a TV'));
   await click(phone, 'Add a TV');
   await phone.type('.add-tv input', '999999');
+  await until(phone, () => !document.querySelector('.add-tv .primary').disabled);
   await click(phone, 'Connect the TV');
   await until(phone, () => /That code is not right/.test(document.body.innerText));
   await phone.$eval('.add-tv input', e => e.select());
   await phone.type('.add-tv input', `${code.slice(0, 3)} ${code.slice(3)}`);
   await phone.evaluate(() => [...document.querySelectorAll('.add-tv .toggle')].filter(t => /To do|Shopping/.test(t.textContent)).forEach(t => t.querySelector('input').click()));
   await shot(phone, 'phone-add');
+  await until(phone, () => !document.querySelector('.add-tv .primary').disabled);
   await click(phone, 'Connect the TV');
   await until(phone, () => /Shows calendar and shifts, to do list/.test(document.body.innerText));
 
@@ -124,6 +126,7 @@ try {
   await tv.keyboard.press('ArrowRight');
   await tv.waitForSelector('.tv-lists');
   assert.match(await text(tv, '.tv-lists'), /Renew library books Today .*Coffee beans.*days Mum’s birthday/);
+  assert(await tv.$eval('.tv-lists .late', e => e.getBoundingClientRect().bottom <= e.closest('li').getBoundingClientRect().bottom && !!document.elementsFromPoint(e.getBoundingClientRect().x + 5, e.getBoundingClientRect().y + 5).includes(e)), 'the due day can be seen');
   await fits(tv, 'lists'); await shot(tv, 'tv-lists');
 
   // Hiding leaves the time and weather, and lasts through a reload. Nothing personal is kept on the television.
