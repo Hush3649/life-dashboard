@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, test } from 'vitest';
 import { collection, getRec, remove, wipeDevice, type Rec } from '../src/core/store';
 import { addDays, daysBetween, weekStart } from '../src/core/dates';
 import { importHevy, parseHevy, parseWhen, statusOf } from '../src/pages/fitness/hevy';
-import { buildPlan, changeOf, learn, moveDays, restOf, toCome, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
+import { isNight, offDays, offFrom, type Off } from '../src/pages/fitness/nights';
+import { addRun } from '../src/briefing/data';
+import { buildPlan, changeOf, clearOf, keepOff, learn, moveDays, restOf, toCome, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
 import { outlook, reachedOn, slope, type Log } from '../src/pages/fitness/goals';
 import { encodeLine } from '../supabase/functions/links/fit.ts';
 import { burnFor, forecasts, meets, needFor, resting, usual, weeklyAim, type Facts } from '../src/pages/fitness/energy';
@@ -275,5 +277,45 @@ describe('changing a plan under way', () => {
   it('counts only what is still to come', () => {
     const l = [sess({ day: '2027-03-09' }), sess({ day: T, done: true }), sess({ day: T, skipped: true }), sess({ day: '2027-03-12' })];
     expect(toCome(l, new Map(), T)).toEqual([l[3]]);
+  });
+});
+
+describe('night shifts', () => {
+  const night = (day: string, more = {}) => ({ title: 'Night shift', day, endDay: addDays(day, 1), time: '19:00', endTime: '07:00', ...more });
+  const off: Off = offFrom([night('2027-03-11'), night('2027-03-12')]); // Thursday and Friday
+  it('tells nights from other shifts', () => {
+    expect(isNight(night(T, { title: 'Work' }))).toBe(true);
+    expect(isNight({ title: 'Work', day: T, time: '00:00', endTime: '08:00' })).toBe(true);
+    expect(isNight(night(T, { title: 'Late shift', time: '14:00', endTime: '00:30' }))).toBe(false);
+    expect(isNight({ title: 'Early shift', day: T, time: '06:00', endTime: '14:00' })).toBe(false);
+    expect(isNight(night(T, { title: 'On call', time: '09:00', endTime: '09:00' }))).toBe(false);
+  });
+  it('keeps a run of nights and the day it finishes free', () => {
+    expect([...off]).toEqual([['2027-03-11', 'night'], ['2027-03-12', 'night'], ['2027-03-13', 'rest']]);
+    expect([...offFrom([{ title: 'Nights', day: '2027-03-11', endDay: '2027-03-12' }])]).toEqual([...off]);
+    expect([...offFrom([{ title: 'Work', day: T, time: '00:00', endTime: '08:00' }])]).toEqual([[T, 'rest']]);
+  });
+  it('reads shifts from the calendar, repeats included', () => {
+    addRun({ name: 'Night shift', first: '2027-03-01', start: '20:00', end: '08:00', days: 2, every: 8 });
+    addRun({ name: 'Day shift', first: '2027-03-05', start: '08:00', end: '20:00', days: 2, every: 8 });
+    expect([...offDays(T, '2027-03-16').keys()].filter(d => d >= T).sort()).toEqual(['2027-03-10', '2027-03-11']);
+  });
+  it('moves to the nearest free day of the week, and drops the easy run before the long one', () => {
+    expect(keepOff([sess({ day: '2027-03-11', effort: 'hard' }).data], off, [T], T)).toEqual(['2027-03-14']);
+    expect(keepOff([sess({ day: '2027-03-13', effort: 'long' }), sess({ day: '2027-03-14', effort: 'easy' })].map(s => s.data), off, [T], T)).toEqual(['2027-03-14', null]);
+    expect(keepOff([sess({ day: '2027-03-12' }).data], off, [T, '2027-03-14'], T)).toEqual([null]);
+  });
+  it('builds a plan around a shift pattern', () => {
+    const all = offFrom(Array.from({ length: 12 }, (_, i) => night(addDays('2027-03-08', i * 8))));
+    const b = clearOf(buildPlan(ask({ end: '2027-05-16', raceKm: 10 }), learn([], T)), all, [], '2027-03-08');
+    expect(b.sessions.filter(s => all.has(s.day) && s.effort !== 'race')).toEqual([]);
+    expect(new Set(b.sessions.map(s => s.day)).size).toBe(b.sessions.length);
+    expect(b.notes.join()).toMatch(/Keeps your night shifts/);
+  });
+  it('offers to move sessions when shifts turn up later, once', () => {
+    const plan = rec<Plan>({ name: 'P', aim: 'run', start: T, end: '2027-04-10', raceKm: null, fixedEnd: false, weekdays: [3], time: null, onCalendar: false, remind: false, notes: [] }, 'p');
+    const l = [sess({ day: '2027-03-11', title: 'Easy run' })], tips = (p: Rec<Plan>) => tipsFor(p, l, new Map(), [], [], T, off);
+    expect(tips(plan)).toMatchObject([{ title: 'Move Easy run clear of your night shift?', why: 'It would go from Thu 11 to Wed 10.', changes: [{ id: l[0].id, data: { day: T } }] }]);
+    expect(tips({ ...plan, data: { ...plan.data, aside: [tips(plan)[0].key] } })).toEqual([]);
   });
 });

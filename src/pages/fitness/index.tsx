@@ -18,7 +18,8 @@ import { addExamples, exampleRecords, removeExamples } from './examples';
 import { blankSession, blankWorkout, DayForm, FoodForm, GoalForm, ImportForm, PlanForm, QUALITY, sessionFrom, SessionForm, sessionLine, SleepForm, TargetForm, WorkoutForm } from './forms';
 import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints } from './goals';
 import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
-import { nextLoad } from './plan';
+import { offDays } from './nights';
+import { DOW, dowOf, nextLoad } from './plan';
 import { RouteShape, WorkoutView } from './track';
 import { linkOn } from '../connections/data';
 import { SyncLine } from '../connections/line';
@@ -182,6 +183,7 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
   const shown = wk && weeks.includes(wk) ? wk : weeks.find(w => w >= here) ?? weeks.at(-1);
   const at = weeks.indexOf(shown!);
   const list = mine.filter(s => weekStart(s.data.day) === shown);
+  const off = shown ? [...offDays(shown, addDays(shown, 6)).keys()].filter(x => weekStart(x) === shown).sort() : [];
   const edit = () => open({ f: 'plan', rec: p });
   const menu = [
     { label: 'Edit or rename', run: edit },
@@ -200,6 +202,7 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
         return <li key={w}><button type="button" class={state} aria-pressed={w === shown} aria-label={`Week ${i + 1}, ${n} of ${l.length} done${w === here ? ', this week' : ''}`} onClick={() => setWk(w)}>{i + 1}</button></li>;
       })}</ol>
       <h3>Week {at + 1}{shown === here && ', this week'}</h3>
+      {off.length > 0 && <p class="muted">Night shifts and rest: {off.map(x => DOW[dowOf(x)]).join(', ')}.</p>}
       <ul class="todos">{list.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} full={shown === here} />)}</ul>
       {d.notes.length > 0 && <details class="done-list"><summary>How this plan was made</summary><ul class="fit-facts">{d.notes.map(n => <li key={n}>{n}</li>)}</ul></details>}
     </section>

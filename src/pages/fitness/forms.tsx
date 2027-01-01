@@ -11,7 +11,8 @@ import {
 import { importHevy, parseHevy, statusOf, type Found } from './hevy';
 import { currentValue, outlook } from './goals';
 import { log, matches, noticeTicks } from './live';
-import { buildPlan, changeOf, DOW, learn, moveDays, restOf, suggestDays, toCome, type Ask, type Equipment } from './plan';
+import { offDays } from './nights';
+import { buildPlan, changeOf, clearOf, DOW, keepOff, learn, moveDays, restOf, suggestDays, toCome, type Ask, type Equipment } from './plan';
 
 type Close = { close: () => void };
 const num = (s: string): number | null => (s.trim() && Number.isFinite(+s) ? +s : null);
@@ -293,7 +294,8 @@ export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset
   const ok = d.weekdays.length > 0 && !badEnd && !!d.start && !(raceKm !== null && (raceKm < 1 || raceKm > 200));
   const ask: Ask = { name: d.name, aim: d.aim, start: d.start, end: d.end || null, weekdays: d.weekdays, time: d.time || null, raceKm, equipment: d.equipment };
   const kept = mine.filter(s => !coming.includes(s) && !s.data.skipped);
-  const built = !ok || change !== 'rebuild' ? null : o ? restOf(ask, facts, o.start, kept.map(s => s.data.day), t) : buildPlan(ask, facts);
+  const off = offDays(from || t, addDays(from || t, 372));
+  const built = !ok || change !== 'rebuild' ? null : clearOf(o ? restOf(ask, facts, o.start, kept.map(s => s.data.day), t) : buildPlan(ask, facts), off, kept.map(s => s.data.day), from);
   const firstWeek = built?.sessions.slice(0, d.weekdays.length) ?? [];
   const ready = ok && (change !== 'rebuild' || !!built?.sessions.length);
   const saveEdit = (name: string) => {
@@ -308,6 +310,7 @@ export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset
       toast('Plan changed', { label: 'Undo', run: () => { purge(...added.map(s => s.id)); putMany('fit-session', was.map(s => ({ data: s.data }))); undoPlan(); } });
     } else {
       const moves = new Map(change === 'move' ? moveDays(coming, o!.weekdays, d.weekdays, t).map(m => [m.id, m.data]) : []);
+      if (change === 'move') keepOff(coming.map(s => ({ ...s.data, ...moves.get(s.id) })), off, kept.map(s => s.data.day), t).forEach((day, i) => { moves.set(coming[i].id, day ? { day } : { skipped: true }); });
       // A session given its own time or title by hand keeps it.
       const edits = coming.map(s => ({ id: s.id, data: { ...moves.get(s.id), ...(s.data.time === o!.time ? { time } : {}), ...(s.data.effort === 'race' && s.data.title === o!.name ? { title: name } : {}) } }));
       if (edits.length) patchMany(edits);
@@ -377,6 +380,7 @@ export const sessionFrom = (title: string, day: Day): Session => {
 };
 export const SessionForm = ({ rec, start, close }: { rec?: Rec<Session>; start: Session } & Close) => {
   const [d, setD] = useState(start);
+  const offHere = d.day ? offDays(d.day, d.day).get(d.day) : undefined;
   const [n, setN] = useState({ km: str(start.km), minutes: str(start.minutes) });
   const [ex, setEx] = useState<PlannedExercise[]>(start.exercises);
   const set = (x: Partial<Session>) => setD({ ...d, ...x });
@@ -392,6 +396,7 @@ export const SessionForm = ({ rec, start, close }: { rec?: Rec<Session>; start: 
       <form onSubmit={save}>
         <div class="row"><SportField value={d.sport} set={sport => set({ sport })} /><Field label="Name"><input value={d.title} placeholder={SPORTS[d.sport]} onInput={e => set({ title: e.currentTarget.value })} /></Field></div>
         <div class="row"><Field label="Date"><input type="date" required value={d.day} onInput={e => set({ day: e.currentTarget.value })} /></Field><Field label="Time (optional)"><input type="time" value={d.time ?? ''} onInput={e => set({ time: e.currentTarget.value || null })} /></Field></div>
+        {offHere && <div class="notice"><p>{offHere === 'night' ? 'You have a night shift that day.' : 'That is your rest day after a night shift.'}</p></div>}
         {d.sport !== 'strength' && <div class="row"><Num label="Distance (km)" min={0} max={500} value={n.km} set={km => setN({ ...n, km })} /><Num label="Minutes" min={0} max={1440} value={n.minutes} set={minutes => setN({ ...n, minutes })} /></div>}
         {d.sport === 'strength' && <fieldset><legend>Exercises</legend>
           {ex.map((x, i) => (
