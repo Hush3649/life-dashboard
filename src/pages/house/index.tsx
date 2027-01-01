@@ -6,8 +6,8 @@ import { clearFocus, go, route } from '../../core/nav';
 import { syncAvailable } from '../../core/sync';
 import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
 import {
-  allSwitches, asksFirst, byRoom, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, inScenes, isLight, isOn, levelOf, link, patchDevice, readingsOf, readOnly, recordId,
-  removeScene, routines, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, warns, words, type Control, type Device, type Live, type Scene, type SceneRow, type Value,
+  allSwitches, asksFirst, byRoom, choiceOf, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, isLight, isOn, keepsOnline, labelOf, levelOf, link, patchDevice, readingsOf, readOnly, recordId,
+  removeScene, routines, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
 } from './data';
 import { HOUSE, iconOf, POWER } from './icons';
 import { canReach, control, controlMany, live, loading, problem, refresh, runScene, pressRoutine, SAY, startDemo, stopDemo } from './live';
@@ -25,11 +25,22 @@ const Slider = ({ c, v, set, label, off }: { c: Control; v: Value | undefined; s
     </span>
   );
 };
-const sure = (d: Device) => !asksFirst(d) ? Promise.resolve(true) : confirmBox({ title: `Change ${d.name}?`, body: 'This one opens or guards your home, so it asks first.', yes: 'Yes, change it' });
-const send = async (d: Device, values: Record<string, Value>) => { if (await sure(d)) void control(d, values); };
+const sure = (d: Device, values: Record<string, Value>) => {
+  if (asksFirst(d)) return confirmBox({ title: `Change ${d.name}?`, body: 'This one opens or guards your home, so it asks first.', yes: 'Yes, change it' });
+  const cut = switchesOf(d).find(c => values[c.code] === false && keepsOnline(d, c));
+  return cut ? confirmBox({ title: `Turn off ${switchesOf(d).length > 1 ? labelOf(cut) : d.name}?`, body: 'This may cut your Wi-Fi. If it does, nothing here can turn it back on, and you would have to press the button on the socket.', yes: 'Turn it off', danger: true }) : Promise.resolve(true);
+};
+const send = async (d: Device, values: Record<string, Value>) => { if (await sure(d, values)) void control(d, values); };
 const coverWords: Record<string, string> = { open: 'Open', stop: 'Stop', close: 'Close' };
 const CoverButtons = ({ d, c, off }: { d: Device; c: Control; off: boolean }) => (
   <div class="hs-cover">{['open', 'stop', 'close'].filter(x => c.range!.includes(x)).map(x => <button type="button" class="btn" key={x} disabled={off} aria-label={`${coverWords[x]} ${d.name}`} onClick={() => void send(d, { [c.code]: x })}>{coverWords[x]}</button>)}</div>
+);
+
+/** An extension lead gets a switch for each socket, so one press never takes down everything plugged into it. */
+const Sockets = ({ d, s }: { d: Device; s: Live | undefined }) => (
+  <div class="hs-sockets">{switchesOf(d).map(c => { const on = !!s?.online && s.values[c.code] === true; return (
+    <button type="button" role="switch" key={c.code} aria-checked={on} aria-label={`${labelOf(c)}, ${d.name}`} disabled={!s?.online} onClick={() => void send(d, { [c.code]: !on })}><Icon of={POWER} size={14} /><span>{labelOf(c)}</span></button>
+  ); })}</div>
 );
 
 const Tile = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () => void; menu: (e: MouseEvent) => void }) => {
@@ -43,9 +54,10 @@ const Tile = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () =
         <span><b>{d.name}</b><small>{status}</small></span>
         {d.star && <Icon of="starred" size={12} />}
       </button>
-      {sw.length > 0 && <button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!ready} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={18} /></button>}
+      {sw.length > 1 && ready && <Sockets d={d} s={s} />}
+      {sw.length === 1 && <button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!ready} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={18} /></button>}
       {ready && cover && <CoverButtons d={d} c={cover} off={false} />}
-      {ready && !cover && level && on && <Slider c={level} v={s!.values[level.code]} label={`${level.name}, ${d.name}`} set={n => void send(d, { [level.code]: n })} />}
+      {ready && !cover && level && on && <Slider c={level} v={s!.values[level.code]} label={`${labelOf(level)}, ${d.name}`} set={n => void send(d, { [level.code]: n })} />}
     </li>
   );
 };
@@ -53,12 +65,12 @@ const Tile = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () =
 const HUES: [string, number][] = [['Red', 0], ['Orange', 28], ['Yellow', 52], ['Green', 120], ['Teal', 170], ['Blue', 225], ['Purple', 275], ['Pink', 325]];
 const ControlRow = ({ d, c, v, off }: { d: Device; c: Control; v: Value | undefined; off: boolean }) => {
   const set = (x: Value) => void send(d, { [c.code]: x });
-  if (c.type === 'bool') return <Toggle label={c.name} on={v === true} set={x => { if (!off) set(x); }} />;
-  if (c.type === 'value') return <div class="hs-row"><span>{c.name}</span><Slider c={c} v={v} off={off} label={c.name} set={set} /></div>;
+  if (c.type === 'bool') return <Toggle label={labelOf(c)} on={v === true} set={x => { if (!off) set(x); }} />;
+  if (c.type === 'value') return <div class="hs-row"><span>{labelOf(c)}</span><Slider c={c} v={v} off={off} label={labelOf(c)} set={set} /></div>;
   const range = c.range ?? [];
-  return <div class="hs-row"><span>{c.name}</span>{range.length <= 4 && range.join('').length < 26
-    ? <Segmented label={c.name} value={String(v ?? '')} options={range.map(r => ({ value: r, label: words(r) }))} set={x => { if (!off) set(x); }} />
-    : <select aria-label={c.name} disabled={off} value={String(v ?? '')} onChange={e => set(e.currentTarget.value)}>{v === undefined && <option value="">Unknown</option>}{range.map(r => <option key={r} value={r}>{words(r)}</option>)}</select>}</div>;
+  return <div class="hs-row"><span>{labelOf(c)}</span>{range.length <= 4 && range.map(r => choiceOf(c, r)).join('').length < 26
+    ? <Segmented label={labelOf(c)} value={String(v ?? '')} options={range.map(r => ({ value: r, label: choiceOf(c, r) }))} set={x => { if (!off) set(x); }} />
+    : <select aria-label={labelOf(c)} disabled={off} value={String(v ?? '')} onChange={e => set(e.currentTarget.value)}>{v === undefined && <option value="">Unknown</option>}{range.map(r => <option key={r} value={r}>{choiceOf(c, r)}</option>)}</select>}</div>;
 };
 const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
   const s = live.value.get(d.device), v = s?.values ?? {}, off = !s?.online;
@@ -90,21 +102,30 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
 const SceneEditor = ({ row, close }: { row: SceneRow | null; close: () => void }) => {
   const [name, setName] = useState(row?.data.name ?? '');
   const [steps, setSteps] = useState(() => new Map((row?.data.steps ?? []).map(s => [s.device, s.values])));
-  const list = devices().filter(inScenes);
-  const put = (id: string, v: Record<string, Value> | null) => { const m = new Map(steps); if (v) m.set(id, v); else m.delete(id); setSteps(m); };
-  const valuesFor = (d: Device, to: 'on' | 'off'): Record<string, Value> => {
-    const c = coverOf(d), l = levelOf(d), now = live.peek().get(d.device)?.values ?? {};
-    if (c) return { [c.code]: to === 'on' ? 'open' : 'close' };
-    return { ...allSwitches(d, to === 'on'), ...(to === 'on' && l && { [l.code]: now[l.code] ?? l.max! }) };
+  const rooms = byRoom(devices()).map(r => ({ name: r.name, list: r.list.flatMap(targetsIn) })).filter(r => r.list.length);
+  const codesOf = (t: Target) => [...t.switches, t.cover, t.level].flatMap(c => (c ? [c.code] : []));
+  /** Changes one target and leaves the other sockets of the same lead alone. */
+  const withTarget = (m: Map<string, Record<string, Value>>, t: Target, v: Record<string, Value> | null) => {
+    const mine = codesOf(t), next = { ...Object.fromEntries(Object.entries(m.get(t.d.device) ?? {}).filter(([k]) => !mine.includes(k))), ...v };
+    if (Object.keys(next).length) m.set(t.d.device, next); else m.delete(t.d.device);
+    return m;
   };
-  const now = () => setSteps(new Map(list.flatMap(d => {
-    const s = live.peek().get(d.device);
-    if (!s?.online) return [];
-    const c = coverOf(d);
-    if (c) return ['open', 'close'].includes(String(s.values[c.code])) ? [[d.device, { [c.code]: s.values[c.code] }] as const] : [];
-    const sw = switchesOf(d), l = levelOf(d);
-    return [[d.device, { ...Object.fromEntries(sw.map(x => [x.code, s.values[x.code] === true])), ...(isOn(d, s.values) && l && s.values[l.code] !== undefined && { [l.code]: s.values[l.code] }) }] as const];
-  })));
+  const put = (t: Target, v: Record<string, Value> | null) => setSteps(withTarget(new Map(steps), t, v));
+  const valuesFor = (t: Target, on: boolean, level?: Value): Record<string, Value> => t.cover
+    ? { [t.cover.code]: on ? 'open' : 'close' }
+    : { ...Object.fromEntries(t.switches.map(c => [c.code, on])), ...(on && t.level && { [t.level.code]: level ?? t.level.max! }) };
+  const stateIn = (t: Target, v: Record<string, Value> | undefined): boolean | null => {
+    const x = v?.[t.cover?.code ?? t.switches[0].code];
+    return x === true || x === 'open' ? true : x === false || x === 'close' ? false : null;
+  };
+  const now = () => {
+    const m = new Map<string, Record<string, Value>>();
+    for (const t of rooms.flatMap(r => r.list)) {
+      const s = live.peek().get(t.d.device), on = s?.online ? stateIn(t, s.values) : null;
+      if (on !== null) withTarget(m, t, valuesFor(t, on, t.level ? s!.values[t.level.code] : undefined));
+    }
+    setSteps(m);
+  };
   const save = (e: Event) => {
     e.preventDefault();
     if (!name.trim() || !steps.size) return;
@@ -116,15 +137,14 @@ const SceneEditor = ({ row, close }: { row: SceneRow | null; close: () => void }
       <form onSubmit={save}>
         <Field label="Name"><input required autofocus={!row} placeholder="Film night" value={name} onInput={e => setName(e.currentTarget.value)} /></Field>
         <div class="hs-scene-head"><p class="muted">Choose what changes. Anything left alone stays as it is.</p><button type="button" class="btn" onClick={now}>Copy how things are now</button></div>
-        {byRoom(list).map(r => (
+        {rooms.map(r => (
           <fieldset key={r.name}><legend>{r.name}</legend>
-            {r.list.map(d => {
-              const v = steps.get(d.device), cover = coverOf(d), level = levelOf(d);
-              const to = !v ? 'leave' : cover ? (v[cover.code] === 'open' ? 'on' : 'off') : isOn(d, v) ? 'on' : 'off';
+            {r.list.map(t => {
+              const v = steps.get(t.d.device), on = stateIn(t, v), level = t.level;
               return (
-                <div class="hs-row" key={d.device}><span>{d.name}</span>
-                  {to === 'on' && !cover && level && <Slider c={level} v={v![level.code]} label={`${level.name}, ${d.name}`} set={n => put(d.device, { ...v, [level.code]: n })} />}
-                  <Segmented label={d.name} value={to} options={[{ value: 'leave', label: 'Leave' }, { value: 'on', label: cover ? 'Open' : 'On' }, { value: 'off', label: cover ? 'Close' : 'Off' }]} set={x => put(d.device, x === 'leave' ? null : valuesFor(d, x as 'on' | 'off'))} />
+                <div class="hs-row" key={t.key}><span>{t.name}</span>
+                  {on && level && <Slider c={level} v={v![level.code]} label={`${labelOf(level)}, ${t.name}`} set={n => put(t, valuesFor(t, true, n))} />}
+                  <Segmented label={t.name} value={on === null ? 'leave' : on ? 'on' : 'off'} options={[{ value: 'leave', label: 'Leave' }, { value: 'on', label: t.cover ? 'Open' : 'On' }, { value: 'off', label: t.cover ? 'Close' : 'Off' }]} set={x => put(t, x === 'leave' ? null : valuesFor(t, x === 'on', level ? live.peek().get(t.d.device)?.values[level.code] : undefined))} />
                 </div>
               );
             })}
@@ -203,7 +223,7 @@ const Page = () => {
             </div>
           ))}
           {l.alexa && !isDemo && routines.all.map(r => <div class="hs-scene alexa" key={r.id}><button type="button" disabled={!reach} title="Alexa routine" onClick={() => void pressRoutine(r.data.routine, r.data.name)}>{r.data.name}<small>Alexa</small></button></div>)}
-          {connected && shown.some(inScenes) && <button type="button" class="chip new" onClick={() => setEdit({ row: null })}><Icon of="plus" size={12} />New scene</button>}
+          {connected && shown.some(d => targetsIn(d).length > 0) && <button type="button" class="chip new" onClick={() => setEdit({ row: null })}><Icon of="plus" size={12} />New scene</button>}
         </section>
       )}
 
@@ -244,7 +264,7 @@ const Widget = () => {
       <ul class="lines">{stars.map(d => {
         const s = live.value.get(d.device), on = !!s?.online && isOn(d, s.values);
         return <li class="line" key={d.device}><Icon of={iconOf(d)} /><span>{d.name}<small>{problem.value && !s ? 'No answer' : statusOf(d, s)}</small></span>
-          {switchesOf(d).length > 0 && <div class={`hs-tile ${on ? 'on' : ''}`}><button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!s?.online} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={16} /></button></div>}</li>;
+          {switchesOf(d).length === 1 && <div class={`hs-tile ${on ? 'on' : ''}`}><button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!s?.online} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={16} /></button></div>}{switchesOf(d).length > 1 && <Sockets d={d} s={s} />}</li>;
       })}</ul>
     </section>
   );

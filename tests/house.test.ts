@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, controlsIn, regionOf, type Keys } from '../supabase/functions/smart-home/house';
-import { asksFirst, colourOf, colourValue, hueIn, inScenes, levelOf, readOnly, say, settingsOf, statusOf, switchesOf, type Control, type Device } from '../src/pages/house/data';
+import { asksFirst, colourOf, colourValue, hueIn, keepsOnline, labelOf, levelOf, readOnly, say, settingsOf, statusOf, switchesOf, targetsIn, type Control, type Device } from '../src/pages/house/data';
 
 const KEY = 'sk-EUabcdef123456';
 const store = (start: Record<string, string> = {}): Keys & { kept: Record<string, string> } => ({ kept: start, get: async w => start[w] ?? null, set: async (w, v) => { if (v === null) delete start[w]; else start[w] = v; } });
@@ -95,8 +95,20 @@ describe('what devices mean', () => {
     const lock = dev('ms', b('switch'));
     expect(readOnly(lock)).toBe(true);
     expect(switchesOf(lock)).toEqual([]);
-    expect(inScenes(lock)).toBe(false);
-    for (const c of ['ckmkzq', 'mal']) { const d = dev(c, b('switch_1')); expect(asksFirst(d)).toBe(true); expect(inScenes(d)).toBe(false); }
+    expect(targetsIn(lock)).toEqual([]);
+    for (const c of ['ckmkzq', 'mal']) { const d = dev(c, b('switch_1')); expect(asksFirst(d)).toBe(true); expect(targetsIn(d)).toEqual([]); }
+  });
+  it('puts Chinese names into English and keeps names people gave', () => {
+    const c = (code: string, name: string): Control => ({ code, name, type: 'bool', write: true });
+    expect([c('switch_led', '开关'), c('switch_2', 'Tv'), c('switch_1', '开关1'), c('switch_usb1', 'Alexa Bedroom '), c('SWKG', '水纹开关'), c('BRAND_NEW', '新'), c('countdown_usb1', 'USB倒计时')].map(labelOf))
+      .toEqual(['Power', 'Tv', 'Socket 1', 'Alexa Bedroom', 'Ripples', 'Brand new', 'USB timer 1']);
+  });
+  it('treats each socket on a lead by itself and keeps the internet out of scenes', () => {
+    const lead = dev('cz', { ...b('switch_1'), name: 'Xbox' }, { ...b('switch_2'), name: 'Internet' }, { ...b('switch_usb1'), name: 'Alexa' });
+    expect(targetsIn(lead).map(t => t.name)).toEqual(['X: Xbox', 'X: Alexa']);
+    expect(switchesOf(lead).map(c => keepsOnline(lead, c))).toEqual([false, true, false]);
+    expect(keepsOnline({ ...dev('cz', b('switch_1')), name: 'Router plug' }, b('switch_1'))).toBe(true);
+    expect(targetsIn({ ...dev('cz', b('switch_1')), name: 'Router plug' })).toEqual([]);
   });
   it('offers colour only in the format the device already speaks', () => {
     const c: Control = { code: 'colour_data_v2', name: 'Colour', type: 'string', write: true };
