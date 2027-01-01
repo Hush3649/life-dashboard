@@ -7,7 +7,7 @@ import { PARTS } from '../../tv/parts';
 const address = () => `${location.host}${location.pathname.replace(/[^/]*$/, '')}tv`;
 const AddTv = ({ close }: { close: (added: boolean) => void }) => {
   const [digits, setDigits] = useState(''), [busy, setBusy] = useState(false);
-  const [parts, setParts] = useState<string[]>(['calendar', 'countdowns', 'fitness']);
+  const [parts, setParts] = useState<string[]>(['calendar', 'countdowns', 'fitness', 'health', 'goals', 'home', 'energy']);
   const save = async (e: Event) => {
     e.preventDefault();
     setBusy(true);
@@ -18,7 +18,7 @@ const AddTv = ({ close }: { close: (added: boolean) => void }) => {
   return (
     <Dialog title="Add a TV" onClose={() => close(false)}>
       <form onSubmit={save} class="add-tv">
-        <p>On the TV, open <b>{address()}</b> in its web browser. It shows six digits.</p>
+        <p>On the TV, open the Life app, or <b>{address()}</b> in its web browser. It shows six digits.</p>
         <Field label="Code on the TV"><input autofocus required inputMode="numeric" autocomplete="off" pattern="[0-9]{6}" title="Six digits" maxLength={7} value={digits} onInput={e => setDigits(e.currentTarget.value.replace(/\D/g, '').slice(0, 6))} /></Field>
         <h3>What it may show</h3>
         {PARTS.map(p => <Toggle key={p.id} label={p.name} hint={'hint' in p ? p.hint : undefined} on={parts.includes(p.id)} set={on => setParts(l => (on ? [...l, p.id] : l.filter(x => x !== p.id)))} />)}

@@ -32,6 +32,11 @@ select pg_temp.want(not tv_approve((select code from t), '{calendar}'), 'a code 
 reset role; set role anon;
 select pg_temp.want((select string_agg(r ->> 'id', ',' order by r ->> 'id') from jsonb_array_elements(tv_read(repeat('a', 64)) -> 'records') r) = 'e,g,o,setting:night', 'it reads only the chosen parts');
 select pg_temp.want(tv_read(repeat('a', 64))::text !~ 'private note|home address|secret|diary|Somebody|amount', 'and none of the private fields');
+reset role; update private.tvs set parts = '{fitness,health}' where owner is not null;
+insert into public.records (user_id, id, kind, data, created_at, updated_at, seq) values ('00000000-0000-0000-0000-00000000000a', 'w', 'fit-workout', jsonb_build_object('day', to_char(now(), 'YYYY-MM-DD'), 'title', 'Run', 'km', 5, 'notes', 'secret'), 1, 1, 0);
+set role anon;
+select pg_temp.want((select count(*) = 1 and bool_and(r -> 'data' ? 'title' and r -> 'data' ? 'km' and not r -> 'data' ? 'notes') from jsonb_array_elements(tv_read(repeat('a', 64)) -> 'records') r where r ->> 'id' = 'w'), 'something in two parts is sent once, with the fields of both');
+reset role; update private.tvs set parts = '{calendar,todo}' where owner is not null; set role anon;
 select pg_temp.want(not tv_read(repeat('a', 64), (tv_read(repeat('a', 64)) ->> 'stamp')::bigint) ? 'records', 'nothing is sent twice');
 select pg_temp.want(tv_read(repeat('b', 64)) ->> 'state' = 'waiting', 'the other television is still waiting');
 select pg_temp.want(tv_ask(repeat('a', 64)) is null, 'an approved television needs no new code');
