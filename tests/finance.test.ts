@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
-import { today } from '../src/core/dates';
+import { addDays, today } from '../src/core/dates';
 import { remove, wipeDevice } from '../src/core/store';
 import { lastBalance, parseDate, readLines, readStatement } from '../src/pages/finance/csv';
 import { money, parseMoney } from '../src/pages/finance/money';
 import { bankHolidays, easter, nextExtra, payDates, payMonths, periodAt } from '../src/pages/finance/pay';
 import { accounts, addTx, balanceOf, inBillsPots, isBillsPot, putBy, categoryOf, debts, entries, goals, guess, incomes, payDebt, debtLeft, goalSaved, planImport, remember, runImport, setCategory, shopKey, totals, txs } from '../src/pages/finance/data';
 import { afterNextMonth, byCategory, everyday, flows, forecast, foundPay, foundSubs, goalPlan, NOTHING, payoff, priceChanges, safeToSpend } from '../src/pages/finance/sums';
+import { advice, aimFor, goalFromCut, grow } from '../src/pages/finance/advice';
+import { challenges, saved, whole } from '../src/pages/finance/challenge';
 import { addSub, answerUse, blankSub, endSub, guessSite, monthly, nextRenewal, setPaid, subs, subDates, toAsk, unpaid, yearly } from '../src/pages/subscriptions/data';
 
 beforeEach(async () => { await wipeDevice(); today.value = '2027-01-01'; });
@@ -261,4 +263,45 @@ test('bills paid from a pot come out of the pot, not the money to spend', () => 
   expect(afterNextMonth('2027-01-02')).toMatchObject({ now: 5000, pot: 10000, left: 15000 + 320000 - 22000 });
   accounts.patch(pot.id, { keepApart: true });
   expect(safeToSpend('2027-01-02')!.total).toBe(-6000);
+});
+
+test('the penny challenge is found in pot transfers, starts again, and is in the forecast', () => {
+  today.value = '2027-01-01';
+  const a = account(100000, '2027-01-01');
+  const put = (name: string, day: string, pence: number) => addTx({ name, amount: -pence, day, bankCategory: 'savings', account: a.id, source: 'bank' });
+  for (let i = 0; i < 20; i++) { put('Saving Challenge (2026)', addDays('2027-01-01', -i), 354 - i); put('Savings', addDays('2026-12-31', -i), 365 - i); put('Savings', addDays('2026-12-31', -i), 40); put('Bills', addDays('2027-01-01', -i), (i * 37) % 99 + 1); }
+  put('Savings', '2027-01-01', 1); put('Savings', '2027-01-01', 40); put('Saving Challenge (2027)', '2027-01-01', 1);
+  const c = challenges('2027-01-01');
+  expect(c.map(x => [x.name, x.today, x.end])).toEqual([['Saving Challenge (2026)', 354, '2027-01-12'], ['Savings', 1, '2027-12-31'], ['Saving Challenge (2027)', 1, '2027-12-31']]);
+  expect([saved(c[0]), whole(c[1])]).toEqual([62835, 66795]);
+  expect(flows('2027-01-01', '2027-01-03').map(f => f.amount)).toEqual([-2, -2, -355, -3, -3, -356]);
+  expect(grow('2027-01-01', 0, 0).at(-1)).toBe(2 * (66795 - 1) + 66795 - 62835);
+  expect(challenges('2027-01-10')).toEqual([]);
+});
+test('what could be saved comes from the quieter weeks, and a trim becomes a goal', () => {
+  today.value = '2027-01-01';
+  const a = account(100000, '2026-12-31');
+  addPay();
+  const spend = (name: string, pounds: number, back: number, bankCategory: string) => addTx({ name, amount: -pounds * 100, day: addDays('2026-12-31', -back), bankCategory, account: a.id, source: 'bank' });
+  for (let w = 0; w < 12; w++) { spend('Town Grocer', 40, w * 7, 'groceries'); spend('Noodle Bar', w % 2 ? 10 : 50, w * 7 + 1, 'eating_out'); if (w !== 5) spend('Sam Example', 30, w * 7 + 2, 'general'); }
+  for (const b of [0, 30, 61]) spend('Acme Lettings', 800, b, 'bills');
+  spend('Big Coat Shop', 200, 9, 'shopping');
+  spend('Noodle Bar', 1, 83, 'eating_out');
+  expect(aimFor([50, 10, 50, 10], 'steady', 'eating_out')).toBe(10.5); // never under 35% of usual
+  expect(aimFor([50, 10, 50, 10], 'easy', 'eating_out')).toBe(20);
+  const r = advice('2027-01-01', 'steady')!;
+  expect(r.income).toBe(Math.round(160000 * 13 / 12));
+  expect(r.bills).toBe(80000);
+  expect(r.steady).toBe(Math.round(33000 / 12 * 52 / 12));
+  expect(r.oneOffs).toBe(Math.round(20000 / 12 * 52 / 12));
+  expect(r.cuts.map(c => c.name)).toEqual(['Eating out']);
+  const freeBefore = r.free, undo = goalFromCut('2027-01-01', r.cuts[0], r);
+  const g = goals.all[0].data;
+  expect(g).toMatchObject({ name: 'Less on eating out', regular: Math.round(r.cuts[0].save * 12 / 13 / 100) * 100 });
+  expect(g.target).toBe(g.regular * 13);
+  const next = advice('2027-01-01', 'steady')!;
+  expect(next.cuts[0].goal).toBe(true);
+  expect(next.free).toBeLessThan(freeBefore);
+  undo();
+  expect(goals.all.length).toBe(0);
 });
