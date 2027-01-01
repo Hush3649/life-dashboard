@@ -54,6 +54,17 @@ export interface KindInfo {
   text?: (data: any) => string;
   hidden?: boolean;
 }
+/** A card of its own on the home page, such as a pinned sticky. It can be dragged, resized and given a picture. */
+export interface HomeCard {
+  /** Stable, usually the record id. */
+  id: string;
+  title: string;
+  icon?: string;
+  /** Its root element is a `.card`. */
+  component: ComponentType;
+  /** "Remove from Home". Unpin it here; the record stays. */
+  remove?: () => void;
+}
 export interface PageDef {
   id: string;
   title: string;
@@ -74,6 +85,8 @@ export interface PageDef {
   checkins?: () => CheckIn[];
   /** A card on the home page. */
   widget?: ComponentType;
+  /** More home page cards, one for each thing pinned there. */
+  homeCards?: () => HomeCard[];
   badge?: () => number;
   /** "Add ..." choices in search, given what was typed. */
   quickAdd?: { label: string; run: (text: string) => void }[];
