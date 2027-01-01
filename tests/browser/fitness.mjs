@@ -91,6 +91,8 @@ try {
   await click('Edit or rename', '.menu');
   for (const n of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) await click(n, 'dialog');
   await field('Date of the event', await day(70));
+  await shot('plan-edit');
+  if (shots) { await page.setViewport({ width: 390, height: 1100 }); await shot('phone-plan-edit'); await page.setViewport({ width: 1360, height: 900 }); }
   assert.match(await page.$eval('dialog', e => e.textContent), /What you have done stays.*still to come are replaced/);
   await click('Save', 'dialog');
   assert.match(await body(), /Spring 10K.*70days to go/);

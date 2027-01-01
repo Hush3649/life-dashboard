@@ -341,7 +341,7 @@ export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset
         </div>
         <fieldset><legend>Which days?</legend>
           <div class="fit-dow">{DOW.map((n, i) => <button type="button" class="btn" key={n} aria-pressed={d.weekdays.includes(i)} onClick={() => set({ weekdays: d.weekdays.includes(i) ? d.weekdays.filter(x => x !== i) : [...d.weekdays, i].sort((a, b) => a - b) })}>{n}</button>)}</div>
-          <small>{facts.perWeek ? `You have been training about ${fmtNum(facts.perWeek, 1)} times a week, so these start from your usual days.` : 'Pick the days you can usually manage.'}</small>
+          <small>{rec ? 'Tap a day to add it or take it out.' : facts.perWeek ? `You have been training about ${fmtNum(facts.perWeek, 1)} times a week, so these start from your usual days.` : 'Pick the days you can usually manage.'}</small>
         </fieldset>
         <div class="row">
           {!began && <Field label="Start"><input type="date" required min={t} value={d.start} onInput={e => set({ start: e.currentTarget.value })} /></Field>}
