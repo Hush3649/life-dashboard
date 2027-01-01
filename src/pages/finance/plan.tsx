@@ -10,6 +10,7 @@ import { money, pounds, signed, type Pence } from './money';
 import { payDates, payMonths } from './pay';
 import { Amount, Card, FormDialog, MoneyField, Stat } from './parts';
 import { BalanceChart } from './charts';
+import { advice } from './advice';
 
 const PlannedEditor = ({ rec, close }: { rec?: Rec<Planned>; close: () => void }) => {
   const [d, setD] = useState<Planned>(rec?.data ?? { name: '', amount: 0, day: addDays(today.peek(), 30), repeat: null });
@@ -50,7 +51,7 @@ export const Plan = () => {
     return { m, in: fl.filter(f => f.amount > 0).reduce((n, f) => n + f.amount, 0), out: -fl.filter(f => f.amount < 0).reduce((n, f) => n + f.amount, 0), end: ends.at(-1)!.balance };
   });
   const list = [...planned.all].filter(r => r.data.repeat || r.data.day >= t).sort((a, b) => a.data.day.localeCompare(b.data.day));
-  const cancelable = active();
+  const cancelable = active(), a = advice(t, 'steady'), trimPct = a && a.everyday ? -Math.round((a.trim / a.everyday) * 20) * 5 : 0;
   return (
     <>
       <div class="stats">
@@ -64,6 +65,11 @@ export const Plan = () => {
       </Card>
       <div class="cards">
         <Card title="What if..." action={on && <button type="button" class="link" onClick={() => setW(NOTHING)}>Reset</button>}>
+          <div class="choices" role="group" aria-label="Try one">
+            {trimPct < 0 && <button type="button" class="chip" aria-pressed={w.everydayPct === trimPct} onClick={() => set({ everydayPct: w.everydayPct === trimPct ? 0 : trimPct })}>Spend like my quieter weeks</button>}
+            <button type="button" class="chip" aria-pressed={w.payPct === 5} onClick={() => set({ payPct: w.payPct === 5 ? 0 : 5 })}>A 5% pay rise</button>
+            <button type="button" class="chip" aria-pressed={w.once === -50000} onClick={() => set(w.once === -50000 ? { once: 0, onceDay: null } : { once: -50000, onceDay: addDays(t, 30) })}>Spend £500 next month</button>
+          </div>
           <div class="what-if">
             <Slider label="My pay changed by" value={w.payPct} set={payPct => set({ payPct })} min={-100} max={50} />
             <Slider label="Everyday spending changed by" value={w.everydayPct} set={everydayPct => set({ everydayPct })} min={-100} max={50} />
