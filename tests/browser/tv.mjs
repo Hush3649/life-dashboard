@@ -105,6 +105,7 @@ try {
   await phone.keyboard.press('Enter');
   await until(phone, () => [...document.querySelectorAll('button')].some(b => b.textContent === 'Add a TV'));
   await click(phone, 'Add a TV');
+  await until(phone, () => !!document.activeElement.closest('.add-tv input')); // typing any sooner loses letters while the box is still opening
   await phone.type('.add-tv input', '999999');
   await until(phone, () => !document.querySelector('.add-tv .primary').disabled);
   await click(phone, 'Connect the TV');
