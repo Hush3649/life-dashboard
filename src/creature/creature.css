@@ -1,9 +1,9 @@
 .creature { --s: 1.5; position: absolute; width: calc(48px * var(--s)); margin-left: calc(-24px * var(--s)); transition: left 0s linear, bottom 0s linear; z-index: 3; pointer-events: none; }
 .creature[hidden] { display: none; }
 .creature-body { display: block; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(1104px * var(--s)) calc(384px * var(--s)); background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
-.creature-says { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: min(240px, 60vw); padding: 10px 14px; background: var(--bar); backdrop-filter: blur(20px) saturate(1.6); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shine), var(--shadow); font-size: .875rem; line-height: 1.4; pointer-events: auto; }
+.creature-says { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: min(240px, 60vw); padding: 10px 14px; background: var(--bar); backdrop-filter: blur(20px) saturate(1.6); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shine), var(--shadow); font-size: .875rem; line-height: 1.4; pointer-events: none; }
 .creature.far .creature-says { left: auto; right: 0; }
-.creature-says b { display: block; color: var(--accent-ink); font-weight: 500; } .creature-says span { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.creature-says b { display: block; color: var(--accent-ink); font-weight: 500; } .creature-says span { display: flex; flex-wrap: wrap; gap: 0 14px; } .creature-says button { pointer-events: auto; }
 @media (min-width: 1817px), (min-width: 1400px) and (min-height: 1000px) { .creature { --s: 2; } }
 @media (max-width: 720px) { #creature-layer .creature { --s: 1; } }
 .creature.right .creature-body { transform: scaleX(-1); }

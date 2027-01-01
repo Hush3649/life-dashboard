@@ -41,7 +41,7 @@ describe('home page cards', () => {
   it('remembers columns for each screen width, and the sizes', () => {
     const saved = spotsFrom([box('a', 100), box('b', 300), box('c', 50)], 2, [{ id: 'c', size: 2, at: { 3: 2 }, mine: true }]);
     expect(saved).toEqual([{ id: 'a', at: { 2: 0 } }, { id: 'b', at: { 2: 1 } }, { id: 'c', size: 2, at: { 3: 2, 2: 0 }, mine: true }]);
-    expect(spotsFrom([box('b', 1), box('a', 1)], 1, saved).map(s => s.at)).toEqual([{ 2: 1 }, { 2: 0 }]);
+    expect(spotsFrom([box('b', 1), box('a', 1)], 1, saved.slice(0, 2)).map(s => s.at)).toEqual([{ 2: 1 }, { 2: 0 }]);
   });
   it('keeps the place of a card that is empty today', () => {
     expect(spotsFrom([box('c', 9), box('a', 9)], 1, [{ id: 'a' }, { id: 'b', at: { 3: 1 } }, { id: 'c' }])).toEqual([{ id: 'c' }, { id: 'a' }, { id: 'b', at: { 3: 1 } }]);

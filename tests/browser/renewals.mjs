@@ -7,7 +7,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-renewals-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4229, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4245, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -34,7 +34,7 @@ try {
   }, label, v).then(() => wait(20));
 
   await page.setViewport({ width: 1360, height: 860 });
-  await page.goto('http://localhost:4229/');
+  await page.goto('http://localhost:4245/');
   await page.waitForSelector('.hello');
 
   await open('renewals');

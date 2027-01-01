@@ -84,7 +84,7 @@ export const cardInfo = (id: string): CardInfo | undefined => {
   }
   if (type === 'group') {
     const g = GROUPS.find(x => x.id === key);
-    return g && { id, title: g.name, icon: 'layout-grid', draw: () => <GroupCard id={g.id} name={g.name} /> };
+    return g && { id, title: `${g.name} section`, icon: 'layout-grid', draw: () => <GroupCard id={g.id} name={g.name} /> };
   }
   const own = type === 'own' && builtIn.find(c => c.id === key);
   if (own) { const C = own.component; return { id, title: own.title, icon: own.icon ?? 'home', size: own.size, draw: () => <C /> }; }

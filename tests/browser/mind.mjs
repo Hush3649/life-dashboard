@@ -166,14 +166,14 @@ try {
   await wait(150);
   assert.equal(await page.$eval('.list-detail h2', e => e.textContent), 'Packing');
   await tab('home');
-  assert((await texts('.cards h2')).includes('Packing'));
+  assert((await texts('.home-grid h2')).includes('Packing'));
   await shot('mind-home');
 
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await tab('notes'); await shot('notes-dark');
   await tab('home');
   await page.reload();
-  await page.waitForSelector('.cards');
+  await page.waitForSelector('.home-grid');
   assert((await texts('.note-peek'))[0].includes('Cold and bright'), 'kept after a reload');
 
   // Phone.
