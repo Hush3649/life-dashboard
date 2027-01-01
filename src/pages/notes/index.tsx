@@ -101,7 +101,7 @@ const DayGrid = ({ days, pick, chosen }: { days: ReadonlyMap<Day, number | null>
 const NoteRow = ({ r, open }: { r: Rec<Note>; open: () => void }) => {
   const song = songOf(r.data.parts), rating = ratingOf(r);
   return (
-    <li class="note-row" onContextMenu={e => openMenu(e, noteMenu(r), noteHead(r))}>
+    <li class="note-row" data-rec={r.id} onContextMenu={e => openMenu(e, noteMenu(r), noteHead(r))}>
       <button type="button" class="note-open" onClick={open}>
         <span><b>{r.data.title || (r.data.type === 'daily' ? fmtLong(r.data.day) : relative(r.data.day, today.value))}</b><small>{r.data.title || r.data.type === 'daily' ? relative(r.data.day, today.value) : ''}</small></span>
         <span class="clip">{snippet(r.data.parts) || 'Nothing in words'}</span>
@@ -210,7 +210,7 @@ const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
         const song = songOf(r.data.parts);
         const extra = snippet(Object.fromEntries(Object.entries(r.data.parts ?? {}).filter(([, v]) => v !== song)));
         return (
-          <li key={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
+          <li key={r.id} data-rec={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
             <button type="button" class="sticky-text" onClick={() => setOpen(r.id)}>{r.data.text || 'Empty note'}{extra && <small>{extra}</small>}{song && <small class="note-tags"><span><Icon of={SONG} size={12} />{songName(song)}</span></small>}</button>
             <footer><small>{r.data.pinned ? 'Pinned, ' : ''}{relativeIn(toDay(new Date(r.createdAt)), today.value)}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
           </li>

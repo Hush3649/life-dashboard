@@ -14,6 +14,7 @@ npm run dev          # local only, no account needed
 npm test             # logic
 node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
 node tests/browser/home.mjs                     # home cards, dragging, pictures, right-click menus
+node tests/browser/sidebar.mjs                  # own sections, archive, sidebar size and reset
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
 node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
@@ -95,6 +96,8 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Pictures: `<Photo>` and home cards can be changed or removed by right click. Choices are `card-picture` records, uploads are ordinary files.
 - Names: Everything on show can be renamed. An ordinary record gets `renameItem(value, save)` in its menu. Things that come with the app, such as pages, sidebar sections and home cards, get `renameNamed(what, first)`, kept as `name` records (`src/core/names.ts`). A page's `title` and `groupName(id)` already give the chosen name. Put a widget's heading in `<CardName>` so renaming its card works.
 - Anything that can be added can also be edited and deleted, entries in a history included. Names from a bank or a smart home service are never overwritten, because each refresh writes them again: the chosen name sits beside them (`fin-shop`, `called`, `labels`, `place`).
+- Sidebar: sections, their order and what is in them are settings (`layout`, `sections`, `sectionsOff`). `currentLayout()` is what shows, `fullLayout()` also has what is archived: change the order with that one. A tab is a page id or `rec:<record id>`, so check `getPage(tab)`. Steps that can be undone are in `src/shell/sections.ts`.
+- Archive: `archive(id, along)` in `core/store.ts` hides a record everywhere by treating it as deleted, marked `_archived` so that it is never cleared away. Any row with `data-rec` offers it if its kind is in `src/archive/menu.ts` or says `archive: true`. An archived page drops out of `allPages()`, so its dates, reminders and cards go quiet; `everyPage()` still has it.
 - `data-out="<card id>"` inside the sidebar lets a thing be dragged onto the home page.
 
 ## Add a page

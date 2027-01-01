@@ -29,6 +29,12 @@ const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastCh
 
 /** Everything in recently deleted, newest first. */
 export const trash = signal<readonly Rec[]>([]);
+/**
+ * Everything put in the archive, newest first. To the rest of the app, on the television and on the server
+ * an archived record is a deleted one, so it is out of sight everywhere without any page knowing about it.
+ * The mark `_archived` in its data keeps it out of recently deleted, and from ever being cleared away.
+ */
+export const archived = signal<readonly Rec[]>([]);
 /** Goes up on every change, whatever the kind. */
 export const revision = signal(0);
 export const storageProblem = signal<string | null>(null);
@@ -40,6 +46,13 @@ const signalFor = (kind: string) => {
 };
 const liveOf = (kind: string) => [...(byKind.get(kind)?.values() ?? [])].filter(r => !r.deletedAt && !r.purged);
 
+export interface ArchiveMark { at: number; /** It went along with this record, and comes back with it. */ by?: string }
+export const archiveMark = (r: Rec): ArchiveMark | undefined => (r.deletedAt && !r.purged ? r.data._archived : undefined);
+const sortGone = () => {
+  const gone = [...all.values()].filter(r => r.deletedAt && !r.purged).sort((a, b) => b.deletedAt! - a.deletedAt!);
+  trash.value = gone.filter(r => !archiveMark(r));
+  archived.value = gone.filter(r => archiveMark(r));
+};
 const index = (recs: Rec[]) => {
   const kinds = new Set<string>();
   for (const r of recs) {
@@ -50,7 +63,7 @@ const index = (recs: Rec[]) => {
     kinds.add(r.kind);
   }
   for (const k of kinds) signalFor(k).value = liveOf(k);
-  trash.value = [...all.values()].filter(r => r.deletedAt && !r.purged).sort((a, b) => b.deletedAt! - a.deletedAt!);
+  sortGone();
   revision.value = revision.peek() + 1;
 };
 
@@ -102,8 +115,19 @@ const flag = (ids: string[], change: (r: Rec) => Partial<Rec>) =>
     const r = all.get(id);
     return r && !r.purged ? [{ ...r, ...change(r), updatedAt: stamp(r), dirty: 1 as const }] : [];
   }));
-export const remove = (...ids: string[]) => flag(ids, () => ({ deletedAt: Date.now() }));
-export const restore = (...ids: string[]) => flag(ids, () => ({ deletedAt: null }));
+/** Data without the archive's mark, so that a plain delete never lands in the archive. */
+const unmarked = ({ _archived, ...data }: any) => data;
+export const remove = (...ids: string[]) => flag(ids, r => ({ deletedAt: Date.now(), data: unmarked(r.data) }));
+export const restore = (...ids: string[]) => flag(ids, r => ({ deletedAt: null, data: unmarked(r.data) }));
+/** Puts a record away. Anything in `along` goes with it, and comes back with it. */
+export const archive = (id: string, along: string[] = []) => {
+  const at = Date.now();
+  flag([id, ...along], r => ({ deletedAt: at, data: { ...r.data, _archived: { at, ...(r.id === id ? {} : { by: id }) } satisfies ArchiveMark } }));
+};
+const withIt = (id: string) => [id, ...archived.peek().filter(r => archiveMark(r)!.by === id).map(r => r.id)];
+export const unarchive = (id: string) => restore(...withIt(id));
+/** From the archive to recently deleted. */
+export const removeArchived = (id: string) => remove(...withIt(id));
 export const purge = (...ids: string[]) => {
   for (const id of ids) if (all.get(id)?.kind === 'file') void idb.deleteFile(id).catch(() => {});
   flag(ids, r => ({ deletedAt: r.deletedAt ?? Date.now(), purged: true, data: {} }));
@@ -135,6 +159,7 @@ export const clearMemory = () => {
   byKind.clear();
   for (const s of live.values()) s.value = [];
   trash.value = [];
+  archived.value = [];
   revision.value++;
 };
 /** Shows exactly these records and keeps nothing on the device. For the television, which only ever reads. */

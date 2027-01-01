@@ -156,3 +156,21 @@ main.sign-in { padding: 16px; }
 /* Every page at a glance, on a phone. */
 .all-pages { display: grid; gap: 20px; } .all-pages h3 { color: var(--muted); font-size: .875rem; } .all-pages section > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .app-tile { position: relative; display: grid; justify-items: center; gap: 6px; align-content: start; padding: 8px 2px; font-size: .75rem; line-height: 1.25; text-align: center; border-radius: var(--radius); } .app-tile:hover, .app-tile[aria-current] { background: var(--raised); } .app-tile .tile { width: 54px; height: 54px; border-radius: min(var(--radius-card), 16px); } .app-tile .badge { position: absolute; top: 4px; left: calc(50% + 14px); background: var(--accent); color: var(--on-accent); }
+
+/* The sidebar's own sections, size and edge. */
+.sidebar { position: relative; flex: none; }
+.pins { grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); }
+.side-edge { position: absolute; z-index: 2; inset: 20px 0 20px auto; width: 9px; cursor: col-resize; touch-action: none; border-radius: 5px; transition: background .15s; }
+.side-edge:hover, .side-edge:focus-visible { background: linear-gradient(90deg, transparent 5px, color-mix(in srgb, var(--accent) 70%, transparent) 5px); outline: 0; }
+.tab-none { margin: 2px 6px 4px; padding: 9px 10px; font-size: .8125rem; color: var(--muted); background: var(--raised); border-radius: min(var(--radius), 12px); }
+.edit-side { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-top: 14px; padding: 0 8px; font-size: .8125rem; color: var(--muted); border-radius: var(--radius-small); } .edit-side:hover { color: var(--ink); }
+.slim .edit-side { justify-content: center; width: 100%; } .slim :is(.edit-side span, .tab-none) { display: none; }
+.side-small:not(.slim) .tab-go { min-height: 29px; gap: 9px; font-size: .875rem; } .side-small:not(.slim) .tab-go .tile { width: 23px; height: 23px; } .side-small:not(.slim) .tab-go .tile .icon { width: 14px; height: 14px; } .side-small:not(.slim) .tab-star { height: 29px; } .side-small:not(.slim) .pin .tab-go { min-height: 36px; } .side-small .tab-group { margin-top: 4px; } .side-small .group-head { min-height: 26px; font-size: .75rem; }
+.side-large:not(.slim) .tab-go { min-height: 46px; gap: 13px; font-size: 1.0625rem; } .side-large:not(.slim) .tab-go .tile { width: 34px; height: 34px; } .side-large:not(.slim) .tab-go .tile .icon { width: 21px; height: 21px; } .side-large:not(.slim) .tab-star { height: 46px; } .side-large:not(.slim) .pin .tab-go { min-height: 52px; font-size: 1rem; } .side-large .group-head { min-height: 34px; font-size: .9375rem; }
+.side-sections { display: grid; margin-bottom: 12px; background: var(--raised); border-radius: var(--radius); }
+.side-sections li { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 0; } .side-sections li + li { border-top: 1px solid var(--line); }
+.side-sections .grip { display: grid; place-items: center; width: 40px; height: 44px; color: var(--muted); cursor: grab; touch-action: none; }
+.side-name { flex: 1; display: flex; align-items: baseline; gap: 10px; min-height: 44px; align-content: center; flex-wrap: wrap; text-align: left; } .side-name b { font-weight: 550; } .side-name small { color: var(--muted); }
+.side-size .set { padding: 6px 0; }
+.archived-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+@media (max-width: 720px) { .side-size, .side-only { display: none !important; } }

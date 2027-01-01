@@ -1,7 +1,7 @@
 /** What runs by itself while the dashboard is open: fresh data, sending to Google, and joining up doubles. */
 import { effect, signal } from '@preact/signals';
 import { addDays, now, today, type Day } from '../../core/dates';
-import { allPages, type DateItem } from '../../core/registry';
+import { everyPage, type DateItem } from '../../core/registry';
 import { setting } from '../../core/settings';
 import { patchMany, purge, remove, revision } from '../../core/store';
 import { syncNow, syncState } from '../../core/sync';
@@ -32,7 +32,7 @@ export const refresh = async (s: Service) => {
 export interface Sent { key: string; title: string; day: Day; endDay?: Day; time?: string; endTime?: string; note?: string }
 const AHEAD = 120;
 /** Pages other than the calendar that have dates to send. */
-export const senders = () => allPages().filter(p => p.dates && p.id !== 'calendar');
+export const senders = () => everyPage().filter(p => p.dates && p.id !== 'calendar');
 export const toSend = (from: Day, to: Day): Sent[] => {
   const out = new Map<string, Sent>();
   const add = (page: string, i: DateItem) => {

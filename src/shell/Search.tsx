@@ -1,8 +1,9 @@
 import { signal } from '@preact/signals';
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { firstName, allPages, getPage, kindInfo, titleOf } from '../core/registry';
-import { allRecords, revision } from '../core/store';
+import { firstName, allPages, everyPage, getPage, kindInfo, titleOf } from '../core/registry';
+import { allRecords, archiveMark, revision } from '../core/store';
 import { go } from '../core/nav';
+import { isPageArchived } from '../core/settings';
 import { Dialog, toast } from '../core/ui';
 import { Icon } from '../core/icons';
 
@@ -23,14 +24,15 @@ export const score = (query: string, title: string, more = ''): number => {
   return t === q ? 5 : t.startsWith(q) ? 4 : t.includes(` ${q}`) ? 3 : t.includes(q) ? 2 : 1;
 };
 const find = (q: string): Hit[] => {
-  const pages = allPages().map(p => ({ key: `p:${p.id}`, icon: p.icon, title: p.title, where: 'Page', run: () => go(p.id), score: q ? score(q, p.title, `${firstName(`page:${p.id}`)} ${p.keywords ?? ''}`) * 1.5 : 1 }));
+  const pages = (q ? everyPage() : allPages()).map(p => ({ key: `p:${p.id}`, icon: p.icon, title: p.title, where: isPageArchived(p.id) ? 'Archived page' : 'Page', run: () => go(p.id), score: q ? score(q, p.title, `${firstName(`page:${p.id}`)} ${p.keywords ?? ''}`) * 1.5 : 1 }));
   if (!q) return pages;
   const recs = allRecords().flatMap(r => {
     const info = kindInfo(r.kind);
-    if (r.deletedAt || r.purged || !info || info.hidden) return [];
+    const away = archiveMark(r);
+    if ((r.deletedAt && !away) || r.purged || !info || info.hidden) return [];
     const title = titleOf(r);
     const page = getPage(info.page)!;
-    return [{ key: r.id, icon: page.icon, title, where: info.label, run: () => go(info.page, r.id), score: score(q, title, info.text?.(r.data)) }];
+    return [{ key: r.id, icon: page.icon, title, where: away ? `${info.label}, archived` : info.label, run: () => (away ? go('archive', away.by ?? r.id) : go(info.page, r.id)), score: score(q, title, info.text?.(r.data)) * (away ? 0.5 : 1) }];
   });
   const adds = allPages().flatMap(p => (p.quickAdd ?? []).map(a => ({ key: `a:${p.id}:${a.label}`, icon: 'plus', title: `${a.label}: ${q}`, where: '', run: () => { a.run(q); toast('Added'); }, score: 0.5 })));
   return [...[...pages, ...recs].filter(h => h.score > 0).sort((a, b) => b.score - a.score).slice(0, 30), ...adds];
