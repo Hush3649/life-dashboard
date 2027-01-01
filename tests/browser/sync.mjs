@@ -37,6 +37,7 @@ const api = createServer(async (req, res) => {
     for (const r of JSON.parse(body).rows) if (!rows.has(r.id) || r.updated_at > rows.get(r.id).updated_at) rows.set(r.id, { ...r, seq: ++seq });
     return send(204);
   }
+  if (p.endsWith('/functions/v1/link-info')) return alive ? send(200, { links: JSON.parse(body).urls.map(url => (url.includes('gone') ? { url, state: 'dead', why: 'Page not found' } : { url, state: 'ok', why: 'Works', title: 'A real page name' })) }) : send(401, {});
   if (p.endsWith('/records')) { const after = +url.searchParams.get('seq').slice(3); return send(200, alive ? [...rows.values()].filter(r => r.seq > after).sort((a, b) => a.seq - b.seq).slice(0, 500) : []); }
   send(404, { message: p });
 }).listen(PORT);
@@ -114,6 +115,20 @@ try {
   await signIn(phone, 'correct horse');
   await phone.waitForSelector('.todo');
   assert.equal((await tasks(phone)).length, 2);
+  // Bookmarks: the server names a saved page and finds dead links.
+  await desk.evaluate(() => { location.hash = 'bookmarks'; });
+  await wait(150);
+  await add(desk, 'example.com/page');
+  await wait(300);
+  await add(desk, 'example.com/gone');
+  await wait(300);
+  const marks = () => desk.$$eval('.mark-main > a', l => l.map(e => e.textContent));
+  assert((await marks()).includes('A real page name'));
+  await click(desk, 'Check links');
+  await wait(300);
+  await click(desk, 'Dead links 1');
+  await wait(100);
+  assert.deepEqual(await marks(), ['example.com']);
 
   // Sign the phone out from the desktop: it loses its copy.
   await desk.evaluate(() => { location.hash = 'preferences'; });

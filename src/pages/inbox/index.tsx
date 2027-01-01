@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { definePage, getPage } from '../../core/registry';
 import { icons, Icon } from '../../core/icons';
-import { collection, restore, type Rec } from '../../core/store';
+import { patchMany, restore, type Rec } from '../../core/store';
 import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { confirmBox, Empty, openMenu, PageHead, Segmented, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
+import { addQuick as addNote, quickNotes as notes, type QuickNote } from '../notes/data';
 
-interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null }
-const notes = collection<QuickNote>('quick-note');
-const addNote = (text: string) => notes.add({ text: text.trim(), read: false, snoozedUntil: null });
-const liveNotes = () => notes.all.filter(r => !r.data.snoozedUntil || r.data.snoozedUntil <= today.value);
+const liveNotes = () => notes.all.filter(r => !r.data.cleared).filter(r => !r.data.snoozedUntil || r.data.snoozedUntil <= today.value);
 
 type Entry = { type: 'note'; rec: Rec<QuickNote>; read: boolean; since: Day; key: string; at: number } | { type: 'reminder'; item: InboxItem; read: boolean; since: Day; key: string; at: number };
 const entries = (): Entry[] => [
@@ -37,6 +35,14 @@ const drop = (list: Entry[], label: string) => {
   setNotice(keys, { dismissed: true });
   notes.remove(...ids);
   toast(`${label} deleted`, { label: 'Undo', run: () => { setNotice(keys, { dismissed: false }); restore(...ids); } });
+};
+
+/** Empties the inbox. Quick notes only leave the inbox: they stay on the Notes page. */
+const clearAll = (list: Entry[]) => {
+  const { keys, ids } = split(list);
+  const set = (gone: boolean) => { setNotice(keys, { dismissed: gone }); patchMany(ids.map(id => ({ id, data: { cleared: gone } }))); };
+  set(true);
+  toast('Inbox cleared', { label: 'Undo', run: () => set(false) });
 };
 
 const Row = ({ e }: { e: Entry }) => {
@@ -77,7 +83,7 @@ const Page = () => {
       <PageHead title="Inbox">
         <button type="button" class="btn" disabled={!all.some(e => !e.read)} onClick={() => setRead(all.filter(e => !e.read), true)}><Icon of="check" size={14} />Mark all read</button>
         <button type="button" class="btn" disabled={!all.length} onClick={async () => {
-          if (await confirmBox({ title: `Clear all ${all.length}?`, body: 'Notes go to recently deleted. The tasks and events behind your reminders are not touched.', yes: 'Clear all', danger: true })) drop(all, 'Everything');
+          if (await confirmBox({ title: `Clear all ${all.length}?`, body: 'Your quick notes stay on the Notes page. The tasks and events behind your reminders are not touched.', yes: 'Clear all', danger: true })) clearAll(all);
         }}><Icon of="trash" size={14} />Clear all</button>
       </PageHead>
       <form class="add-bar" onSubmit={e => { e.preventDefault(); if (text.trim()) { addNote(text); setText(''); } }}>
@@ -91,7 +97,7 @@ const Page = () => {
 };
 export default definePage({
   id: 'inbox', title: 'Inbox', icon: icons.inbox, group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
-  kinds: { 'quick-note': { label: 'Quick note', title: (d: QuickNote) => d.text }, 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
+  kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
   quickAdd: [{ label: 'Save note', run: t => { addNote(t); } }],
   widget: () => {
     const list = entries().filter(e => !e.read).slice(0, 4);
