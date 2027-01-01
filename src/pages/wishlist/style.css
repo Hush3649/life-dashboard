@@ -1,8 +1,8 @@
 .wish-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 16px 20px; }
-.wish-totals div + div { border-left: 1px solid var(--line); padding-left: 16px; } .wish-totals dt { font-size: .875rem; font-weight: 600; color: var(--muted); } .wish-totals dd { margin: 2px 0; font: 700 1.5rem/1.25 var(--font-body); overflow-wrap: anywhere; } .wish-totals small { display: block; }
-.wish-totals div:first-child dd { color: var(--accent-ink); }
+.wish-totals div + div { border-left: 1px solid var(--line); padding-left: 16px; } .wish-totals dt { font-size: .875rem; font-weight: 600; color: var(--muted); } .wish-totals dd { margin: 2px 0; font: 650 1.625rem/1.25 var(--font-body); letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .wish-totals small { display: block; }
+.wish-totals div:first-child dd { color: var(--pink); }
 .wish-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .wish-price { flex: none; font-variant-numeric: tabular-nums; } .wish.done .wish-price { color: var(--muted); }
-.wish-p { display: inline-flex; align-items: center; gap: 6px; } .wish-p i { width: 8px; height: 8px; background: var(--line); } .wish-p.p2 i { background: var(--warn); } .wish-p.p1 i { background: var(--accent); }
+.wish-p { display: inline-flex; align-items: center; gap: 6px; } .wish-p i { width: 8px; height: 8px; border-radius: 4px; background: var(--line); } .wish-p.p2 i { background: var(--warn); } .wish-p.p1 i { background: var(--accent); }
 .wish-move { display: grid; flex: none; align-self: center; } .wish-move button { display: grid; place-items: center; width: 36px; height: 24px; color: var(--muted); border-radius: var(--radius); } .wish-move button:hover:not(:disabled) { background: var(--raised); color: var(--ink); } .wish-move button:first-child .icon { rotate: 180deg; } .wish-move button:disabled { opacity: .3; }
 @media (max-width: 720px) {
   .wish-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .wish-totals div:nth-child(2) { padding-left: 12px; } .wish-totals div:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); padding: 10px 0 0; }

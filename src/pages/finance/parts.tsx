@@ -50,11 +50,10 @@ export const Card = ({ title, action, children, class: cls = '' }: { title: stri
 export const Stat = ({ label, value, note, tone }: { label: string; value: string; note?: ComponentChildren; tone?: 'bad' | 'good' }) => (
   <div class={`stat ${tone ?? ''}`}><span>{label}</span><b>{value}</b>{note && <small>{note}</small>}</div>
 );
-/** A run of pixel blocks, for anything with a target. */
-export const Blocks = ({ part, label, count = 20, over }: { part: number; label: string; count?: number; over?: boolean }) => {
-  const on = part >= 1 ? count : Math.min(count - 1, Math.max(part > 0 ? 1 : 0, Math.round(part * count)));
-  return <div class={`meter ${over ? 'over' : ''}`} role="img" aria-label={label}>{[...Array(count).keys()].map(i => <i key={i} class={i < on ? 'on' : ''} />)}</div>;
-};
+/** A smooth bar, for anything with a target. */
+export const Blocks = ({ part, label, over }: { part: number; label: string; over?: boolean }) => (
+  <div class={`progress ${over ? 'over' : ''}`} role="img" aria-label={label}><i style={{ width: `${Math.min(100, Math.max(part > 0 ? 2 : 0, part * 100))}%` }} /></div>
+);
 /** The visible way to change a row. Tapping the row itself does the same as Edit. */
 export const RowTools = ({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) => (
   <span class="row-tools"><button type="button" class="link" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>

@@ -6,7 +6,7 @@ import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, addMonths, daysBetween, describeRepeat, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, relative, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { setSetting, setting } from '../../core/settings';
-import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toastDeleted, Toggle } from '../../core/ui';
+import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, Tile, toastDeleted, Toggle } from '../../core/ui';
 import { linkOn } from '../connections/data';
 import { blankEvent, eventDates, events, googleDates, googleEvents, type CalEvent, type GoogleEvent } from './data';
 import { GoogleEditor } from './Google';
@@ -61,7 +61,7 @@ const EventEditor = ({ id, start, close }: { id?: string; start: CalEvent; close
 type Open = (it: FeedItem) => void;
 const Line = ({ it, open }: { it: FeedItem; open: Open }) => (
   <li class={`line ${it.done ? 'done' : ''}`} data-type={typeOf(it)}>
-    {it.toggle ? <input type="checkbox" class="tick" aria-label={`Done: ${it.title}`} checked={!!it.done} onChange={it.toggle} /> : <Icon of={it.page.icon} size={16} />}
+    {it.toggle ? <input type="checkbox" class="tick" aria-label={`Done: ${it.title}`} checked={!!it.done} onChange={it.toggle} /> : <Tile page={it.page.id} icon={it.page.icon} size={16} />}
     <button type="button" onClick={() => open(it)}>
       <span>{it.title}</span>
       <small>{[it.time && `${it.time}${it.endTime ? ` to ${it.endTime}` : ''}`, it.endDay && `${fmtShort(it.day)} to ${fmtShort(it.endDay)}`, TYPES[typeOf(it)]].filter(Boolean).join(', ')}</small>
