@@ -1,0 +1,30 @@
+.shelf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .shelf-bar > span { flex: 1; }
+.shelf-figures { display: grid; grid-template-columns: repeat(3, auto) minmax(220px, 1.4fr); gap: 12px 32px; align-items: start; }
+.shelf-year { display: grid; grid-template-columns: auto 1fr; column-gap: 24px; } .shelf-year .eyebrow { grid-column: 1 / -1; } .shelf-year ol { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 64px; margin: 0; padding: 0; list-style: none; }
+.shelf-year li { display: grid; grid-template-rows: 1fr auto; align-items: end; justify-items: center; } .shelf-year li i { width: 100%; max-width: 16px; min-height: 2px; background: var(--teal); border-radius: 4px 4px 0 0; } .shelf-year li small { font-size: .6875rem; line-height: 1.4; }
+.shelf-tools { display: flex; gap: 8px; } .shelf-tools input { flex: 1; } .shelf-tools select { width: auto; max-width: 170px; }
+
+.shelf-cover { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; background: var(--raised); border-radius: var(--radius-small); box-shadow: var(--shadow); } .shelf-cover.music { aspect-ratio: 1; }
+.shelf-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sleeve { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px; overflow: hidden; color: var(--muted); } .sleeve b { margin-top: auto; color: var(--ink); font-size: .875rem; line-height: 1.25; overflow-wrap: anywhere; } .sleeve small { font-size: .75rem; }
+.shelf-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 20px 16px; align-items: start; } .shelf-covers.music { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); } .shelf-covers li { border-radius: var(--radius-small); }
+.shelf-open { display: grid; gap: 8px; width: 100%; } .shelf-covers .shelf-cover { transition: translate .2s; } .shelf-covers .shelf-open:hover .shelf-cover { translate: 0 -3px; }
+.shelf-words { display: grid; gap: 1px; align-content: start; } .shelf-words b { font-weight: 600; font-size: .9375rem; line-height: 1.3; overflow-wrap: anywhere; } .shelf-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; } .shelf-tag { padding: 1px 7px; background: var(--raised); border-radius: var(--radius-small); font-size: .75rem; }
+.shelf-rows { display: grid; gap: 6px; } .shelf-rows li { display: flex; align-items: center; padding-right: 4px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); } .shelf-rows .shelf-open { flex: 1; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 8px 12px; } .shelf-rows .sleeve, .shelf-hits .sleeve, .shelf-covers.mini .sleeve { padding: 6px; } .shelf-rows .sleeve :is(b, small), .shelf-hits .sleeve :is(b, small) { display: none; }
+.shelf-covers.mini { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .shelf-covers.mini li { display: block; padding: 0; border: 0; } .shelf-covers.mini .shelf-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .mini .shelf-words b { font-size: .8125rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .mini .shelf-words :is(small, .shelf-marks) { display: none; }
+.shelf-star { position: relative; display: inline-block; color: var(--muted); line-height: 0; } .shelf-star i { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--yellow); } .shelf-rated { display: inline-flex; gap: 1px; }
+.shelf-stars { display: flex; align-items: center; gap: 2px; } .shelf-stars button { display: grid; place-items: center; width: 42px; height: 44px; } .shelf-stars small { margin-left: 8px; }
+
+.shelf-find { display: flex; flex-wrap: wrap; gap: 8px; } .shelf-find input { flex: 1 1 220px; }
+.shelf-hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; } .shelf-hits li { display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--raised); border-radius: var(--radius); } .shelf-hits .shelf-cover { width: 52px; flex: none; } .shelf-hits li > div { flex: 1; display: grid; } .shelf-hits b { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .shelf-hits .btn { flex: none; }
+.shelf-plain { justify-self: start; text-align: left; overflow-wrap: anywhere; } .shelf-other { width: 150px !important; min-height: 36px !important; }
+.shelf-scan { position: relative; max-height: 260px; overflow: hidden; border-radius: var(--radius); background: #000; } .shelf-scan video { display: block; width: 100%; height: 260px; object-fit: cover; } .shelf-scan i { position: absolute; inset: 50% 12% auto; height: 2px; background: var(--red); }
+.shelf-edit { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; } .shelf-side, .shelf-fields { display: grid; gap: 14px; align-content: start; } .shelf-side { gap: 8px; } .shelf-side .link { justify-self: center; }
+.shelf-file { position: relative; cursor: pointer; } .shelf-file input:not([type=checkbox]) { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; cursor: pointer; } .shelf-file:focus-within { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.shelf-choose { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; } .shelf-credit { font-size: .8125rem; }
+
+@media (max-width: 900px) { .shelf-figures { grid-template-columns: repeat(3, 1fr); gap: 16px 12px; } .shelf-year { grid-column: 1 / -1; } }
+@media (max-width: 720px) {
+  .shelf-covers, .shelf-covers.music { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; } .shelf-covers.mini { grid-template-columns: repeat(4, minmax(0, 1fr)); } .shelf-words b { font-size: .8125rem; } .shelf-tools { flex-wrap: wrap; } .shelf-tools input { flex: 1 1 100%; } .shelf-tools select { flex: 1; max-width: none; }
+  .shelf-edit { grid-template-columns: minmax(0, 1fr); } .shelf-side { grid-template-columns: 110px 1fr; } .shelf-side .shelf-cover { grid-row: 1 / 4; } .shelf-side .link { justify-self: start; }
+}
