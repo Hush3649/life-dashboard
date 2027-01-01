@@ -37,6 +37,7 @@ try {
     assert(all.length > 2);
   };
   const box = async sel => (await page.$(sel)).boundingBox();
+  const show = sel => page.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
   const drag = async (from, to, mid) => {
     await page.mouse.move(from[0], from[1]);
     await page.mouse.down();
@@ -67,10 +68,10 @@ try {
   await packed();
 
   // Drag a card to the top of another column. It stays there after a reload, and the click that ends a drag opens nothing.
-  const grid = await box('.home-grid'), first = (await card('today'));
-  const inbox = await box('[data-card="page:inbox"] h2');
-  const other = first.x === 0 ? 398 : 0;
-  await drag([inbox.x + 8, inbox.y + 8], [grid.x + other + 30, grid.y + 30], () => shot('drag-card'));
+  const other = (await card('page:inbox')).x ? 0 : 398;
+  await show('[data-card="page:inbox"] h2');
+  const grid = await box('.home-grid'), inbox = await box('[data-card="page:inbox"] h2');
+  await drag([inbox.x + 8, inbox.y + 8], [grid.x + other + 30, Math.max(grid.y + 30, 120)], () => shot('drag-card'));
   assert.deepEqual([(await card('page:inbox')).x > 300, (await card('page:inbox')).y], [other > 0, 0]);
   await packed();
   await page.reload();
