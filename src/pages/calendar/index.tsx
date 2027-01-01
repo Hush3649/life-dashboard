@@ -140,7 +140,7 @@ const Page = () => {
         <button type="button" class="cell-day" data-day={d} tabIndex={d === day ? 0 : -1} aria-pressed={d === day} aria-label={`${fmtLong(d)}, ${items.length || 'no'} ${items.length === 1 ? 'item' : 'items'}`} onClick={() => setDay(d)} onDblClick={() => setEdit({ start: blankEvent(d) })}>
           <b>{view === 'week' && <i>{fmtWeekday(d)}</i>}{fromDay(d).getDate()}</b></button>
         {/* Tab goes to the day, whose items are listed beside the month. These are for the mouse and for touch. */}
-        {items.slice(0, room).map(i => <button type="button" tabIndex={-1} class={`pip ${i.done ? 'done' : ''}`} data-type={typeOf(i)} title={`${i.title} (${TYPES[typeOf(i)]})`} key={`${i.page.id}${i.id}${i.day}`} onClick={() => { setDay(d); open(i); }}>{i.time && <em>{i.time}</em>}{i.title}</button>)}
+        {items.slice(0, room).map(i => <button type="button" tabIndex={-1} class={`pip ${i.done ? 'done' : ''}`} data-type={typeOf(i)} title={`${i.title} (${TYPES[typeOf(i)]})`} key={`${i.page.id}${i.id}${i.day}`} onClick={() => { if (view === 'week' || d.slice(0, 7) === day.slice(0, 7)) setDay(d); open(i); }}>{i.time && <em>{i.time}</em>}{i.title}</button>)}
         {items.length > room && <span class="pip more">{items.length - room} more</span>}
       </div>
     );

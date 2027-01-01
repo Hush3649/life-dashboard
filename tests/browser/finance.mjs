@@ -10,7 +10,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-finance-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4193, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4221, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +21,7 @@ try {
     p.on('pageerror', e => errors.push(String(e)));
     p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
     await p.setViewport({ width: 1360, height: 900 });
-    await p.goto('http://localhost:4193/#finance');
+    await p.goto('http://localhost:4221/#finance');
     await p.waitForSelector('.app');
     return p;
   };

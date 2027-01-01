@@ -10,7 +10,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-fitness-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4197, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4222, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -35,7 +35,7 @@ try {
   const day = n => page.evaluate(k => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
 
   await page.setViewport({ width: 1360, height: 900 });
-  await page.goto('http://localhost:4197/#fitness');
+  await page.goto('http://localhost:4222/#fitness');
   await page.waitForSelector('.page-head');
   await page.evaluate(() => { location.hash = 'fitness'; });
   await wait(200);
@@ -108,7 +108,7 @@ try {
   const on = async (fn, ...x) => p2.evaluate(fn, ...x);
   const press = async (t, s = 'body') => { assert(await on((t2, s2) => { const b2 = [...document.querySelectorAll(`${s2} button`)].filter(x => x.getClientRects().length).find(x => x.textContent.trim() === t2); b2?.click(); return !!b2; }, t, s), `no "${t}"`); await wait(150); };
   await p2.setViewport({ width: 1360, height: 1000 });
-  await p2.goto('http://localhost:4197/');
+  await p2.goto('http://localhost:4222/');
   await p2.waitForSelector('.hello');
   await on(() => { location.hash = 'fitness'; });
   await wait(200);

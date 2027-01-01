@@ -7,7 +7,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-smoke-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4199, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4231, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -26,7 +26,7 @@ try {
   const tab = async id => { await page.click(`.sidebar [data-sort-id=${id}] .tab-go`); await wait(100); };
 
   await page.setViewport({ width: 1360, height: 860 });
-  await page.goto('http://localhost:4199/');
+  await page.goto('http://localhost:4231/');
   await page.waitForSelector('.hello');
   await click('Show me examples');
   await shot('home');
