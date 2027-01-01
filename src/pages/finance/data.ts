@@ -49,6 +49,8 @@ export interface FinSettings {
   period: PeriodMode;
   /** Usual spending a month outside bills, if the person wants to set it. */
   everyday: Pence | null;
+  /** What to spend in a day, if the person wants to set it. */
+  dayBudget: Pence | null;
   /** Kept back as a cushion when working out what is safe to spend. */
   cushion: Pence;
   debtOrder: 'rate' | 'small';
@@ -72,7 +74,7 @@ export const scenarios = collection<Scenario>('fin-scenario');
 export const dismissed = collection<{ key: string }>('fin-dismissed');
 const settings = collection<{ value: unknown }>('fin-setting');
 
-const DEFAULTS: FinSettings = { period: 'month', everyday: null, cushion: 0, debtOrder: 'rate', debtExtra: 0, logoKey: '', logosOnline: true };
+const DEFAULTS: FinSettings = { period: 'month', everyday: null, dayBudget: null, cushion: 0, debtOrder: 'rate', debtExtra: 0, logoKey: '', logosOnline: true };
 export const fin = <K extends keyof FinSettings>(key: K): FinSettings[K] => {
   settings.all;
   return (settings.get(`fin-setting:${key}`)?.data.value as FinSettings[K]) ?? DEFAULTS[key];
