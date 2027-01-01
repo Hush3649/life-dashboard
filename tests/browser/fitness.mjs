@@ -101,6 +101,28 @@ try {
   assert.doesNotMatch(await body(), /70days to go/);
   assert.equal(await boxes(), 1, 'the finished run is still ticked');
 
+  // Night shifts added to the calendar: the plan offers to move, and the days are then free.
+  const goTo = async h => { await page.evaluate(x => { location.hash = x; }, h); await wait(300); };
+  const was = await page.evaluate(() => location.hash);
+  await goTo('home');
+  await click('Add shifts', 'main');
+  for (const [l, v] of [['Name', 'Night shift'], ['Starts', '21:00'], ['Ends', '07:00'], ['First day', await day(1)], ['Days in a row', '2']]) await field(l, v);
+  await (await page.$('dialog [role=switch]')).click();
+  await wait(100);
+  await click('Add', 'dialog');
+  if (await page.$('dialog')) await page.keyboard.press('Escape');
+  await wait(150);
+  await goTo(was);
+  await click('Plan', '.fit nav');
+  assert.match(await body(), /Move \d+ sessions clear of your night shifts\?.*would move to another day that week/);
+  await shot('nights-ask');
+  await click('Move them');
+  assert.doesNotMatch(await body(), /clear of your night shifts/);
+  await click('Week 3, 0 of', 'main').catch(() => page.$$eval('.fit-path button', l => l[2].click()));
+  await wait(150);
+  assert.match(await body(), /Night shifts and rest: (\w{3}, ){2}\w{3}\./);
+  await shot('nights-moved');
+
   // A goal that is already within reach ticks itself off when it happens.
   await click('Goals', '.fit nav');
   await click('New goal');
