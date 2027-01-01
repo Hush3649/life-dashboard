@@ -16,6 +16,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (/\/tv(\.html)?$/.test(url.pathname)) return; // the television's page is a separate one, always fetched fresh
   if (e.request.mode === 'navigate') {
     e.respondWith(fetchPage().catch(async () => (await caches.match('./index.html')) ?? Response.error()));
     return;
