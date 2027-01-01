@@ -60,3 +60,6 @@ svg .bar-in { fill: var(--green); } svg .bar-out { fill: color-mix(in srgb, var(
 .ideas li { display: flex; align-items: center; gap: 14px; padding: 10px 0; } .ideas li > div { flex: 1; } .ideas .btn { flex: none; } .place-sum { flex: none; text-align: right; } .place-sum small { display: block; color: var(--muted); }
 .challenge { display: grid; gap: 8px; } .challenge + .challenge { margin-top: 18px; } .challenge p { margin: 0; }
 @media (max-width: 720px) { .ways { grid-template-columns: 1fr; gap: 8px; } .ways button { padding: 12px 14px; } .trim { grid-template-columns: minmax(0, 1fr) auto; } .trim-do { justify-self: start; } .trim .icon-btn { justify-self: end; } }
+
+.day-card .progress { display: block; } .day-card .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-dots { display: flex; justify-content: space-between; gap: 6px; max-width: 260px; } .day-dots span { display: grid; justify-items: center; gap: 5px; font-size: .75rem; color: var(--muted); } .day-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--raised); } .day-dots .good { background: var(--green); } .day-dots .bad { background: var(--bad); }

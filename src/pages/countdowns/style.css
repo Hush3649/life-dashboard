@@ -22,3 +22,4 @@
 .cd-past li::before { content: ''; position: absolute; left: -28px; top: 14px; width: 14px; height: 14px; border-radius: min(var(--radius), 7px); background: var(--bg); border: 3px solid var(--muted); }
 .mini .cd-chip { min-width: 52px; padding: 2px 6px; text-align: center; font: 700 1rem/1.5 var(--font-body); color: var(--accent-ink); background: var(--raised); border-radius: min(var(--radius), 10px); }
 @media (max-width: 720px) { .cd-list .cd { grid-template-columns: minmax(0, 1fr); } .cd-list .cd-timer, .cd-list .cd-here { grid-column: 1; grid-row: auto; } }
+.cd-goals { display: grid; gap: 12px; } .cd-goals .cd-head .tile { margin: 4px 8px 0 0; } .cd-over { padding: 14px 0; } .cd-over .days-left { font-weight: 600; }
