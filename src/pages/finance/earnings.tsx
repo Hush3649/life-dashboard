@@ -1,0 +1,89 @@
+import { useState } from 'preact/hooks';
+import { addDays, daysBetween, fmtFull, fmtLong, fmtMonth, fmtShort, fromDay, monthStart, relative, today, type Repeat } from '../../core/dates';
+import { Empty, Field, toastDeleted, Toggle } from '../../core/ui';
+import { Icon } from '../../core/icons';
+import type { Rec } from '../../core/store';
+import { emit } from '../../core/bus';
+import { cycleName } from '../subscriptions/data';
+import { dismiss, entries, incomes, mainPay, sum, type Income } from './data';
+import { foundPay } from './sums';
+import { money, pounds, type Pence } from './money';
+import { nextExtra, nextPay, payMonths } from './pay';
+import { Amount, Card, FormDialog, MoneyField, Offer, Stat } from './parts';
+
+const CYCLES: [string, Repeat][] = [['Every 4 weeks', { every: 4, unit: 'week' }], ['Every 2 weeks', { every: 2, unit: 'week' }], ['Every week', { every: 1, unit: 'week' }], ['Every month', { every: 1, unit: 'month' }]];
+const same = (a: Repeat | null, b: Repeat) => a?.every === b.every && a.unit === b.unit;
+export const IncomeEditor = ({ rec, from, close }: { rec?: Rec<Income>; from?: Partial<Income>; close: () => void }) => {
+  const [d, setD] = useState<Income>(rec?.data ?? { name: 'Pay', amount: 0, day: today.peek(), repeat: CYCLES[0][1], main: !mainPay(), workdays: true, shop: null, ...from });
+  const [amount, setAmount] = useState<Pence | null>(d.amount || null);
+  const set = (x: Partial<Income>) => setD({ ...d, ...x });
+  const save = () => {
+    if (!d.name.trim() || !amount || !d.day) return;
+    const data = { ...d, name: d.name.trim(), amount };
+    if (d.main) for (const r of incomes.all) if (r.data.main && r.id !== rec?.id) incomes.patch(r.id, { main: false });
+    if (rec) incomes.patch(rec.id, data); else { incomes.add(data); emit('activity', { type: 'finance.pay-set' }); }
+    close();
+  };
+  const next = d.day && nextPay(d, today.value);
+  return (
+    <FormDialog title={rec ? 'Edit income' : 'Add regular income'} close={close} save={save} remove={rec && (() => { incomes.remove(rec.id); toastDeleted('Income', rec.id); })}>
+      <Field label="Name"><input required value={d.name} onInput={e => set({ name: e.currentTarget.value })} /></Field>
+      <div class="row">
+        <MoneyField label="Amount you take home" required value={amount} set={setAmount} />
+        <Field label="How often"><select value={CYCLES.findIndex(([, r]) => same(d.repeat, r))} onChange={e => set({ repeat: CYCLES[+e.currentTarget.value][1] })}>{CYCLES.map(([n], i) => <option key={n} value={i}>{n}</option>)}</select></Field>
+      </div>
+      <Field label="Any pay day you know" hint={next ? `Next one: ${fmtLong(next)}` : undefined}><input type="date" required value={d.day} onInput={e => set({ day: e.currentTarget.value })} /></Field>
+      <Toggle label="Paid early if it falls on a weekend or bank holiday" on={d.workdays} set={v => set({ workdays: v })} />
+      <Toggle label="This is my main pay" hint="It sets your pay periods and the days to next pay." on={d.main} set={v => set({ main: v })} />
+    </FormDialog>
+  );
+};
+
+const PayYear = ({ pay }: { pay: Rec<Income> }) => {
+  const t = today.value;
+  const months = payMonths(pay.data, t, 13), extra = nextExtra(pay.data, t);
+  const four = pay.data.repeat?.unit === 'week' && pay.data.repeat.every === 4;
+  return (
+    <Card title="Your year of pay days">
+      {extra ? <p class="extra-note"><Icon of="starred" size={16} /><span><b>{fmtMonth(extra.month)}</b> is your {four ? '13th pay' : 'extra pay'} month: paid on {extra.days.map(fmtShort).join(' and ')}. {extra.month > monthStart(t) && `${Math.max(1, daysBetween(t, extra.month))} days away.`}</span></p> : <p class="muted">No month in the next year has an extra pay day.</p>}
+      <ol class="pay-year">{months.map(m => (
+        <li key={m.month} class={m.extra ? 'extra' : ''} aria-label={`${fmtMonth(m.month)}: ${m.days.map(d => fmtShort(d)).join(' and ') || 'no pay day'}${m.extra ? ', extra pay' : ''}`}>
+          <b>{fmtMonth(m.month).slice(0, 3)}{m.month.endsWith('-01-01') ? ` ${m.month.slice(2, 4)}` : ''}</b>
+          <span class="coins">{m.days.map(d => <i key={d} class={d < t ? 'gone' : ''}>{fromDay(d).getDate()}</i>)}</span>
+          {m.extra && <small>{four ? '13th pay' : 'Extra'}</small>}
+        </li>
+      ))}</ol>
+    </Card>
+  );
+};
+export const Earnings = () => {
+  const t = today.value;
+  const [edit, setEdit] = useState<Rec<Income> | Partial<Income> | null>(null);
+  const pay = mainPay(), found = foundPay();
+  const got = entries.value.filter(e => e.kind === 'income');
+  const year = got.filter(e => e.day > addDays(t, -365));
+  const next = pay && nextPay(pay.data, t);
+  return (
+    <>
+      {found.length > 0 && <ul class="offers">{found.slice(0, 3).map(f => <Offer key={f.id} title={`${f.name} pays you ${cycleName(f.repeat).toLowerCase()}`} body={`Found ${f.times} times on your statements, last ${money(f.amount)}.`} yes="Use this" run={() => setEdit({ name: f.name, amount: f.amount, day: f.day, repeat: f.repeat, shop: f.key })} no={() => dismiss(f.id)} />)}</ul>}
+      {pay && next && <div class="stats">
+        <Stat label="Next pay day" value={fmtShort(next)} note={relative(next, t) === fmtShort(next) ? `in ${daysBetween(t, next)} days` : relative(next, t)} />
+        <Stat label="Expected" value={money(pay.data.amount)} note={pay.data.name} />
+        {year.length > 0 && <Stat label="Earned in the last year" value={pounds(sum(year))} note="from your statements" />}
+      </div>}
+      {pay && <PayYear pay={pay} />}
+      {!incomes.all.length ? <Empty title="When do you get paid?"><p>Add your pay and the dashboard works out every pay day, including the month you are paid twice.</p><button type="button" class="btn primary" onClick={() => setEdit({})}>Add my pay</button></Empty> : (
+        <div class="cards">
+          <Card title="Regular income" action={<button type="button" class="link" onClick={() => setEdit({ name: '', main: false })}>Add</button>}>
+            <ul class="lines">{incomes.all.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{r.data.repeat ? cycleName(r.data.repeat) : 'Once'}{r.id === pay?.id ? ', main pay' : ''}</small></span><b>{money(r.data.amount)}</b></button></li>)}</ul>
+          </Card>
+          <Card title="Money received">
+            <ul class="lines">{got.slice(0, 8).map(e => <li class="line" key={e.id}><span class="grow">{e.shown}<small class="block">{fmtFull(e.day)}</small></span><Amount p={e.amount} /></li>)}</ul>
+            {!got.length && <p class="muted">Income from your statements shows here.</p>}
+          </Card>
+        </div>
+      )}
+      {edit && <IncomeEditor rec={'kind' in edit ? (edit as Rec<Income>) : undefined} from={'kind' in edit ? undefined : (edit as Partial<Income>)} close={() => setEdit(null)} />}
+    </>
+  );
+};
