@@ -39,6 +39,8 @@ export interface Settings {
   googleNewEvents: boolean;
   /** Draws streets under a route, fetched from OpenStreetMap. Off until asked for, because it tells them the area. */
   mapStreets: boolean;
+  /** The town the weather is for. */
+  weatherPlace: { name: string; region: string; lat: number; lon: number; zone: string };
   /** The home page's cards in order, once anything there has been moved, added or resized. */
   homeCards: HomeSpot[];
   /** Cards that come with the app and were taken off the home page. */
@@ -60,6 +62,7 @@ export const DEFAULTS: Settings = {
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [], calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
+  weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
   homeCards: [], homeOff: [], homeCheckins: true,
 };
 const KIND = 'setting';
