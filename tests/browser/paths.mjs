@@ -122,7 +122,9 @@ try {
   await go('lists'); assert(await has('main', 'Shoes to try'));
   await go('notes'); await click('Quick'); assert(await has('.stickies', 'slow is fine'));
   await go('calendar'); await click('Timeline'); assert(await has('main', 'Write the plan') && await has('main', 'Plan three runs'));
-  await go('home');
+  await go('home'); await wait(300);
+  assert.deepEqual((await texts('main .pin-card.card .pin-tick button:first-child')).sort(), ['Plan three runs a week', 'Write the plan'], 'both are cards on Home');
+  await page.evaluate(() => document.querySelector('main .pin-card.card').scrollIntoView({ block: 'center' }));
   await shot('paths-home');
   await go('todo');
   await click('Build a base');
