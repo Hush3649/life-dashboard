@@ -29,16 +29,22 @@ const ownerOf = async (req: Request): Promise<string | null> => {
   } catch { return null; }
 };
 
-/** TP-Link signs its own certificates, so its roots are trusted here, for its addresses only. Without the TPLINK_APPS setting this part is off. */
-const plugs = (() => {
-  const apps = Deno.env.get('TPLINK_APPS');
-  if (!apps) return undefined;
-  // A fault here must never take Smart Life down with it.
+/**
+ * TP-Link signs its own certificates, so its roots are trusted here, for its addresses only.
+ * The app keys are a saved key called tplink-apps. Without them, or if anything here is wrong, this part is off and Smart Life carries on.
+ */
+type Plugs = NonNullable<Parameters<typeof answer>[3]>;
+let plugs: Plugs | undefined;
+const plugsFor = async (owner: string): Promise<Plugs | undefined> => {
+  if (plugs) return plugs;
   try {
+    const apps = await rpc('get_connection_key', { owner, which: 'tplink-apps' }, serverKey());
+    if (!apps) return undefined;
     const client = Deno.createHttpClient({ caCerts: CA });
-    return { apps: JSON.parse(apps), fetch: ((u: string, i: RequestInit) => fetch(u, { ...i, client } as RequestInit)) as typeof fetch };
-  } catch { console.error('TP-Link is not set up properly'); return undefined; }
-})();
+    plugs = { apps: JSON.parse(apps), fetch: ((u: string, i: RequestInit) => fetch(u, { ...i, client } as RequestInit)) as typeof fetch };
+  } catch { console.error('TP-Link is not set up properly'); }
+  return plugs;
+};
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -50,7 +56,7 @@ Deno.serve(async req => {
     set: async (which, value) => { await rpc('set_connection_key', { owner, which, value }, serverKey()); },
   };
   try {
-    return json(200, await answer(await req.json().catch(() => null), keys, fetch, plugs));
+    return json(200, await answer(await req.json().catch(() => null), keys, fetch, await plugsFor(owner)));
   } catch (e) {
     if (e instanceof HouseError) return json(200, { why: e.why, message: e.message });
     console.error(e instanceof Error ? e.message : 'Unknown problem');

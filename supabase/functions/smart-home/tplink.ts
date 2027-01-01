@@ -9,7 +9,7 @@ import { each, HouseError, type Control, type Found, type State, type Value } fr
 
 type App = 'kasa' | 'tapo';
 const APPS: App[] = ['kasa', 'tapo'];
-/** How each app signs its requests: an id and a secret. Kept in the server's TPLINK_APPS setting, not in the code. */
+/** How each app signs its requests: an id and a secret. Kept with the other saved keys, not in the code. */
 export type AppKeys = Record<App, [id: string, secret: string]>;
 export interface Tplink { fetch: typeof fetch; apps: AppKeys; load(): Promise<string | null>; save(v: string): Promise<void> }
 interface Side { host: string; token: string; refresh: string }
