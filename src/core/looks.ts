@@ -7,7 +7,7 @@ export const photoNames = Object.keys(files).map(f => f.slice(f.lastIndexOf('/')
 
 export type Tint = 'blue' | 'green' | 'teal' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'grey';
 const LOOKS: Record<string, [Tint, string?]> = {
-  home: ['orange'], inbox: ['blue', 'bottle'], calendar: ['red', 'peak'], todo: ['blue', 'notebook'],
+  home: ['orange'], inbox: ['blue', 'bottle'], calendar: ['red', 'peak'], departures: ['teal', 'city'], todo: ['blue', 'notebook'],
   goals: ['orange', 'dusk'], areas: ['teal', 'ridge'], bucket: ['purple', 'milkyway'], 'not-todo': ['red', 'forest'], countdowns: ['pink', 'watch'],
   review: ['purple', 'stars'],
   finance: ['green', 'city'], subscriptions: ['purple', 'bokeh'], wishlist: ['pink', 'origami'],
