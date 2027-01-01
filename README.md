@@ -27,6 +27,7 @@ node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/shelves.mjs                  # books, films and music, with the databases stood in for
 node tests/browser/links.mjs                    # connections, and what they bring in
 node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
+node tests/browser/player.mjs                   # laptop media; PWSH=<pwsh> also runs the real helper
 node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/review.mjs                   # the weekly review
@@ -62,6 +63,10 @@ The right side is a board of cards. `layout.ts` lists them and holds everything 
 A television is never signed in. It makes a long random key, shows six digits for ten minutes, and reads nothing until a signed-in device approves them under Settings (`tv_ask`, `tv_approve`, `tv_read` in `supabase/migrations`, latest in `20270101100000_tv_layout.sql`). Then it can read only the parts that were ticked, and only the fields listed in `private.tv_fields()`, for 30 days. The one thing it can write is its own arrangement (`tv_layout`), and it keeps no records on itself. What it may show can be changed from a signed-in device without a new code (`tv_arrange`). To let it show something new, add the kind and its fields there in a new migration, and the part to `src/tv/parts.ts`. Money, notes and the diary are left out on purpose.
 
 `android/` is the Fire Stick app, `public/tv.apk`: one screen that shows `/tv`, keeps the television awake, and gives that page one extra object, `LifeBox`, which lists the installed apps, opens one, and says whether to open at start-up (`src/tv/box.ts`). Opening by itself works up to Fire OS 7. From Android 10 on it would need the permission to draw over other apps, which is left out on purpose because Amazon may stop a sideloaded app that asks for it. A change to the page needs no new app. To change the app itself, raise `versionCode` in the manifest and run `android/build.sh`, which says what it needs. It must be signed with the same key each time; the key is not in this repository. It installs on Fire OS, not on Vega OS sticks.
+
+## Laptop media
+
+`src/player`: the "Now playing" home card, and connecting a laptop on the Connections page. A web page cannot see other programs, so `public/laptop-media.ps1` runs on the laptop and uses Windows' own media controls (`GlobalSystemMediaTransportControlsSessionManager`), which covers Spotify, browsers and most players without an account at any of them. It needs only the Windows PowerShell 5.1 that comes with Windows; keep the file plain ASCII. The helper has a random key, tied to the owner by a six-digit code (`player_ask`, `player_approve`, `player_beat` in `supabase/migrations/20270101110000_player.sql`). The key can only say what is playing and collect button presses. The server holds the present moment only, and clears it when the laptop goes quiet and the dashboard next looks. The helper looks for presses every 1.5 seconds while somebody is watching the card and every 5 otherwise. An installed helper does not update itself: after changing the script, raise `v`, and it has to be downloaded and run again.
 
 ## Quick capture
 

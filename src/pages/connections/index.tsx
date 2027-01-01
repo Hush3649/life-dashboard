@@ -7,6 +7,7 @@ import { setSetting, setting } from '../../core/settings';
 import { syncNow } from '../../core/sync';
 import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/ui';
 import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, SERVICES, status, type LinkStatus, type Service } from './data';
+import { LaptopMedia } from '../../player/connect';
 import { refresh, senders, startLinks, working } from './live';
 
 const ICON = 'link';
@@ -152,7 +153,7 @@ const Link = ({ service }: { service: Service }) => {
 const Page = () => (
   <>
     <PageHead title="Connections" />
-    {canLink() ? <>{SERVICES.map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}</>
+    {canLink() ? <>{SERVICES.map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}<LaptopMedia /></>
       : <p class="muted">Connections need the online dashboard. Sign in, or reconnect to the internet, to set them up.</p>}
   </>
 );
@@ -168,6 +169,6 @@ const notices = (): Notice[] => SERVICES.flatMap(s => {
 startLinks();
 export default definePage({
   id: 'connections', title: 'Connections', icon: ICON, group: 'system', position: 1, component: Page, notices,
-  keywords: 'google calendar garmin monzo bright smart meter energy bank watch live link sync connect key api',
+  keywords: 'google calendar garmin monzo bright smart meter energy bank watch live link sync connect key api laptop media music player spotify now playing',
   kinds: { 'link-status': { label: 'Connection', title: (d: LinkStatus) => NAMES[d.service] ?? 'Connection', hidden: true } },
 });
