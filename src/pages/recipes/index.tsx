@@ -13,19 +13,7 @@ import { addToShopping } from '../shopping/data';
 import { scaleLine } from '../shopping/amounts';
 import { blankRecipe, fmtMinutes, matches, recipes, sorted, toLines, type Recipe } from './data';
 
-const icon = `
-....#..#....
-...#..#.....
-....#..#....
-...#..#.....
-............
-############
-.#........#.
-##........##
-##........##
-.#........#.
-.##......##.
-..########..`;
+const icon = 'utensils';
 
 const whole = (s: string, max: number) => (s.trim() ? Math.max(1, Math.min(max, Math.round(+s) || 1)) : null);
 const Editor = ({ rec, close, made }: { rec?: Rec<Recipe>; close: () => void; made: (id: string) => void }) => {

@@ -57,7 +57,7 @@ export interface KindInfo {
 export interface PageDef {
   id: string;
   title: string;
-  /** A 12x12 pixel icon, see icons.tsx */
+  /** A name from icons.tsx. Its colour and photo are in looks.ts. */
   icon: string;
   group: GroupId;
   /** Position inside its group before the person drags anything. */
@@ -83,12 +83,11 @@ export interface PageDef {
 
 export const GROUPS = [
   { id: 'today', name: 'Today' },
-  { id: 'plan', name: 'Plan' },
-  { id: 'grow', name: 'Grow' },
+  { id: 'grow', name: 'Goals' },
   { id: 'money', name: 'Money' },
-  { id: 'body', name: 'Body' },
+  { id: 'body', name: 'Health' },
   { id: 'home', name: 'Home' },
-  { id: 'mind', name: 'Mind' },
+  { id: 'mind', name: 'Notes and ideas' },
   { id: 'system', name: 'System' },
 ] as const;
 export type GroupId = (typeof GROUPS)[number]['id'];

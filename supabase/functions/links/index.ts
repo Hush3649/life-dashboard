@@ -40,7 +40,7 @@ const report = (which: Service, owner: string, s: Json) => rpc('link_write', { w
   id: `link:${which}`, kind: 'link-status', mirror: true,
   data: {
     service: which, step: s.step ?? 'signin', at: s.at ?? null, error: s.error ?? null, expires: s.expires ?? null,
-    info: which === 'google' ? { calendars: s.calendars ?? [], pushed: s.pushed ?? 0 } : which === 'garmin' ? { back: s.back ?? null, done: !!s.back && s.back <= s.goal, missed: Object.keys(s.odd ?? {}) } : { partial: !!s.partial },
+    info: which === 'google' ? { calendars: s.calendars ?? [], pushed: s.pushed ?? 0, canEdit: google.canEdit(s) } : which === 'garmin' ? { back: s.back ?? null, done: !!s.back && s.back <= s.goal, missed: Object.keys(s.odd ?? {}) } : { partial: !!s.partial },
   },
 }] });
 type Work<T> = (ctx: Ctx) => Promise<T>;
@@ -107,6 +107,7 @@ const callback = async (url: URL) => {
   const finish = () => using(which, async ctx => {
     if (!fits(ctx.state)) return;
     delete ctx.state.ticket; // it works once
+    if (!code && ctx.state.step === 'on') return; // he only said no to something extra
     if (!code) throw new SignIn(`${NAMES[which]} sign-in was cancelled.`);
     await (which === 'google' ? google : monzo).finish(ctx, code, REDIRECT);
     if (which === 'google') await syncWork('google')(ctx);
@@ -127,6 +128,10 @@ const allDue = async () => {
 const str = (v: unknown, max = 4000): string => (typeof v === 'string' && v.length <= max ? v.trim() : '');
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isItem = (i: Json) => i && str(i.key, 400) && str(i.title, 1000) && isDay(i.day) && (!i.endDay || isDay(i.endDay)) && [i.time, i.endTime].every(t => !t || /^\d{2}:\d{2}$/.test(t)) && (!i.note || typeof i.note === 'string');
+const optional = (v: unknown, max: number) => v === undefined || (typeof v === 'string' && v.length <= max);
+const isTime = (v: unknown) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
+const isEdit = (e: Json) => e && str(e.cal, 300) && str(e.id, 1100) && (e.on === undefined || /^([\dTZ]{8,20}|=[\w@.-]{5,1100})$/.test(e.on)) && optional(e.title, 1000) && optional(e.notes, 8000) && optional(e.place, 1000) &&
+  (!e.when || (isDay(e.when.day) && (!e.when.endDay || isDay(e.when.endDay)) && [e.when.time, e.when.endTime].every((t: unknown) => !t || isTime(t)))) && (!e.clock || (isTime(e.clock.time) && isTime(e.clock.endTime)));
 const act = async (owner: string, b: Json): Promise<Response> => {
   const which = b.service as Service;
   if (!SERVICES.includes(which)) return json(400, { error: 'Unknown service' });
@@ -151,6 +156,7 @@ const act = async (owner: string, b: Json): Promise<Response> => {
   if (b.do === 'signin' && which !== 'garmin') return reply(await using(which, async ctx => ({ url: signInUrl(which, ctx) })));
   if (b.do === 'sync') return reply(await using(which, syncWork(which)));
   if (b.do === 'calendars' && which === 'google' && Array.isArray(b.ids) && b.ids.every((i: unknown) => str(i, 300))) return reply(await using(which, async ctx => { ctx.state.chosen = b.ids; return syncWork(which)(ctx); }));
+  if (b.do === 'edit' && which === 'google' && isEdit(b.event)) return reply(await using(which, ctx => google.edit(ctx, b.event)));
   if (b.do === 'push' && which === 'google' && Array.isArray(b.items) && b.items.length <= 1500 && b.items.every(isItem) && isDay(b.from) && isDay(b.to)) return reply(await using(which, ctx => google.push(ctx, b.items, b.from, b.to)));
   if (b.do === 'off') {
     const r = await using(which, async ctx => {

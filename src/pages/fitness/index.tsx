@@ -3,10 +3,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { definePage, type CheckIn, type DateItem } from '../../core/registry';
 import { emit } from '../../core/bus';
 import { addDays, daysBetween, fmtFull, fmtShort, fmtWeekday, now, relative, relativeIn, today, weekStart, type Day } from '../../core/dates';
+import { DaysLeft } from '../../core/DaysLeft';
 import { Icon } from '../../core/icons';
 import { clearFocus, go, route } from '../../core/nav';
 import { getRec, revision, type Rec } from '../../core/store';
-import { confirmBox, Empty, openMenu, PageHead, toast, toastDeleted } from '../../core/ui';
+import { confirmBox, Empty, openMenu, PageHead, Photo, Segmented, toast, toastDeleted } from '../../core/ui';
 import { BarChart, LineChart, Ring } from './charts';
 import {
   autoKcal, byNewest, exerciseNames, fmtMins, fmtNum, fmtPace, foods, foodsOn, goals, knownFoods, logSleep, logSteps, logWeight, mealAt, MEALS, onDay, pace, parseFood, perWeek, plans, sessions, setText, sleeps, SPORTS, steps, target, targetsChosen, totals, trackOf, volume, weekWorkouts, weights, workingSets, workouts,
@@ -21,19 +22,7 @@ import { nextLoad } from './plan';
 import { RouteShape, WorkoutView } from './track';
 import { SyncLine } from '../connections/line';
 
-const ICON = `
-............
-............
-.##......##.
-.##......##.
-###......###
-############
-############
-###......###
-.##......##.
-.##......##.
-............
-............`;
+const ICON = 'dumbbell';
 const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Calories'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
 type Tab = (typeof TABS)[number][0];
 type Form =
@@ -189,9 +178,10 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
     { label: 'Delete plan', danger: true, run: () => void confirmBox({ title: `Delete ${d.name}?`, body: 'Its sessions go too. Your logged workouts stay. You can restore it for 30 days.', yes: 'Delete plan', danger: true }).then(ok => { if (ok) { plans.remove(p.id); toastDeleted('Plan', p.id); } }) },
   ];
   return (
-    <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`}>
+    <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`}><Photo of="road" top />
       <div class="fit-head"><h2>{d.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${d.name}`} onClick={e => openMenu(e, menu, d.name)}><Icon of="dots" size={16} /></button></div>
       <p class="muted">{fmtShort(d.start)} to {fmtFull(d.end)}. {past.length ? `${done.length} of ${past.length} sessions done so far.` : `${count(mine.length, 'session')}.`}</p>
+      {d.end >= t && <DaysLeft to={d.end} from={d.start} small />}
       <ol class="fit-path" aria-label="Weeks">{weeks.map((w, i) => {
         const l = mine.filter(s => weekStart(s.data.day) === w && !s.data.skipped), n = l.filter(sessionDone).length;
         const state = l.length > 0 && n === l.length ? 'done' : w === here ? 'now' : w < here ? (n ? 'part' : 'miss') : '';
@@ -225,10 +215,11 @@ const GoalCard = ({ g, open, flash }: { g: Rec<Goal>; open: Open; flash: boolean
   return (
     <section id={`rec-${g.id}`} class={`card fit-goal ${flash ? 'flash' : ''}`}>
       <div class="fit-head"><h2>{d.title}</h2><button type="button" class="icon-btn" aria-label={`Edit ${d.title}`} onClick={() => open({ f: 'goal', rec: g })}><Icon of="dots" size={16} /></button></div>
-      <div class="fit-balance" role="img" aria-label={`${Math.round(part * 100)}% there`}><i style={{ width: `${part * 100}%` }} /></div>
+      <span class="progress" role="img" aria-label={`${Math.round(part * 100)}% there`}><i style={{ width: `${part * 100}%` }} /></span>
       {d.doneDay ? <p class="fit-won"><Icon of="check" />Reached {relativeIn(d.doneDay, t)}</p> : (
         <>
-          <p><b>{value === null ? 'Nothing logged yet' : `${d.type === 'lift' ? 'About ' : ''}${show(d.type, value)}`}</b> <span class="muted">towards {show(d.type, d.target)}{d.by && `, by ${fmtFull(d.by)}`}</span></p>
+          <div class="fit-row"><p><b>{value === null ? 'Nothing logged yet' : `${d.type === 'lift' ? 'About ' : ''}${show(d.type, value)}`}</b> <span class="muted">towards {show(d.type, d.target)}{d.by && `, by ${fmtFull(d.by)}`}</span></p>
+          {d.by && <DaysLeft to={d.by} from={d.startDay} />}</div>
           <p class={o!.tone === 'warn' || late ? 'fit-careful' : 'muted'}>{late ? 'The date has passed. ' : ''}{o!.text}</p>
           {(d.type === 'distance' || d.type === 'pace' || d.type === 'lift') && <button type="button" class="link" onClick={() => open({ f: 'plan', preset: { aim: d.type === 'lift' ? 'strength' : 'run', km: d.type === 'distance' ? d.target : d.km, end: d.by && daysBetween(t, d.by) >= 7 ? d.by : null, name: d.title } })}>Make a plan for this</button>}
         </>
@@ -316,7 +307,7 @@ const SleepTab = ({ open, flash }: P) => {
     <>
       <div class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'sleep', day: t })}>Log last night</button></div>
       {!list.length && <Empty title="No sleep logged yet"><p>Log it here, or answer the morning question on your home page.</p></Empty>}
-      {list.length > 0 && <section class="card fit-sums"><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section>}
+      {list.length > 0 && <section class="card fit-sums"><Photo of="stars" /><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section>}
       {bars.some(b => b.value) && <section class="card"><h2>Sleep, last 30 nights</h2><BarChart name="Sleep" bars={bars} goal={{ value: target('sleep'), label: `Target ${target('sleep')}h` }} show={h => fmtMins(h * 60)} axis={h => `${fmtNum(h, 1)}h`} tip={p => { const q = onDay(sleeps.all, p.day)?.data.quality; return q ? QUALITY[q] : p.value ? '' : 'Not logged'; }} /></section>}
       {list.length > 0 && <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, 60).map(s => (
         <li class={`line ${flash === s.id ? 'flash' : ''}`} id={`rec-${s.id}`} key={s.id}><button type="button" onClick={() => open({ f: 'sleep', day: s.data.day })}><span>{fmtWeekday(s.data.day)} {fmtShort(s.data.day)}{s.data.notes && <small class="fit-block">{s.data.notes}</small>}</span>
@@ -377,7 +368,7 @@ const Page = () => {
         ], 'Log')}><Icon of="plus" size={12} />Log</button>
       </PageHead>
       <SyncLine service="garmin" />
-      <nav class="chips fit-wrap" aria-label="Fitness sections">{TABS.map(([id, name]) => <button type="button" class="chip" key={id} aria-pressed={tab === id} onClick={() => { setView(null); setTab(id); }}>{name}</button>)}</nav>
+      <nav class="fit-tabs" aria-label="Fitness sections"><Segmented label="Show" value={tab} options={TABS.map(([value, label]) => ({ value, label }))} set={id => { setView(null); setTab(id); }} /></nav>
       {isEmpty() && <div class="notice"><p>Nothing here yet. Log something, import your Hevy history, or look around with made-up data first.</p><button type="button" class="link" onClick={addExamples}>Show me examples</button></div>}
       {exampleRecords().length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { removeExamples(); toast('Examples removed'); }}>Remove the examples</button></p>}
       {seen ? <WorkoutView key={seen.id} w={seen} back={() => setView(null)} edit={() => setForm({ f: 'workout', rec: seen, start: seen.data })} /> : <View key={tab} open={open} flash={flash} setTab={setTab} />}

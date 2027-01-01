@@ -8,7 +8,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-mind-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4197, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4229, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -37,7 +37,7 @@ try {
   const paste = (sel, text) => page.$eval(sel, (el, t) => { const d = new DataTransfer(); d.setData('text', t); el.focus(); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
 
   await page.setViewport({ width: 1360, height: 900 });
-  await page.goto('http://localhost:4197/');
+  await page.goto('http://localhost:4229/');
   await page.waitForSelector('.hello');
 
   // A daily note saves as it is written, and keeps the last words when the page is left at once.

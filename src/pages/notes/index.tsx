@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { definePage } from '../../core/registry';
-import { icons, Icon } from '../../core/icons';
+import { Icon } from '../../core/icons';
 import { newId, type Rec } from '../../core/store';
 import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
@@ -15,19 +15,7 @@ import { parseSong, songName, type Song } from './song';
 import { PartFields, SongPlayer, useAutosave } from './parts';
 import './notes.css';
 
-const SONG = `
-....########
-....########
-....#......#
-....#......#
-....#......#
-....#......#
-....#......#
-..###....###
-.####...####
-.####...####
-.####...####
-..##.....##.`;
+const SONG = 'music';
 
 const copyText = (text: string) => void attempt(async () => { await navigator.clipboard.writeText(text); toast('Copied'); });
 const noteHead = (r: Rec<Note>) => [fmtFull(r.data.day), r.data.title].filter(Boolean).join(': ');
@@ -290,7 +278,7 @@ const Page = () => {
 
 const evening = () => new Date(now.value).getHours() >= 17;
 export default definePage({
-  id: 'notes', title: 'Notes', icon: icons.note, group: 'mind', position: 1, keywords: 'quick daily diary journal song music mood', component: Page,
+  id: 'notes', title: 'Notes', icon: 'note', group: 'mind', position: 1, keywords: 'quick daily diary journal song music mood', component: Page,
   kinds: {
     note: { label: 'Note', title: (d: Note) => d.title || `${d.type === 'daily' ? 'Daily note' : 'Diary'}, ${fmtShort(d.day)} ${d.day.slice(0, 4)}`, text: (d: Note) => searchText(d.parts) },
     'quick-note': { label: 'Quick note', title: (d: QuickNote) => d.text, text: (d: QuickNote) => searchText(d.parts) },

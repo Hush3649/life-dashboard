@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { definePage } from '../../core/registry';
-import { icons, Icon } from '../../core/icons';
+import { Icon } from '../../core/icons';
 import { patchMany, type Rec } from '../../core/store';
 import { byOrder, nextOrder, reorder, shuffled } from '../../core/order';
 import { addDays, relative, today } from '../../core/dates';
@@ -225,7 +225,7 @@ const Page = () => {
 };
 
 export default definePage({
-  id: 'todo', title: 'To do', icon: icons.todo, group: 'plan', position: 1, keywords: 'tasks todo list jobs', component: Page,
+  id: 'todo', title: 'To do', icon: 'todo', group: 'today', position: 1, keywords: 'tasks todo list jobs', component: Page,
   kinds: {
     todo: { label: 'Task', title: (d: Todo) => d.text, text: (d: Todo) => `${d.notes} ${d.subtasks.map(s => s.text).join(' ')}` },
     'todo-list': { label: 'Task list', title: (d: TodoList) => d.name },

@@ -4,23 +4,12 @@ import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
 import { addDays, fmtShort, today } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
+import { DaysLeft } from '../../core/DaysLeft';
 import { Dialog, Field, openMenu, PageHead, toast, toastDeleted } from '../../core/ui';
 import { addGoal, addQuest, completeQuest, dealIdeas, deck, goals, levelFor, milestones, openGoals, openQuests, QUEST_XP, questDone, quests, setGoalDone, setMilestoneDone, skipQuest, sweepGoals, totalXp, weeklyXp, type Goal, type Milestone, type Quest } from './data';
 import { GoalBoard } from './parts';
 
-const icon = `
-..########..
-.##......##.
-#.#......#.#
-#.#......#.#
-#.#......#.#
-.##......##.
-...#....#...
-....####....
-.....##.....
-.....##.....
-...######...
-...######...`;
+const icon = 'target';
 const EVERY = { once: 'Once', day: 'Every day', week: 'Every week' };
 
 const LevelMeter = () => {
@@ -192,11 +181,13 @@ const Page = () => {
   );
 };
 const Widget = () => {
+  const ending = openGoals().filter(g => g.data.target).sort((a, b) => a.data.target!.localeCompare(b.data.target!)).slice(0, 3);
   const q = deck(today.value)[0];
   return (
     <section class="card">
       <h2><button type="button" onClick={() => go('goals')}>Level {levelFor(totalXp()).level}</button></h2>
       <LevelMeter />
+      {ending.length > 0 && <ul class="widget-goals">{ending.map(g => <li key={g.id}><button type="button" onClick={() => go('goals', g.id)}><span>{g.data.title}</span><DaysLeft to={g.data.target!} small /></button></li>)}</ul>}
       {q && <div class="widget-quest"><span>{q.data.title}</span><button type="button" class="btn" aria-label={`Complete: ${q.data.title}`} onClick={() => completeQuest(q.id)}>+{QUEST_XP}</button></div>}
     </section>
   );

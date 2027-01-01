@@ -6,28 +6,15 @@ import { addDays, daysBetween, fmtFull, fmtStamp, relativeIn, today } from '../.
 import { setSetting, setting } from '../../core/settings';
 import { syncNow } from '../../core/sync';
 import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/ui';
-import { ask, canLink, NAMES, REDIRECT, status, type LinkStatus, type Service } from './data';
+import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, status, type LinkStatus, type Service } from './data';
 import { refresh, senders, startLinks, working } from './live';
 
-const ICON = `
-...##..##...
-...##..##...
-...##..##...
-.##########.
-.##########.
-.##......##.
-.##......##.
-..########..
-...######...
-.....##.....
-.....##.....
-.....#######`;
+const ICON = 'link';
 
 const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 const Copy = ({ text }: { text: string }) => (
   <span class="copy-line"><code>{text}</code><button type="button" class="btn" onClick={() => void attempt(async () => { await navigator.clipboard.writeText(text); toast('Copied'); })}>Copy</button></span>
 );
-const leave = (url?: string) => { if (!url) throw new Error('It is busy for a moment. Try again shortly.'); location.assign(url); };
 
 const KeyForm = ({ service, names, button, months }: { service: Service; names: [string, string] | [string]; button: string; months?: boolean }) => {
   const [id, setId] = useState('');
@@ -62,7 +49,7 @@ const SETUP: Record<Service, () => ComponentChildren> = {
       <li><Out to="https://console.cloud.google.com/auth/overview/personal">Open Google's personal app page</Out>, signed in as the account your calendar is in. Choose <b>Web application</b> and add this as an authorised redirect URI, then press Continue. <Copy text={REDIRECT} /></li>
       <li>Google shows a client ID and a client secret, once. Keep that window open.</li>
       <li><Out to="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com">Switch on the Google Calendar API</Out> for the same project.</li>
-      <li>Paste both here, and tick both calendar boxes when Google asks. <KeyForm service="google" names={['Client ID', 'Client secret']} button="Sign in with Google" /></li>
+      <li>Paste both here, and tick all the calendar boxes when Google asks. <KeyForm service="google" names={['Client ID', 'Client secret']} button="Sign in with Google" /></li>
     </ol>
   ),
   garmin: () => (
@@ -85,7 +72,7 @@ const WHAT: Record<Service, string> = {
   monzo: 'Brings in payments, your balance and your pots. It can look, and the dashboard never asks it to move money.',
 };
 const SAFE: Record<Service, string> = {
-  google: 'It can read your calendars but can only change its own, called Life dashboard.',
+  google: 'What you send goes into its own calendar, called Life dashboard. It changes your other events only when you edit or delete them here.',
   garmin: 'The key can only read.',
   monzo: 'You can also keep importing statement files. The same payment is never counted twice.',
 };
@@ -105,6 +92,10 @@ const GoogleOptions = ({ st }: { st: LinkStatus }) => {
   return (
     <>
       <fieldset disabled={busy}><legend>Show here</legend>{cals.map(c => <Toggle key={c.id} label={c.name} on={c.on} set={on => void pick(c.id, on)} />)}</fieldset>
+      <fieldset><legend>Change your Google events here</legend>
+        {st.info.canEdit ? <p class="muted">On. Open one in the calendar to edit, rename or delete it.</p>
+          : <><p class="muted">Off. Google will ask you to sign in again and tick one more box, so you can edit, rename and delete them from your calendar here.</p><div class="buttons"><button type="button" class="btn" onClick={() => void attempt(() => signInAgain('google'))}>Allow changes</button></div></>}
+      </fieldset>
       <fieldset><legend>Send to Google</legend>
         <Toggle label="New calendar events" hint="You can still choose for each one" on={setting('googleNewEvents')} set={v => setSetting('googleNewEvents', v)} />
         {senders().map(p => <Toggle key={p.id} label={p.title} on={chosen.includes(p.id)} set={v => setSetting('googleSend', v ? [...chosen, p.id] : chosen.filter(x => x !== p.id))} />)}

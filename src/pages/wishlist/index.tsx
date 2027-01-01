@@ -9,19 +9,7 @@ import { daysBetween, fmtShort, toDay, today } from '../../core/dates';
 import { Dialog, Empty, Field, openMenu, PageHead, safeUrl, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
 import { addWish, blankWish, boughtOnes, gatheringDust, money, parsePrice, PRIORITY, setBought, total, wanted, wishes, type Priority, type Wish } from './data';
 
-const icon = `
-..##....##..
-.#..#..#..#.
-.#...##...#.
-############
-#....##....#
-#....##....#
-############
-.#...##...#.
-.#...##...#.
-.#...##...#.
-.#...##...#.
-.##########.`;
+const icon = 'gift';
 
 const Editor = ({ rec, name, close }: { rec?: Rec<Wish>; name: string; close: () => void }) => {
   const [d, setD] = useState<Omit<Wish, 'order'>>(rec?.data ?? { ...blankWish(), name });
@@ -136,7 +124,7 @@ const Page = () => {
 };
 
 export default definePage({
-  id: 'wishlist', title: 'Wishlist', icon, group: 'home', position: 40, keywords: 'buy want gifts shopping price', component: Page,
+  id: 'wishlist', title: 'Wishlist', icon, group: 'money', position: 3, keywords: 'buy want gifts shopping price', component: Page,
   kinds: { wish: { label: 'Wish', title: (d: Wish) => d.name, text: (d: Wish) => `${d.notes} ${d.link}` } },
   quickAdd: [{ label: 'Add to wishlist', run: text => { addWish(text); } }],
   checkins: () => {

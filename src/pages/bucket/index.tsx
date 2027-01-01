@@ -2,25 +2,14 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { definePage, type Answer } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
-import { addMonths, fmtFull, relative, today } from '../../core/dates';
+import { addMonths, fmtFull, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
+import { DaysLeft } from '../../core/DaysLeft';
 import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { blankItem, bucket, categories, findAlike, importWarnings, PRIORITIES, readImport, setStage, STAGES, type Bucket, type Priority, type Stage } from './data';
 import './style.css';
 
-const icon = `
-...######...
-..#......#..
-.#........#.
-############
-#..........#
-.##########.
-.#........#.
-.#........#.
-.#........#.
-..#......#..
-..#......#..
-..########..`;
+const icon = 'mountain';
 const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' };
 
 const Editor = ({ rec, stage, close }: { rec?: Rec<Bucket>; stage: Stage; close: () => void }) => {
@@ -96,7 +85,7 @@ const itemMenu = (r: Rec<Bucket>, edit: () => void): MenuItem[] => [
   { label: 'Delete', danger: true, run: () => { bucket.remove(r.id); toastDeleted('Goal', r.id); } },
 ];
 const Item = ({ r, edit, flash }: { r: Rec<Bucket>; edit: () => void; flash: boolean }) => {
-  const d = r.data, t = today.value, at = STAGES.findIndex(s => s.value === d.stage);
+  const d = r.data, at = STAGES.findIndex(s => s.value === d.stage);
   const menu = (e: MouseEvent) => openMenu(e, itemMenu(r, edit), d.title);
   const next = STAGES[at + 1];
   return (
@@ -105,12 +94,12 @@ const Item = ({ r, edit, flash }: { r: Rec<Bucket>; edit: () => void; flash: boo
       <button type="button" class="bucket-title" onClick={edit}>{d.title}</button>
       <p class="meta">
         {d.place && <span>{d.place}</span>}
-        {d.stage === 'achieved' ? d.achievedOn && <span>{fmtFull(d.achievedOn)}</span> : d.target && <span class={d.target < t ? 'late' : ''}>{relative(d.target, t)}</span>}
+        {d.stage === 'achieved' ? d.achievedOn && <span>{fmtFull(d.achievedOn)}</span> : d.target && <><span>{fmtFull(d.target)}</span><DaysLeft to={d.target} small /></>}
         {d.stage !== 'achieved' && d.priority !== 'medium' && <span>{PRIORITY[d.priority]} priority</span>}
       </p>
       {d.notes && <p class="bucket-notes">{d.notes}</p>}
       <div class="bucket-stage">
-        <span class="track" aria-hidden="true">{STAGES.map((s, i) => <i key={s.value}><b style={{ width: i <= at ? '100%' : 0 }} /></i>)}</span>
+        <span class="goal-parts" aria-hidden="true">{STAGES.map((s, i) => <i key={s.value}><b style={{ width: i <= at ? '100%' : 0 }} /></i>)}</span>
         <small>{STAGES[at].label}</small>
         {next && <button type="button" class="btn" aria-label={`Move ${d.title} to ${next.label.toLowerCase()}`} onClick={() => setStage(r.id, next.value)}>{next.value === 'motion' ? 'Start' : 'Achieved'}</button>}
       </div>

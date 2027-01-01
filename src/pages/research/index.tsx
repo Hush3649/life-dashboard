@@ -17,19 +17,7 @@ import { openAt, readWhere, up, useDraft, where } from './parts';
 import type { View } from './Viewport';
 import './style.css';
 
-const ICON = `
-####........
-#..#....####
-#..######..#
-####....#..#
-..#.....####
-..#.........
-..#.....####
-..#.....#..#
-..#######..#
-..#.....####
-####........
-####........`;
+const ICON = 'microscope';
 
 /** A small map of the project, drawn from where its blocks sit. */
 const Thumb = ({ list }: { list: readonly Rec<Block>[] }) => {

@@ -5,7 +5,7 @@ import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 
-const PORT = 4201;
+const PORT = 4233;
 const user = { id: '00000000-0000-0000-0000-00000000000a', email: 'me@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2027-01-01T00:00:00Z' };
 const rows = new Map(), sessions = new Map();
 let seq = 0;
@@ -46,7 +46,7 @@ process.env.VITE_SUPABASE_URL = `http://localhost:${PORT}`;
 process.env.VITE_SUPABASE_KEY = 'test';
 const outDir = '/tmp/life-dashboard-sync-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const site = await preview({ build: { outDir }, preview: { port: 4198, strictPort: true }, logLevel: 'error' });
+const site = await preview({ build: { outDir }, preview: { port: 4232, strictPort: true }, logLevel: 'error' });
 const browsers = await Promise.all([0, 1].map(() => puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
@@ -55,7 +55,7 @@ try {
     page.setDefaultTimeout(6000);
     await page.setBypassCSP(true);
     await page.setViewport({ width: 1300, height: 900 });
-    await page.goto('http://localhost:4198/#todo');
+    await page.goto('http://localhost:4232/#todo');
     await page.waitForSelector('.sign-in');
     return page;
   };

@@ -38,7 +38,7 @@ export interface Tx {
 export interface Shop { key: string; name: string; category: string }
 export interface Category { name: string; kind: Kind; /** A limit for each month, or null. */ budget: Pence | null }
 export interface Income { name: string; amount: Pence; day: Day; repeat: Repeat | null; /** The main pay sets the pay periods. */ main: boolean; /** Paid early when the day is a weekend or bank holiday. */ workdays: boolean; /** As written on statements. */ shop: string | null }
-export interface Goal { name: string; target: Pence; start: Pence; startDay: Day; by: Day | null; /** Put aside each pay day. */ regular: Pence; /** A pot or payee on statements whose transfers count. */ pot: string | null }
+export interface Goal { name: string; target: Pence; start: Pence; startDay: Day; by: Day | null; /** Put aside each pay day. */ regular: Pence; /** A pot or payee on statements whose transfers count. */ pot: string | null; /** The suggestion it was made from. */ from?: string }
 export interface GoalEntry { goal: string; day: Day; amount: Pence; note: string }
 export interface Debt { name: string; balance: Pence; balanceDay: Day; /** Yearly rate in percent. */ apr: number; minimum: Pence; /** A day it is due. It repeats monthly from here. */ due: Day; paidTo: Day | null }
 export interface DebtPayment { debt: string; day: Day; amount: Pence }

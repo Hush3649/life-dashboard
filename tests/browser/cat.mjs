@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
-const server = await createServer({ server: { port: 4207, strictPort: true }, logLevel: 'error' });
+const server = await createServer({ server: { port: 4220, strictPort: true }, logLevel: 'error' });
 await server.listen();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
@@ -17,7 +17,7 @@ const visit = async (name, size, grown, run) => {
   page.on('console', m => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   await page.setViewport(size);
   await page.evaluateOnNewDocument(() => { const t = window.setTimeout; window.setTimeout = (f, ms, ...a) => t(f, (ms ?? 0) / 8, ...a); });
-  await page.goto('http://localhost:4207/');
+  await page.goto('http://localhost:4220/');
   await page.waitForSelector('.creature');
   await page.evaluate(async g => { const s = await import('/src/core/store.ts'); if (g) s.put('xp', 'xp:test', { points: 30000, xp: 30000, amount: 30000, date: '2026-12-01' }); window.set = (await import('/src/core/settings.ts')).setSetting; window.go = (await import('/src/core/nav.ts')).go; window.emitEvent = (await import('/src/core/bus.ts')).emit; }, grown);
   await run(page, async n => { if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` }); });

@@ -18,11 +18,12 @@
 .quest-add select { width: auto; flex: none; } .line .line-end { flex: none; } .line .line-end button { display: grid; flex: none; padding: 0; }
 .widget-quest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--raised); } .widget-quest span { overflow-wrap: anywhere; } .widget-quest .btn { flex: none; }
 
+.widget-goals { margin-top: 12px; } .widget-goals button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; } .widget-goals button > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .widget-goals .days-left { flex: none; font-size: .875rem; }
 .goals { display: grid; gap: 10px; } .goals[hidden] { display: none; }
-.goal { padding: 8px 8px 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.goal-head { display: flex; align-items: flex-start; gap: 10px; } .goal-head .tick { margin-top: 11px; } .goal-title { font-size: 1.125rem; font-weight: 600; } .goal.done .goal-title { color: var(--muted); }
+.big-goal { padding: 8px 8px 12px 14px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); }
+.goal-head { display: flex; align-items: flex-start; gap: 10px; } .goal-head .tick { margin-top: 11px; } .goal-title { font-size: 1.125rem; font-weight: 600; } .big-goal.done .goal-title { color: var(--muted); }
 .link-quiet { font-weight: 600; color: var(--accent-ink); } .link-quiet:hover { text-decoration: underline; }
-.goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .track { flex: 1; display: flex; gap: 3px; max-width: 520px; } .track i { flex: 1; height: 12px; background: var(--raised); border: 1px solid var(--line); } .track b { display: block; height: 100%; background: var(--accent); }
+.goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .goal-parts { flex: 1; display: flex; gap: 3px; max-width: 520px; } .goal-parts i { flex: 1; height: 12px; background: var(--raised); border: 1px solid var(--line); } .goal-parts b { display: block; height: 100%; background: var(--accent); }
 .path-flip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: .875rem; color: var(--muted); } .path-flip:hover { color: var(--ink); }
 .path-box { margin-top: 8px; padding: 12px 8px 0 0; border-top: 1px solid var(--raised); cursor: auto; } .path-box .add-bar { margin-top: 8px; }
 .stop { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; } .path { margin: 0; padding: 0; list-style: none; }
@@ -36,4 +37,4 @@
 .gantt-lane { position: relative; height: 24px; } .gantt-bar { position: absolute; top: 6px; height: 12px; background: var(--raised); box-shadow: inset 0 0 0 2px var(--line); } .gantt-bar b { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 55%, var(--panel)); }
 .gantt-stop { position: absolute !important; top: 0; width: 24px; height: 24px; translate: -50%; } .gantt-stop::before, .legend .k { content: ''; display: block; width: 14px; height: 14px; background: var(--panel); border: 3px solid var(--muted); } .gantt-stop::before { margin: 5px; } .gantt-stop.done::before, .legend .k.done { background: var(--accent); border-color: var(--accent); } .gantt-stop.late::before, .legend .k.late { border-color: var(--bad); border-style: dotted; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: .8125rem; color: var(--muted); } .legend span { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 720px) { .game { grid-template-columns: minmax(0, 1fr); } .goal-track { flex-wrap: wrap; gap: 4px 14px; } .track { flex-basis: 100%; } .goal { padding-left: 10px; } .quest-add select { flex: 1 1 auto; order: 3; } }
+@media (max-width: 720px) { .game { grid-template-columns: minmax(0, 1fr); } .goal-track { flex-wrap: wrap; gap: 4px 14px; } .goal-parts { flex-basis: 100%; } .big-goal { padding-left: 10px; } .quest-add select { flex: 1 1 auto; order: 3; } }

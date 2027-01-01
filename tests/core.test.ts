@@ -31,8 +31,8 @@ test('reordering touches one record, or renumbers when there is no room', () => 
 });
 
 test('layout keeps the saved order, adds new pages and drops removed ones', () => {
-  const got = normaliseLayout([{ id: 'plan', tabs: ['b', 'gone', 'home'] }], [{ id: 'home', group: 'today' }, { id: 'a', group: 'plan' }, { id: 'b', group: 'plan' }]);
-  expect(got.find(g => g.id === 'plan')!.tabs).toEqual(['b', 'home', 'a']);
+  const got = normaliseLayout([{ id: 'grow', tabs: ['b', 'gone', 'home'] }], [{ id: 'home', group: 'today' }, { id: 'a', group: 'grow' }, { id: 'b', group: 'grow' }]);
+  expect(got.find(g => g.id === 'grow')!.tabs).toEqual(['b', 'home', 'a']);
   expect(got.find(g => g.id === 'today')!.tabs).toEqual([]);
 });
 

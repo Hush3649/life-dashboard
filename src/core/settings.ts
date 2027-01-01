@@ -6,7 +6,7 @@ export interface LayoutGroup { id: string; tabs: string[] }
 export interface Settings {
   mode: 'light' | 'dark' | 'system';
   accent: string;
-  font: 'pixel' | 'clean' | 'mono';
+  font: 'clean' | 'mono';
   textSize: number;
   corners: number;
   reduceMotion: boolean;
@@ -19,6 +19,8 @@ export interface Settings {
   sidebar: 'full' | 'slim';
   name: string;
   calendarHidden: string[];
+  /** Colours switched off in the key above the calendar. */
+  calendarTypesOff: string[];
   /** Which night the dark theme shows. */
   night: 'rain' | 'snow' | 'still';
   banner: 'map' | 'street' | 'own' | 'none';
@@ -39,9 +41,9 @@ export interface Settings {
   mapStreets: boolean;
 }
 export const DEFAULTS: Settings = {
-  mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
+  mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 14, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
-  sidebar: 'full', name: '', calendarHidden: [],
+  sidebar: 'full', name: '', calendarHidden: [], calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
 };
 const KIND = 'setting';

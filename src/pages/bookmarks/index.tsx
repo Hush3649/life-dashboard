@@ -11,32 +11,8 @@ import { canCheck, checkLinks, linkInfo } from './check';
 import { parseBookmarks, toHtml, toSheet } from './transfer';
 import './bookmarks.css';
 
-const ICON = `
-..########..
-..########..
-..########..
-..########..
-..########..
-..########..
-..########..
-..########..
-..###..###..
-..##....##..
-..#......#..
-............`;
-const BOOK = `
-............
-.####..####.
-#...#.#...##
-#....#....##
-#....#....##
-#....#....##
-#....#....##
-#....#....##
-#....#....##
-#####.#####.
-.....#......
-............`;
+const ICON = 'bookmark';
+const BOOK = 'book-open';
 
 const folderName = (id: string | null) => (id && folders.get(id)?.data.name) || '';
 /** Fills in the page's real name, unless the person has named it meanwhile. */

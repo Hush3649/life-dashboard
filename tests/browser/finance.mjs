@@ -10,7 +10,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-finance-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4193, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4221, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +21,7 @@ try {
     p.on('pageerror', e => errors.push(String(e)));
     p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
     await p.setViewport({ width: 1360, height: 900 });
-    await p.goto('http://localhost:4193/#finance');
+    await p.goto('http://localhost:4221/#finance');
     await p.waitForSelector('.app');
     return p;
   };
@@ -70,7 +70,7 @@ try {
   await click('Cancel', 'dialog');
 
   // Four-weekly pay is offered from the statement, and the year shows its extra month.
-  await click('Earnings');
+  await click('Pay and debts');
   await has('.offer', 'ACME LTD pays you every 4 weeks');
   await click('Use this');
   await click('Save', 'dialog');
@@ -79,7 +79,7 @@ try {
   await has('.extra-note', '13th pay month');
 
   // Changing a category teaches the shop.
-  await click('Expenses');
+  await click('Spending');
   await page.type('input[type=search]', 'mystery');
   await wait(100);
   await has('.tx', 'Gifts');
@@ -130,7 +130,7 @@ try {
       await wait(150);
     };
     const type = async value => { await page.click('dialog .money-in input', { count: 3 }); await page.keyboard.type(value); };
-    await press('Earnings');
+    await press('Pay and debts');
     await press('Add my pay');
     await type('1600');
     await press('Save');
@@ -160,7 +160,7 @@ try {
   await go('finance');
   await click('Show me examples');
   const look = async prefix => {
-    for (const t of ['Overview', 'Earnings', 'Expenses', 'Savings', 'Debt', 'Plan']) {
+    for (const t of ['Overview', 'Spending', 'Save', 'Ahead', 'Pay and debts']) {
       await go('finance');
       await click(t, '.fin-tabs');
       await wait(150);
@@ -176,9 +176,29 @@ try {
   await wait(150);
   await shot('sub-edit');
   await click('Cancel', 'dialog');
+  // Saving: a trim and an idea each become a goal in one tap, and a trim can be taken back.
+  await go('finance');
+  await click('Overview', '.fin-tabs');
+  await page.$eval('.ways button:nth-child(2)', b => b.click());
+  await wait(150);
+  await has('.save-plan .hero', 'each pay day');
+  const goalsNow = async () => (await texts('.card.goal h2'));
+  const before = (await goalsNow()).length;
+  await page.$eval('.trim .btn', b => b.click());
+  await wait(150);
+  assert.equal((await goalsNow()).length, before + 1);
+  await has('.card.goal h2', 'Less on');
+  await has('.trim', 'Goal set');
+  await click('Undo');
+  assert.equal((await goalsNow()).length, before);
+  await page.$eval('.ideas .btn', b => b.click());
+  await wait(150);
+  await has('.card.goal h2', 'One month of bills');
+  await has('.card.goal', 'days to go');
+  await click('Undo');
   // What if: a second line appears, and the end balance moves.
   await go('finance');
-  await click('Plan', '.fin-tabs');
+  await click('Ahead', '.fin-tabs');
   const end = (await texts('.stat b'))[0];
   await fill('New cost each month', '100');
   assert.notEqual((await texts('.stat b'))[0], end);

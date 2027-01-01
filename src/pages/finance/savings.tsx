@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { addDays, fmtFull, fmtMonth, fmtShort, today } from '../../core/dates';
+import { addDays, daysBetween, fmtFull, fmtMonth, fmtShort, today } from '../../core/dates';
 import { Empty, Field, openMenu, toast, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
@@ -10,6 +10,7 @@ import { money, pounds, type Pence } from './money';
 import { nextExtra } from './pay';
 import { Blocks, Card, FormDialog, MoneyField, Stat } from './parts';
 import { LineChart } from './charts';
+import { Advise } from './advise';
 
 const GoalEditor = ({ rec, close }: { rec?: Rec<Goal>; close: () => void }) => {
   const [d, setD] = useState<Goal>(rec?.data ?? { name: '', target: 0, start: 0, startDay: today.peek(), by: null, regular: 0, pot: null });
@@ -70,6 +71,8 @@ export const Savings = () => {
   const editRec = edit && edit !== 'new' ? goals.get(edit) : undefined, addRec = adding ? goals.get(adding) : undefined;
   return (
     <>
+      <Advise />
+      <h2 class="part">Your savings goals</h2>
       {list.length > 0 && <div class="stats">
         <Stat label="Saved towards goals" value={money(list.reduce((n, g) => n + goalSaved(g), 0))} note={`of ${pounds(list.reduce((n, g) => n + g.data.target, 0))}`} />
         {putBy() !== 0 && <Stat label="In savings accounts" value={money(putBy())} />}
@@ -83,7 +86,7 @@ export const Savings = () => {
             <header><h2>{g.data.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${g.data.name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: () => setEdit(g.id) }, { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } }], g.data.name)}><Icon of="dots" size={16} /></button></header>
             <p class="goal-sum"><b>{money(saved)}</b> <span class="muted">of {money(g.data.target)}</span></p>
             <Blocks part={part} label={`${Math.floor(part * 100)}% saved`} />
-            <p class="muted small">{full ? 'Fully saved.' : <>{Math.floor(part * 100)}%. {p.done ? `On course for ${fmtMonth(p.done)}` : 'Set a regular amount to see when it will be ready'}{g.data.by ? `, wanted by ${fmtFull(g.data.by)}` : ''}.{p.need && (p.late || !p.done) ? <b class="late"> Needs {money(p.need)} each {p.unit}.</b> : ''}</>}</p>
+            <p class="muted small">{full ? 'Fully saved.' : <>{Math.floor(part * 100)}%. {p.done ? `On course for ${fmtMonth(p.done)}` : 'Set a regular amount to see when it will be ready'}{g.data.by ? `, wanted by ${fmtFull(g.data.by)}` : ''}.{!full && g.data.by && g.data.by >= t ? ` ${daysBetween(t, g.data.by)} days to go.` : ''}{p.need && (p.late || !p.done) ? <b class="late"> Needs {money(p.need)} each {p.unit}.</b> : ''}</>}</p>
             {!full && <button type="button" class="btn" onClick={() => setAdding(g.id)}><Icon of="plus" size={12} />Add money</button>}
           </section>
         );

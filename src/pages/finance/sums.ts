@@ -5,6 +5,7 @@ import type { Rec } from '../../core/store';
 import { active, nextRenewal, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
 import { between, cat, debtLeft, debts, entries, fin, fromBillsPot, goals, goalSaved, inBillsPots, incomes, isDismissed, mainPay, payPlan, planned, putBy, shopKey, spendable, totals, type Entry, type Income, type Scenario } from './data';
 import { money, pounds, type Pence } from './money';
+import { challenges } from './challenge';
 import { nextExtra, nextPay, payDates, periodAt, series, type PeriodMode } from './pay';
 
 /* ---------- Which statement lines belong to what ---------- */
@@ -84,6 +85,8 @@ export const flows = (from: Day, to: Day, w: WhatIf = NOTHING): Flow[] => {
       left -= amount;
     }
   }
+  for (const c of challenges(from)) for (let day = addDays(c.last, 1), n = c.today + 1; day <= to && n <= c.length; day = addDays(day, 1), n++)
+    if (day >= from) out.push({ day, amount: -n, name: c.name, kind: 'saving', id: 'challenge' });
   if (w.monthly) for (const day of series(monthStart(from), { every: 1, unit: 'month' }, addDays(from, 1), to)) out.push({ day, amount: w.monthly, name: 'What if, each month', kind: 'plan', id: 'what-if' });
   if (w.once && w.onceDay && w.onceDay >= from && w.onceDay <= to) out.push({ day: w.onceDay, amount: w.once, name: 'What if, once', kind: 'plan', id: 'what-if' });
   return out.sort((a, b) => a.day.localeCompare(b.day) || b.amount - a.amount);

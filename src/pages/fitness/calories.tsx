@@ -1,7 +1,7 @@
 /** What he burns, what to eat, and where his weight is heading. */
 import { useState } from 'preact/hooks';
 import { addDays, daysBetween, fmtFull, today } from '../../core/dates';
-import { attempt, Dialog, Field, Segmented } from '../../core/ui';
+import { attempt, Dialog, Field, Photo, Segmented } from '../../core/ui';
 import { EnergyChart, LineChart } from './charts';
 import { autoKcal, fmtNum, foodsOn, goals, logWeight, profile, setProfile, totals, weights, type Life, type Profile } from './data';
 import { burnFor, forecasts, kgNow, LIFE, meets, needFor, resting, sessionKcal, usual, type Basis } from './energy';
@@ -50,12 +50,12 @@ export const ProfileForm = ({ close }: { close: () => void }) => {
 export const EnergyCard = ({ about, eat }: { about: () => void; eat?: () => void }) => {
   const t = today.value, f = facts(t), u = usual(f, t), need = needFor(f, t, t);
   if (!u || !need) return (
-    <section class="card fit-ask"><h2>How many calories do you need?</h2><p class="muted">Add your height, weight and age, and this works out what you burn, what to eat, and where your weight is heading.</p><button type="button" class="btn primary" onClick={about}>Add my details</button></section>
+    <section class="card fit-ask"><Photo of="fruit" /><h2>How many calories do you need?</h2><p class="muted">Add your height, weight and age, and this works out what you burn, what to eat, and where your weight is heading.</p><button type="button" class="btn primary" onClick={about}>Add my details</button></section>
   );
   const eaten = totals(foodsOn(t)).kcal, goal = kcalFor(t), b = need.burn, left = goal - eaten;
   const planned = f.ahead.filter(s => s.day === t);
   return (
-    <section class="card fit-energy">
+    <section class="card fit-energy"><Photo of="fruit" />
       <div class="fit-head"><h2>Calories today</h2><button type="button" class="link" onClick={about}>{f.profile ? 'About you' : 'Add my details'}</button></div>
       <div class="fit-stats">
         <p><small>Expected to burn</small><b>{k(b.total)}</b></p>
@@ -63,7 +63,7 @@ export const EnergyCard = ({ about, eat }: { about: () => void; eat?: () => void
         <p><small>{autoKcal() ? 'To eat' : 'Your target'}</small><b>{fmtNum(goal)}</b></p>
         <p><small>{left < 0 ? 'Over by' : 'Left to eat'}</small><b>{fmtNum(Math.abs(left))}</b></p>
       </div>
-      <div class="fit-balance" role="img" aria-label={`Eaten ${fmtNum(eaten)} of ${fmtNum(goal)}`}><i style={{ width: `${Math.min(100, (eaten / goal) * 100)}%` }} /></div>
+      <span class="progress" role="img" aria-label={`Eaten ${fmtNum(eaten)} of ${fmtNum(goal)}`} style={{ '--tint': 'var(--fit-eaten)' }}><i style={{ width: `${Math.min(100, (eaten / goal) * 100)}%` }} /></span>
       <p class="muted">{u.from === 'watch' ? `A day without exercise burns you about ${k(u.base)}, measured by your watch over ${u.days} days.` : `A day without exercise should burn about ${k(u.base)}, worked out from your details until your watch has measured five days.`}
         {b.done > 0 && ` Today's exercise added about ${k(b.done)}.`}{planned.length > 0 && ` ${planned.map(s => s.title).join(' and ')} should add about ${k(planned.reduce((n, s) => n + sessionKcal(s, f, u.rest), 0))}.`}
         {autoKcal() && (need.floored ? ' To stay healthy, the amount to eat never goes below what you burn at rest.' : need.weekly ? ` Eating ${k(Math.abs(need.change))} ${need.change < 0 ? 'less' : 'more'} than you burn heads for your goal at ${fmtNum(Math.abs(need.weekly), 2)} kg a week.` : ' Eating that keeps your weight where it is.')}</p>
@@ -90,15 +90,15 @@ export const EnergyDays = () => {
 };
 
 const BASIS: Record<Basis, string> = { scales: 'Weigh-ins', food: 'Food and burn', target: 'If I keep to it' };
-const WEEKS = [['6', '6 weeks'], ['12', '3 months'], ['26', '6 months']] as const;
+const WEEKS = [['6', '6 weeks'], ['13', '3 months'], ['26', '6 months']] as const;
 export const WeightForecast = ({ about }: { about: () => void }) => {
   const t = today.value, f = facts(t);
-  const [weeks, setWeeks] = useState('12');
+  const [weeks, setWeeks] = useState('13');
   const [pick, setPick] = useState<Basis | null>(null);
   const all = forecasts(f, t, +weeks), it = all.find(x => x.basis === pick) ?? all[0];
   const aim = goals.all.find(g => g.data.type === 'weight' && !g.data.doneDay)?.data;
   if (!it) return (
-    <section class="card fit-ask"><h2>Weight forecast</h2><p class="muted">{!weights.all.length ? 'Log your weight once to start.' : 'This needs one of these: four weigh-ins over ten days, five days with your food logged, or a weight goal.'}</p>
+    <section class="card fit-ask"><Photo of="peak" /><h2>Weight forecast</h2><p class="muted">{!weights.all.length ? 'Log your weight once to start.' : 'This needs one of these: four weigh-ins over ten days, five days with your food logged, or a weight goal.'}</p>
       {!f.profile && <button type="button" class="btn" onClick={about}>Add my details</button>}</section>
   );
   const past = weightPoints(weights.all).filter(p => daysBetween(p.day, t) <= Math.max(42, +weeks * 7)), end = it.points.at(-1)!, hit = aim && meets(it.points, aim.target);
@@ -106,7 +106,7 @@ export const WeightForecast = ({ about }: { about: () => void }) => {
   return (
     <section class="card"><div class="fit-head"><h2>Weight forecast</h2><div class="chips fit-wrap">{WEEKS.map(([v, l]) => <button type="button" class="chip" key={v} aria-pressed={weeks === v} onClick={() => setWeeks(v)}>{l}</button>)}</div></div>
       {all.length > 1 && <Segmented label="Forecast from" value={it.basis} options={all.map(x => ({ value: x.basis, label: BASIS[x.basis] }))} set={setPick} />}
-      <p class="fit-big"><b>{fmtNum(end.value, 1)} kg</b> <span class="muted">by {fmtFull(end.day)}</span></p>
+      <p class="fit-big"><b class="figure">{fmtNum(end.value, 1)} kg</b> <span class="muted">by {fmtFull(end.day)}</span></p>
       <p class="muted">{it.why} {Math.abs(it.weekly) < 0.05 ? 'Your weight is holding steady.' : `That is about ${fmtNum(Math.abs(it.weekly), 2)} kg ${it.weekly < 0 ? 'down' : 'up'} a week to begin with.`}{aim && (hit ? ` You would reach ${fmtNum(aim.target, 1)} kg around ${fmtFull(hit)}.` : Math.abs(it.points[0].value - aim.target) > 0.2 ? ` At this rate ${fmtNum(aim.target, 1)} kg takes longer than this.` : '')}</p>
       <LineChart name="Weight" dots={dots} line={smooth(dots)} ahead={it.points} goal={aim ? { value: aim.target, label: `Goal ${fmtNum(aim.target, 1)} kg` } : undefined} show={x => `${fmtNum(x, 1)} kg`} />
       <p class="muted">A forecast, not a promise. Day to day, weight swings a kilogram or so with water.</p></section>

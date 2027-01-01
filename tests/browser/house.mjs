@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import { answer, HouseError } from '../../supabase/functions/smart-home/house.ts';
 
-const shots = process.argv[2], PORT = 4203, KEY = 'sk-EUabcdef123456';
+const shots = process.argv[2], PORT = 4226, KEY = 'sk-EUabcdef123456';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* The pretend house */
@@ -79,7 +79,7 @@ process.env.VITE_SUPABASE_URL = `http://localhost:${PORT}`;
 process.env.VITE_SUPABASE_KEY = 'test';
 const outDir = '/tmp/life-dashboard-house-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const site = await preview({ build: { outDir }, preview: { port: 4198, strictPort: true }, logLevel: 'error' });
+const site = await preview({ build: { outDir }, preview: { port: 4225, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 try {
@@ -99,7 +99,7 @@ try {
   const toastText = () => page.$$eval('.toast', l => l.map(e => e.textContent).join(' '));
   const wide = () => page.evaluate(() => { const m = document.querySelector('main'); return m.scrollWidth > m.clientWidth; });
 
-  await page.goto('http://localhost:4198/#house');
+  await page.goto('http://localhost:4225/#house');
   await page.waitForSelector('.sign-in');
   await page.type('input[type=email]', user.email);
   await page.type('input[type=password]', 'x');
