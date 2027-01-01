@@ -76,10 +76,12 @@ const PostIt = ({ id, i }: { id: string; i: number }) => {
   };
   const off = () => { setPin(SCREEN, id, false); toast(`Taken off the screen. ${r.kind === 'quick-note' ? 'It is still in Notes' : 'Nothing was deleted'}`, { label: 'Undo', run: () => setPin(SCREEN, id, true) }); };
   const page = route.peek().page, here = getPage(page)?.title ?? 'this page';
+  const mine = menuFor(r), last = mine.at(-1)?.danger ? mine.splice(-1) : [];
   const menu = (): MenuItem[] => [
-    ...menuFor(r),
+    ...mine,
     spot.only ? { label: 'Show on every page', run: () => setSpot(id, { ...spot, only: null }) } : { label: `Show only on ${here}`, run: () => setSpot(id, { ...spot, only: page }) },
     { label: 'Put the size back', off: spot.w === 230 && spot.h === 170, run: () => setSpot(id, { ...spot, w: 230, h: 170 }) },
+    ...last,
   ];
   const z = 1 + order.value.indexOf(id);
   if (shut) return <button type="button" ref={el as any} class="post-it shut" data-rec={id} data-keep-clear style={{ '--tint': tintOf(r), zIndex: z }} aria-label={`Open ${title}`} onPointerDown={e => { front(); drag(false)(e); }} onKeyDown={nudge} onContextMenu={e => openMenu(e, menu(), title)}><Icon of="sticky" size={15} /><span>{title}</span></button>;

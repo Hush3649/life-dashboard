@@ -44,7 +44,7 @@ const keysFor = (id: string) => { const n = tagName(id); return n ? [id, `#${slu
 const under = (tag: string, id: string) => {
   if (tag[0] === '#' || tag.startsWith('page:')) return false;
   const p = placeOf(tag);
-  return !!p && (p.area?.id === id || p.goal?.id === id || p.path?.id === id || p.stops.some(m => m.id === id));
+  return !!p && (p.area?.id === id || p.goal?.data.area === id || p.goal?.id === id || p.path?.id === id || p.stops.some(m => m.id === id));
 };
 export const notesAboutRecs = (id: string): AnyNote[] => {
   const keys = keysFor(id);

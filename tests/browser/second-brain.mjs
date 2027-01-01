@@ -44,11 +44,8 @@ try {
 
   // An area with a goal to tag.
   await tab('areas');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Health').click()); await wait(150);
-  await tab('goals');
-  await click('Add goal'); await page.type('dialog input', 'Run a 10k');
-  await page.evaluate(() => { const s = [...document.querySelectorAll('dialog select')].find(x => [...x.options].some(o => o.textContent === 'Health')); if (s) { s.value = [...s.options].find(o => o.textContent === 'Health').value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
-  await page.evaluate(() => document.querySelector('dialog form').requestSubmit()); await wait(200);
+  await click('Health'); await click('Health');
+  await click('Goal'); await page.type('dialog input', 'Run a 10k'); await click('Save'); await gone();
 
   // A daily note with sections added for today only, and tags.
   await tab('notes');
@@ -57,8 +54,8 @@ try {
   await click('Feelings'); await click('Calm'); await click('Proud');
   await wait(700);
   await tag('run a'); await tag('health'); await tag('shoes');
-  assert.deepEqual(await texts('.note-sheet .tag-bar .tag'), ['Run a 10k', 'Health', 'shoes', 'hills']);
-  assert((await texts('.feel-chart li span')).includes('Calm'));
+  assert.deepEqual(await texts('.note-sheet .tag-bar .about'), ['Run a 10k', 'Health', 'shoes', 'hills']);
+  assert((await texts('.feel-most li span')).includes('Calm'));
   await shot('brain-daily');
   await page.reload(); await page.waitForSelector('.note-sheet');
   assert.equal(await page.$eval('textarea[aria-label=Thoughts]', e => e.value), 'I like mornings.');

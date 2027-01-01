@@ -15,6 +15,8 @@ import { parseSong, songName, type Song } from './song';
 import { allNotes, dayOf, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
 import { NoteLine, Tag, TagBar, TaggedNotes } from './TagUI';
 import { datesBetween } from '../../core/feed';
+import { dayMoney } from '../finance/today';
+import { pounds } from '../finance/money';
 import { PartFields, SongPlayer, useAutosave } from './parts';
 import './notes.css';
 
@@ -87,9 +89,10 @@ const NoteEditor = ({ id, type, day }: { id: string; type: Note['type']; day: Da
 /** What the other pages have for that day, so the note sits beside what happened. */
 const ThatDay = ({ day }: { day: Day }) => {
   const list = datesBetween(day, day).filter(i => i.page.id !== 'notes');
-  return list.length ? (
+  const money = dayMoney(day);
+  return list.length || money ? (
     <section class="card that-day"><h2>{day === today.value ? 'Also today' : 'Also that day'}</h2>
-      <ul>{list.slice(0, 12).map(i => <li key={`${i.page.id}:${i.id}`}><button type="button" onClick={() => (i.open ? i.open() : go(i.page.id, i.id))}><Icon of={i.done ? 'check' : i.page.icon} size={15} /><span>{i.title}</span>{i.time && <small>{i.time}</small>}</button></li>)}</ul>
+      <ul>{money && <li><button type="button" onClick={() => go('finance')}><Icon of="wallet" size={15} /><span>Spent {pounds(money.spent)} of {pounds(money.budget)}, without bills</span></button></li>}{list.slice(0, 12).map(i => <li key={`${i.page.id}:${i.id}`}><button type="button" onClick={() => (i.open ? i.open() : go(i.page.id, i.id))}><Icon of={i.done ? 'check' : i.page.icon} size={15} /><span>{i.title}</span>{i.time && <small>{i.time}</small>}</button></li>)}</ul>
     </section>
   ) : null;
 };
@@ -97,7 +100,7 @@ const Feelings = () => {
   const from = addDays(today.value, -29);
   const list = feelingsIn(notes.all.filter(r => r.data.day >= from)).slice(0, 6);
   return list.length ? (
-    <section class="card feel-chart"><h2>Felt most in 30 days</h2>
+    <section class="card feel-most"><h2>Felt most in 30 days</h2>
       <ul>{list.map(([f, n]) => <li key={f} title={`${f}: ${n} ${n === 1 ? 'time' : 'times'}`}><span>{f}</span><span class="progress"><i style={{ width: `${(n / list[0][1]) * 100}%` }} /></span><small>{n}</small></li>)}</ul>
     </section>
   ) : null;

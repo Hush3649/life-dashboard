@@ -19,7 +19,7 @@ export const openTag = (tag: string) => {
 };
 export const Tag = ({ tag, press }: { tag: string; press?: () => void }) => {
   const name = tagName(tag);
-  return name ? <button type="button" class="tag" title={tagKind(tag)} onClick={press ?? (() => openTag(tag))}><Icon of={tagIcon(tag)} size={13} /><span>{tag[0] === '#' ? name.slice(1) : name}</span></button> : null;
+  return name ? <button type="button" class="about" title={tagKind(tag)} onClick={press ?? (() => openTag(tag))}><Icon of={tagIcon(tag)} size={13} /><span>{tag[0] === '#' ? name.slice(1) : name}</span></button> : null;
 };
 
 /** The tags on a note and a box that finds areas, goals, pages and anything else by name. Unknown words become tags. */

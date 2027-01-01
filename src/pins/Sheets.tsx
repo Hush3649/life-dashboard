@@ -49,7 +49,7 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
         {type === 'reminder' && <div class="row"><Field label="Day"><input type="date" required value={day} onInput={e => { if (e.currentTarget.value) setDay(e.currentTarget.value); }} /></Field><Field label="Time (optional)"><input type="time" value={time} onInput={e => setTime(e.currentTarget.value)} /></Field></div>}
         {page !== 'home' && <Toggle label={`Show at the top of ${getPage(page)?.title ?? 'this page'}`} on={here} set={setHere} />}
         <Toggle label="Show on Home" on={home} set={setHome} />
-        <Toggle label="Stick on the screen" hint="It floats over every page, and you can drag it anywhere." on={screen} set={setScreen} />
+        <Toggle label="Stick on the screen" hint="It floats over every page, and you can drag it anywhere." on={screen} set={v => { setScreen(v); if (v) { setHere(false); setHome(false); } }} />
         {!here && !home && !screen && <p class="muted">{host ? `It stays with ${titleOf(host)}` : 'It is kept'}{type === 'sticky' ? ', and in Notes.' : type === 'checklist' ? ', and in Lists.' : ', and comes up in your inbox and calendar on the day.'}</p>}
         <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary" disabled={empty}>Add {label.toLowerCase()}</button></footer>
       </form>

@@ -24,6 +24,7 @@ node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/departures.mjs               # departures, against pretend bus and train services
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
+node tests/browser/second-brain.mjs             # tags, extra sections, post-its, important notes
 node tests/browser/shelves.mjs                  # books, films and music, with the databases stood in for
 node tests/browser/links.mjs                    # connections, and what they bring in
 node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
@@ -127,6 +128,10 @@ Rules that keep it working:
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
 **Paths and pins.** A goal has a main path and any others (`goal-path`). A `milestone` sits on a path or, with `parent`, inside another milestone. Tasks are always `todo` records: `at` is the goal, path, milestone or area they belong to, so they show in To do and on the calendar too. `placeOf(id)` in `src/pages/goals/data.ts` says where an id points. `src/pins` hangs stickies (`quick-note`), checklists (`list`) and reminders (`reminder`) on any record through their `on`, and pins any record to the top of a page or to Home. Give a row `id="rec-<id>"` or `data-rec="<id>"` and its right-click menu gets those choices; `<ClipChips id />` shows what hangs on it.
+
+**Notes as a second brain.** A `note` or `quick-note` has `tags`: ids of any record, `page:<id>`, or `#word`; a #word written in the text counts too, and a word that is the name of an area, goal or page points at it. `notesAbout(id)` in `src/pages/notes/tags.ts` gives the notes on anything, with an area including its goals. `<TaggedNotes id />` shows them, and every page shows those tagged `page:<its id>` at its foot. `SECTIONS` in `notes/data.ts` are the ready-made sections anyone can add to one note or to the format; their ids must never change.
+
+**Post-its and important things.** Both are pins (`src/pins/Float.tsx`), on the made-up pages `screen` and `important`, so any record can be one. A post-it's place is a share of the free space, which keeps it on screen at any size.
 
 **Books, films and music.** The shelves sit inside Lists (`src/pages/lists/shelves`). One `media` record is one title, however many copies are owned: `formats` lists them and an empty list means not owned. `find.ts` asks Open Library, MusicBrainz with the Cover Art Archive, and Wikipedia, straight from the browser, with no keys and at most about one request a second. Only the words searched for are sent.
 
