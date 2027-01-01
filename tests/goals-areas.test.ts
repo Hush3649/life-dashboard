@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { addDays, today } from '../src/core/dates';
+import { daysLeft, timeGone } from '../src/core/DaysLeft';
 import { getRec, purge, put, remove, restore, wipeDevice } from '../src/core/store';
 import { addGoal, addMilestone, addQuest, completeQuest, deck, goals, levelFor, milestones, moveWithin, newStep, openGoals, progress, quests, setGoalDone, setMilestoneDone, setStep, skipQuest, sweepGoals, totalXp, weeklyXp } from '../src/pages/goals/data';
 import { alike, blankItem, bucket, importWarnings, readDate, readImport } from '../src/pages/bucket/data';
@@ -77,6 +78,13 @@ test('streaks', () => {
   expect(streak('2026-12-01', ['2027-01-06', '2026-12-03'], '2027-01-08')).toEqual({ days: 2, best: 34, since: '2027-01-06' });
   expect(streak('2027-01-06', ['2026-01-01'], '2027-01-06').days).toBe(0);
   expect([nextBadge(0), nextBadge(7), nextBadge(365), lastBadge(6), lastBadge(800)]).toEqual([1, 14, 730, 3, 730]);
+});
+
+test('days left', () => {
+  const at = new Date(2027, 0, 6, 15, 30).getTime(), left = (to: string) => { const { n, words } = daysLeft(to, '2027-01-06', at); return `${n} ${words}`; };
+  expect(['2027-05-01', '2027-01-07', '2027-01-06', '2027-01-05', '2026-12-06'].map(left)).toEqual(['115 days to go', '1 day to go', '8 hours left', '1 day over', '31 days over']);
+  expect(daysLeft('2027-01-06', '2027-01-06', new Date(2027, 0, 6, 23, 59).getTime())).toMatchObject({ n: 1, words: 'minute left' });
+  expect([timeGone('2027-01-01', '2027-01-11', '2027-01-06'), timeGone('2027-01-06', '2027-01-06', '2027-01-06'), timeGone('2027-02-01', '2027-03-01', '2027-01-06')]).toEqual([0.5, 1, 0]);
 });
 
 test('duplicates', () => {
