@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { answerCheckin, openCheckins } from '../core/feed';
 import { attempt } from '../core/ui';
 
@@ -27,6 +27,9 @@ const CardView = ({ c }: { c: Card }) => {
 };
 export const CheckIns = () => {
   const cards = openCheckins().slice(0, 3); // the next one moves up when one is answered
+  const ref = useRef<HTMLElement>(null);
+  const first = cards[0] && `${cards[0].page.id}:${cards[0].id}`;
+  useEffect(() => { if (ref.current) ref.current.scrollLeft = 0; }, [first]);
   if (!cards.length) return null;
-  return <section class="checkins" aria-label="Daily check-in">{cards.map(c => <CardView key={`${c.page.id}:${c.id}`} c={c} />)}</section>;
+  return <section class="checkins" ref={ref} aria-label="Daily check-in">{cards.map(c => <CardView key={`${c.page.id}:${c.id}`} c={c} />)}</section>;
 };

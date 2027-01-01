@@ -7,7 +7,7 @@
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
 .meter { display: flex; gap: 3px; } .meter i { flex: 1; height: 12px; background: var(--raised); border: 2px solid var(--line); } .meter i.on { background: var(--accent); border-color: var(--accent); }
 .mini li + li { border-top: 2px solid var(--raised); } .mini button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; } .mini span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.checkins { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
+.checkins { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .checkin { flex: 1 0 min(300px, 86%); scroll-snap-align: start; display: grid; gap: 10px; align-content: start; padding: 16px 18px 10px; background: var(--panel); border: 2px solid var(--accent); border-bottom-width: 5px; border-radius: var(--radius); }
 .checkin h3 { font-size: 1.1875rem; overflow-wrap: anywhere; } .checkin form { display: flex; gap: 8px; } .checkin .link { justify-self: start; color: var(--muted); font-size: .875rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; } .rating div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .rating p { display: flex; justify-content: space-between; font-size: .8125rem; color: var(--muted); margin-top: 4px; }
@@ -44,6 +44,7 @@
 @media (max-width: 1000px) { .cal-split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   .hello h1 { font-size: 2rem; }
+  .checkins { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
   .add-bar { flex-wrap: wrap; } .add-bar input:first-child { flex: 1 1 60%; } .add-bar input[type=date] { order: 3; flex: 1 1 100%; }
   .grid-month { gap: 2px; } .grid-month .cell { min-height: 54px; padding: 3px; align-items: center; } .grid-month .pip { width: 8px; height: 8px; padding: 0; border: 0; background: var(--muted); font-size: 0; } .grid-month .pip[data-src=calendar] { background: var(--accent-ink); } .grid-month .pip.more { display: none; } .grid-month .cell { flex-flow: row wrap; align-content: flex-start; justify-content: center; } .grid-month .cell b { width: 100%; justify-content: center; }
   .grid-week { grid-template-columns: minmax(0, 1fr); } .grid-week .cell { min-height: 48px; } .grid-week .cell b { justify-content: flex-start; gap: 8px; }
