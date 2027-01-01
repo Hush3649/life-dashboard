@@ -44,7 +44,7 @@ export const WorkoutForm = ({ rec, start, close }: { rec?: Rec<Workout>; start: 
       if (time.trim() && secs === null) throw new Error('Write the time as 45, 25:30 or 1:45:00');
       const exercises: Exercise[] = ex.filter(x => x.name.trim()).map(x => ({ name: x.name.trim(), sets: x.sets.filter(s => s.kg || s.reps || s.km || s.secs).map(s => ({ kg: num(s.kg), reps: num(s.reps), ...(s.km ? { km: s.km } : {}), ...(s.secs ? { secs: s.secs } : {}), ...(s.warmup ? { warmup: true } : {}) })) }));
       const data: Workout = { ...d, title: d.title.trim() || SPORTS[d.sport], minutes: secs ? secs / 60 : null, km: far ? num(n.km) : rec ? d.km : null, kcal: num(n.kcal), hr: num(n.hr), exercises };
-      const ticked = noticeTicks(() => { if (rec) workouts.patch(rec.id, data); else workouts.add(data); });
+      const ticked = noticeTicks(() => { if (rec) workouts.patch(rec.id, rec.data.source === 'garmin' ? { ...data, source: 'manual' } : data); else workouts.add(data); });
       if (!rec) emit('activity', { type: 'fitness.workout', label: data.title });
       if (ticked.length) toast(`Ticked off your plan: ${ticked.map(s => s.data.title).join(', ')}`);
       close();

@@ -4,7 +4,7 @@ An installable web app that keeps working offline and syncs between devices. Thi
 
 - **App:** Preact and TypeScript, hosted on GitHub Pages (pushed to `main`, published by `.github/workflows/deploy.yml`).
 - **Data:** every device keeps a full copy in IndexedDB. Supabase holds the synced copy, behind sign-in and row-level security (`supabase/migrations`). Only one account can exist.
-- **Live connections** (bank, calendar, fitness) belong in Supabase server functions, which write rows to `records`. Their keys never go in this repository or the web page.
+- **Live connections** (Google Calendar, Garmin, Monzo): `supabase/functions/links` brings data in every 15 minutes and writes rows to `records`. It is deployed with "verify JWT" off, because it checks each caller itself. Keys are typed into the Connections page and kept in `private.links`, which no browser can read. They never go in this repository or back to the web page.
 
 ## Run it
 
@@ -20,6 +20,7 @@ node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
+node tests/browser/links.mjs                    # connections, and what they bring in
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
@@ -61,4 +62,4 @@ Rules that keep it working:
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
-Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`.
+Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`.

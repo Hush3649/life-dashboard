@@ -1,0 +1,9 @@
+.link-card { margin-bottom: 16px; }
+.link-card fieldset { border: 0; padding: 0; margin: 8px 0 0; min-width: 0; } .link-card legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.link-state { font-size: .75rem; font-weight: 500; padding: 2px 8px; margin-left: 8px; border: 1px solid var(--line); border-radius: var(--radius); vertical-align: middle; color: var(--muted); } .link-state.on { color: var(--accent); border-color: currentColor; }
+.link-steps { display: grid; gap: 14px; padding-left: 1.3em; margin: 4px 0; } .link-steps li::marker { color: var(--accent); font-weight: 600; }
+.copy-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .copy-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: .85rem; user-select: all; }
+.key-form { display: grid; gap: 10px; margin-top: 10px; max-width: 440px; } .key-form .btn { justify-self: start; }
+.google-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.key-form .field { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 4px; } .key-form input, .key-form select { width: 100%; }
+.link-card fieldset .toggle { min-height: 44px; margin: 0; padding: 2px 0; }

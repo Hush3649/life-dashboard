@@ -2,9 +2,8 @@
  * Fitness records. Everything typed, imported or sent by a live link ends up in these kinds,
  * and every ring, chart, goal and plan reads only from them.
  *
- * For a live link (Garmin later): write rows with these kinds from the server, with
- *   source: 'garmin', ids `garmin:<activity id>` for fit-workout, and `steps:<day>`, `sleep:<day>`, `weight:<day>` for daily values.
- * Nothing on this page needs to change for that. Ticking plans off and reaching goals is worked out from the records.
+ * Garmin's rows come from supabase/functions/links/garmin.ts, with source 'garmin', ids `garmin:<activity id>` for fit-workout,
+ * and `steps:<day>`, `sleep:<day>`, `weight:<day>` for daily values. A value typed here has source 'manual', and Garmin then leaves it alone.
  */
 import { applyRemote, collection, getRec, newId, purge, type Rec } from '../../core/store';
 import { emit } from '../../core/bus';
@@ -94,18 +93,18 @@ const between = (n: number, lo: number, hi: number, what: string) => {
   return n;
 };
 export const logWeight = (day: Day, kg: number) => {
-  saveDay(weights, 'weight', { day, kg: 0, source: 'manual' }, { kg: between(Math.round(kg * 10) / 10, 25, 350, 'Weight in kg') });
+  saveDay(weights, 'weight', { day, kg: 0, source: 'manual' }, { kg: between(Math.round(kg * 10) / 10, 25, 350, 'Weight in kg'), source: 'manual' });
   emit('activity', { type: 'fitness.weight' });
 };
 export const logSteps = (day: Day, n: number) => {
   const before = onDay(steps.all, day)?.data.steps ?? 0;
-  saveDay(steps, 'steps', { day, steps: 0, source: 'manual' }, { steps: between(Math.round(n), 0, 150000, 'Steps') });
+  saveDay(steps, 'steps', { day, steps: 0, source: 'manual' }, { steps: between(Math.round(n), 0, 150000, 'Steps'), source: 'manual' });
   if (before < target('steps') && n >= target('steps')) emit('activity', { type: 'fitness.steps', label: 'Step target reached' });
 };
 export const logSleep = (day: Day, change: Partial<Sleep>) => {
   if (change.minutes != null) between(change.minutes / 60, 0, 24, 'Hours of sleep');
-  const isNew = !onDay(sleeps.all, day);
-  saveDay(sleeps, 'sleep', { day, bed: null, wake: null, minutes: null, quality: null, notes: '', source: 'manual' }, change);
+  const old = onDay(sleeps.all, day), isNew = !old;
+  saveDay(sleeps, 'sleep', { day, bed: null, wake: null, minutes: null, quality: null, notes: '', source: 'manual' }, change.minutes != null && change.minutes !== old?.data.minutes ? { ...change, source: 'manual' } : change);
   if (isNew) emit('activity', { type: 'fitness.sleep' });
 };
 /** Minutes from going to bed to waking, across midnight. */

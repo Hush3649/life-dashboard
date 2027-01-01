@@ -20,7 +20,7 @@ export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) =
   const [category, setCat] = useState(entry?.cat ?? '');
   const [whole, setWhole] = useState(rec ? rec.data.category === null : true);
   const [account, setAccount] = useState(rec?.data.account ?? mainAccount()?.id ?? '');
-  const fromFile = rec?.data.source === 'file';
+  const fromFile = !!rec && rec.data.source !== 'typed';
   // Until a category is picked, show the one this shop already has.
   const shown = category || shopOf(shopKey(name))?.category || (out ? 'general' : 'income');
   const save = () => {

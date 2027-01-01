@@ -7,4 +7,4 @@ here=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); bin=$(ls -d /usr/lib/post
 trap '"$bin/pg_ctl" -D "$tmp/d" -m immediate stop >/dev/null; rm -rf "$tmp"' EXIT
 p="psql -h $tmp -U postgres -q -t -v ON_ERROR_STOP=1"
 $p -f "$here/stubs.sql"; for f in "$here"/../migrations/*.sql; do $p -f "$f"; done
-$p -f "$here/core_test.sql"
+$p -f "$here/core_test.sql"; $p -f "$here/links_test.sql"
