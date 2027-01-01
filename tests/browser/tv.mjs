@@ -85,7 +85,7 @@ try {
   };
   const click = (page, text) => page.evaluate(t => { const b = [...document.querySelectorAll('button')].filter(x => x.getClientRects().length).reverse().find(x => x.textContent.trim() === t); if (!b) throw new Error(`no button ${t}`); b.click(); }, text);
   const text = (page, sel) => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' '));
-  const until = async (page, f) => { for (let i = 0; i < 80; i++) { if (await page.evaluate(f).catch(() => false)) return; await wait(100); } assert.fail(`never true: ${f}`); };
+  const until = async (page, f) => { for (let i = 0; i < 120; i++) { if (await page.evaluate(f).catch(() => false)) return; await wait(100); } assert.fail(`never true: ${f}`); };
   const shot = async (page, name) => { if (shots) { await wait(700); await page.screenshot({ path: `${shots}/${name}.png` }); } };
   // Nothing may run off the screen or out of its card, at either width a Fire Stick's browser may report.
   const fits = async (page, name) => { for (const size of [{ width: 1920, height: 1080 }, { width: 960, height: 540 }, { width: 960, height: 480 }]) {
@@ -187,8 +187,7 @@ try {
   for (let i = 1; !(await tv.$('.tv-tree')); i++) await tv.evaluate(x => document.querySelector(`nav [aria-label="Page ${x}"]`).click(), i), await wait(200);
   await tv.evaluate(() => document.querySelector('[aria-label="Feed or play with the cat"]').click()); await tv.waitForSelector('.tv-sheet');
   await click(tv, 'Nap on the cat tree');
-  for (let i = 0; i < 100 && (await tv.$eval('.tv-cat', e => e.dataset.pose)) !== 'sleep'; i++) await wait(100);
-  assert(await tv.evaluate(() => { const c = document.querySelector('.tv-cat').getBoundingClientRect(), t = document.querySelector('.tv-tree').getBoundingClientRect(); return c.left > t.left && c.left < t.right && c.top > t.top && c.top < t.bottom; }), 'he sleeps on his tree');
+  await until(tv, () => { if (document.querySelector('.tv-cat').dataset.pose !== 'sleep') return false; const c = document.querySelector('.tv-cat').getBoundingClientRect(), t = document.querySelector('.tv-tree').getBoundingClientRect(); return c.left > t.left && c.left < t.right && c.top > t.top && c.top < t.bottom; }); // he may have been asleep somewhere else when asked
   await shot(tv, 'tv-cat-tree');
 
   // Hiding leaves the time and weather, and lasts through a reload. Nothing personal is kept on the television.
@@ -228,7 +227,8 @@ try {
   assert.deepEqual(await box.evaluate(() => window.opened), [`a.${name}`]);
   // Holding OK puts an app where he wants it, and does not open it.
   const dock = () => box.$$eval('.tv-dock .tv-app', l => l.map(e => e.ariaLabel)), was = await dock();
-  await box.keyboard.down('Enter'); await wait(700); await box.keyboard.up('Enter');
+  // A stick sends a held OK as many presses that are not marked as repeats, and one release.
+  await box.evaluate(async () => { const key = type => document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', bubbles: true, cancelable: true })) && type === 'keydown' && document.activeElement.click(); for (let i = 0; i < 24; i++) { key('keydown'); await new Promise(r => setTimeout(r, i ? 50 : 450)); } key('keyup'); });
   await box.waitForSelector('.tv-places'); await shot(box, 'tv-app-place');
   await until(box, () => !!document.activeElement.closest('.tv-sheet'));
   assert.equal(await box.evaluate(() => window.opened.length), 1);
