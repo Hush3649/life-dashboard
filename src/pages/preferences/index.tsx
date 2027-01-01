@@ -102,8 +102,8 @@ const notCounted = (kind: string) => ['setting', 'notice-state', 'checkin', 'fil
 const Page = () => {
   const pins = currentPins();
   const focus = route.value.focus;
-  const sync = useRef<HTMLElement>(null);
-  useEffect(() => { if (focus) { clearFocus(); sync.current?.scrollIntoView(); } }, [focus]);
+  const sync = useRef<HTMLElement>(null), cat = useRef<HTMLElement>(null);
+  useEffect(() => { if (focus) { clearFocus(); (focus === 'cat' ? cat : sync).current?.scrollIntoView(); } }, [focus]);
   const accent = setting('accent');
   return (
     <>
@@ -124,12 +124,12 @@ const Page = () => {
         <Toggle label="High contrast" on={setting('highContrast')} set={v => setSetting('highContrast', v)} />
         <button type="button" class="link" onClick={() => { for (const k of ['mode', 'night', 'banner', 'accent', 'font', 'textSize', 'corners', 'reduceMotion', 'highContrast'] as const) setSetting(k, DEFAULTS[k]); }}>Put the appearance back to default</button>
       </section>
-      <section class="card settings"><h2>Your {ANIMAL}</h2>
+      <section class="card settings" ref={cat}><h2>Your {ANIMAL}</h2>
         <Field label="Name"><input value={setting('creatureName')} maxLength={24} placeholder="Not named yet" onChange={e => setSetting('creatureName', e.currentTarget.value.trim())} /></Field>
         <fieldset><legend>Coat</legend><div class="coats">{COATS.map(c => (
           <button type="button" key={c.id} aria-pressed={setting('creatureCoat') === c.id} onClick={() => setSetting('creatureCoat', c.id)}><i style={{ backgroundImage: `url(${sheetOf(c.id)})` }} />{c.name}</button>
         ))}</div></fieldset>
-        <Toggle label="Give me room" hint="It sleeps at home and stays off your other pages" on={setting('creatureRoom')} set={v => setSetting('creatureRoom', v)} />
+        <Toggle label="Give me room" hint="It sleeps at home and stays off your other pages. Right click it, or press and hold on a phone, to feed it or play." on={setting('creatureRoom')} set={v => setSetting('creatureRoom', v)} />
       </section>
       <section class="card settings"><h2>Layout</h2>
         <Field label="Your name"><input value={setting('name')} placeholder="Used in the greeting" onChange={e => setSetting('name', e.currentTarget.value.trim())} /></Field>

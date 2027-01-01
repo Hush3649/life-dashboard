@@ -23,6 +23,19 @@ const visit = async (name, size, grown, run) => {
   await run(page, async n => { if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` }); });
   await ctx.close();
 };
+/** Picks from the cat's menu, opened by a right click (or a held finger, which Chrome reports the same way). */
+const choose = async (page, ...labels) => {
+  await page.$eval('.creature-body', b => { const r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 9, clientY: r.top + 9 })); });
+  for (const l of labels) { await wait(60); await page.evaluate(t => { const b = [...document.querySelectorAll('.menu button')].find(x => x.textContent === t); if (!b) throw new Error(`no ${t} in the menu`); b.click(); }, l); }
+};
+/** Waits for something to show beside the cat, takes its picture, and returns the poses until it is gone. */
+const scene = async (page, css, shot, name) => {
+  await page.waitForSelector(css, { timeout: 4000 });
+  const poses = new Set();
+  let taken = false;
+  while (await page.$(css)) { const p = await page.$eval('.creature', e => e.dataset.pose).catch(() => ''); poses.add(p); if (!taken && /eat|bat|crouch/.test(p)) { taken = true; await shot(name); } await wait(20); }
+  return poses;
+};
 /** Notes every pose and place for a while. */
 const watch = async (page, ms) => {
   const poses = new Set(), xs = new Set(), ys = new Set();
@@ -54,6 +67,19 @@ try {
       assert(roam.xs.size > 10 && roam.poses.size > 10, `roams: ${roam.xs.size} places, ${[...roam.poses]}`);
       console.log('pages:', [...roam.poses].join(' '), '| heights', [...roam.ys].join(' '));
       await shot('roam');
+      await choose(page, 'Feed', 'Tuna');
+      const ate = await scene(page, '.creature-prop.tuna', shot, 'tuna');
+      assert(ate.has('eat') && ate.has('eat2'), `eats: ${[...ate]}`);
+      for (const [label, css] of [['Ball of yarn', '.creature-prop.yarn'], ['Feather on a string', '.creature-prop.feather'], ['Laser dot', '.creature-laser'], ['Toy mouse', '.creature-prop.mouse']]) {
+        await choose(page, 'Play', label);
+        const played = await scene(page, css, shot, label.split(' ')[0]);
+        assert(played.has('leap'), `${label}: ${[...played]}`);
+      }
+      await choose(page);
+      await wait(100);
+      assert((await page.$eval('.menu-title', e => e.textContent)).includes('full'), 'the menu says it has eaten');
+      await shot('menu');
+      await page.keyboard.press('Escape');
       await page.evaluate(() => window.emitEvent('activity', { type: 'todo.done' }));
       await wait(40);
       assert.equal(await page.$eval('.creature', e => e.dataset.pose), 'happy', 'cheers when something is done');
@@ -64,6 +90,8 @@ try {
       await page.waitForSelector('.creature');
       const nap = await watch(page, 1500);
       assert.deepEqual([...nap.poses], ['sleep'], 'sleeps at home when asked for room');
+      await choose(page, 'Feed', 'Biscuits');
+      assert((await scene(page, '.creature-prop.biscuits', shot, 'biscuits')).has('eat'), 'wakes up for dinner');
     }),
     visit('phone', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, true, async (page, shot) => {
       await shot('home');
@@ -71,13 +99,26 @@ try {
       const roam = await watch(page, 9000);
       assert(roam.xs.size > 4, 'roams on a phone');
       await shot('roam');
+      // A real press and hold, by finger
+      const at = await page.$eval('.creature-body', b => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const cdp = await page.createCDPSession();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      await wait(900);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await wait(150);
+      assert(await page.$('.menu'), 'a held finger opens the menu, and it stays open');
+      await wait(60); await shot('menu');
+      await page.keyboard.press('Escape');
+      await choose(page, 'Feed', 'Chicken');
+      await scene(page, '.creature-prop.chicken', shot, 'chicken');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     }),
     visit('box', { width: 1360, height: 860 }, false, async (page, shot) => {
       await page.evaluate(() => window.go('todo'));
       const seen = await watch(page, 9000);
       assert(seen.poses.has('walk') && !seen.poses.has('wash'), 'shuffles about in its box');
-      await shot('roam');
+      await choose(page, 'Feed', 'A little treat');
+      assert((await scene(page, '.creature-prop.treat', shot, 'treat')).has('eat'), 'eats in its box');
     }),
     visit('calm', { width: 1360, height: 860 }, true, async page => {
       await page.evaluate(() => { window.set('reduceMotion', true); window.go('todo'); });

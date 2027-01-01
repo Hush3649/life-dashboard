@@ -9,7 +9,7 @@ import { levelFor, totalXp } from '../pages/goals/data';
 export const STAGES = ['Box', 'Kitten', 'Young cat', 'Cat', 'Runner', 'Scholar', 'Keeper', 'Lantern'] as const;
 export const ANIMAL = 'cat';
 /** Columns of the same sheets. */
-export const POSES = ['idle', 'idle2', 'blink', 'happy', 'sleep', 'walk', 'walk2', 'wash', 'wash2', 'stretch', 'yawn', 'loaf', 'loaf2', 'crouch', 'crouch2', 'leap', 'bat', 'bat2', 'roll', 'roll2', 'look'] as const;
+export const POSES = ['idle', 'idle2', 'blink', 'happy', 'sleep', 'walk', 'walk2', 'wash', 'wash2', 'stretch', 'yawn', 'loaf', 'loaf2', 'crouch', 'crouch2', 'leap', 'bat', 'bat2', 'roll', 'roll2', 'look', 'eat', 'eat2'] as const;
 export type Pose = (typeof POSES)[number];
 
 /** One sheet per coat: art/cat/<id>.png. */
@@ -21,6 +21,12 @@ export const COATS = [
 ] as const;
 export type Coat = (typeof COATS)[number]['id'];
 export const sheetOf = (coat: string) => sheets[`../art/cat/${coat}.png`] ?? sheets['../art/cat/patches.png'];
+
+/** How long since its last meal. Only ever a mood: nothing bad comes of a late dinner. */
+export const appetite = (fedAt: number, at: number): 'hungry' | 'peckish' | 'full' => {
+  const hours = (at - fedAt) / 3_600_000;
+  return hours < 3 ? 'full' : hours < 9 ? 'peckish' : 'hungry';
+};
 
 type Lean = 'Runner' | 'Scholar' | 'Keeper';
 const LEANS: Record<string, Lean> = { body: 'Runner', mind: 'Scholar', grow: 'Scholar', money: 'Keeper', home: 'Keeper' };

@@ -27,6 +27,8 @@ export interface Settings {
   creatureName: string;
   /** Which coat the cat has: an id from COATS in creature/state.ts. */
   creatureCoat: string;
+  /** When it was last given a meal, in milliseconds. */
+  creatureFed: number;
   /** The creature was asked to leave the person alone: it sleeps at home and stays off other pages. */
   creatureRoom: boolean;
   /** Pages whose dates are also sent to Google Calendar. Calendar events choose one by one. */
@@ -38,7 +40,7 @@ export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [],
-  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureRoom: false, googleSend: [], googleNewEvents: false,
+  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */
