@@ -23,7 +23,9 @@ node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/links.mjs                    # connections, and what they bring in
+node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
+node tests/browser/review.mjs                   # the weekly review
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
 ```
@@ -33,6 +35,10 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
 
 TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
+
+## Quick capture
+
+`src/capture`: one box for a thought, opened by the button at the top, Alt+N, the app icon's menu or Android's share menu (`share_target` in the manifest, which opens `./?title=&text=&url=`). `guess.ts` suggests where it belongs, `file.ts` saves it with that page's own `add` function. Open it from anywhere with `openCapture(text)`. Nothing is saved until Save is pressed, because any web page can link to that address.
 
 ## The cat
 
@@ -79,4 +85,4 @@ Rules that keep it working:
 
 **Paths and pins.** A goal has a main path and any others (`goal-path`). A `milestone` sits on a path or, with `parent`, inside another milestone. Tasks are always `todo` records: `at` is the goal, path, milestone or area they belong to, so they show in To do and on the calendar too. `placeOf(id)` in `src/pages/goals/data.ts` says where an id points. `src/pins` hangs stickies (`quick-note`), checklists (`list`) and reminders (`reminder`) on any record through their `on`, and pins any record to the top of a page or to Home. Give a row `id="rec-<id>"` or `data-rec="<id>"` and its right-click menu gets those choices; `<ClipChips id />` shows what hangs on it.
 
-Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`.
+Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `review`, `priority`.
