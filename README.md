@@ -20,6 +20,7 @@ node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
+node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
 ```
@@ -27,6 +28,10 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 ## Smart home
 
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
+
+## The cat
+
+`src/creature`: `acts.ts` lists what it does, `Creature.tsx` moves it, `state.ts` holds stages, poses and coats. Its pictures are drawn by `node tools/cat/draw.mjs src/art/cat`; a new coat is an entry in `COATS` there and in `state.ts`. Mark anything it must never cover with `data-keep-clear`.
 
 ## Add a page
 

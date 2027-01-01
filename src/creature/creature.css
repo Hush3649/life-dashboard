@@ -1,8 +1,24 @@
-.creature { --s: 1.5; position: absolute; width: calc(48px * var(--s)); margin-left: calc(-24px * var(--s)); transition: left 2.4s linear, bottom 2.4s linear; z-index: 3; pointer-events: none; }
+.creature { --s: 1.5; position: absolute; width: calc(48px * var(--s)); margin-left: calc(-24px * var(--s)); transition: left 0s linear, bottom 0s linear; z-index: 3; pointer-events: none; }
 .creature[hidden] { display: none; }
-.creature-body { display: block; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(336px * var(--s)) calc(384px * var(--s)); background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; }
+.creature-body { display: block; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(1008px * var(--s)) calc(384px * var(--s)); background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; }
 .creature-says { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: min(240px, 60vw); padding: 8px 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); font-size: .875rem; line-height: 1.4; pointer-events: auto; }
 .creature.far .creature-says { left: auto; right: 0; }
 .creature-says b { display: block; color: var(--accent-ink); font-weight: 500; } .creature-says span { display: flex; flex-wrap: wrap; gap: 0 14px; }
 @media (min-width: 1817px), (min-width: 1400px) and (min-height: 1000px) { .creature { --s: 2; } }
 @media (max-width: 720px) { #creature-layer .creature { --s: 1; } }
+.creature.right .creature-body { transform: scaleX(-1); }
+/* Its toys. They sit in front of its paws, on whichever side it faces. */
+.creature-yarn, .creature-moth, .creature-zzz { position: absolute; pointer-events: none; }
+.creature-yarn { left: calc(-7px * var(--s)); bottom: calc(4px * var(--s)); width: calc(10px * var(--s)); height: calc(10px * var(--s)); animation: yarn 1s steps(6) infinite alternate;
+  background: repeating-linear-gradient(40deg, #d9566a 0 calc(2px * var(--s)), #a83a4c calc(2px * var(--s)) calc(3px * var(--s))); clip-path: polygon(30% 0, 70% 0, 70% 10%, 90% 10%, 90% 30%, 100% 30%, 100% 70%, 90% 70%, 90% 90%, 70% 90%, 70% 100%, 30% 100%, 30% 90%, 10% 90%, 10% 70%, 0 70%, 0 30%, 10% 30%, 10% 10%, 30% 10%); }
+.creature.right .creature-yarn { left: auto; right: calc(-7px * var(--s)); animation-name: yarn-right; }
+@keyframes yarn { to { transform: translateX(calc(-12px * var(--s))) rotate(-180deg); } } @keyframes yarn-right { to { transform: translateX(calc(12px * var(--s))) rotate(180deg); } }
+.creature-moth { left: calc(-6px * var(--s)); bottom: calc(26px * var(--s)); width: calc(3px * var(--s)); height: calc(3px * var(--s)); background: #ffd08a; box-shadow: 0 0 calc(6px * var(--s)) calc(2px * var(--s)) rgb(255 208 138 / .45); animation: flit 2.6s ease-in-out infinite alternate; }
+.creature.right .creature-moth { left: auto; right: calc(-6px * var(--s)); }
+@keyframes flit { 30% { transform: translate(calc(-6px * var(--s)), calc(-8px * var(--s))); } 60% { transform: translate(calc(8px * var(--s)), calc(-4px * var(--s))); } to { transform: translate(calc(2px * var(--s)), calc(6px * var(--s))); } }
+.creature-zzz { left: 20%; bottom: calc(22px * var(--s)); display: flex; gap: 3px; } .creature-zzz b { font-size: .75rem; font-weight: 600; color: var(--muted); animation: drift 3s linear infinite; } .creature-zzz b:nth-child(2) { animation-delay: 1s; } .creature-zzz b:nth-child(3) { animation-delay: 2s; }
+@keyframes drift { from { opacity: 0; transform: none; } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-20px); } }
+.coats { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.coats button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 8px 10px; text-align: center; font-size: .875rem; line-height: 1.3; border: 1px solid var(--line); border-radius: var(--radius); }
+.coats button:hover { background: var(--raised); } .coats button[aria-pressed=true] { border-color: var(--accent-ink); color: var(--accent-ink); }
+.coats i { width: 96px; height: 96px; background-size: 2016px 768px; background-position: 0 -288px; image-rendering: pixelated; }

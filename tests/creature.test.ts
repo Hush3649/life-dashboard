@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { cheerFor, leanOf, STAGES, stageFor } from '../src/creature/state';
+// @ts-expect-error Node's types are not installed; the tests run in Node.
+import { existsSync, readFileSync } from 'node:fs';
+import { nextAct } from '../src/creature/acts';
+import { cheerFor, COATS, leanOf, POSES, STAGES, stageFor } from '../src/creature/state';
 import { relativeIn } from '../src/core/dates';
 
 const at = (level: number, checkins: number, groups: string[] = []) => STAGES[stageFor(level, checkins, () => groups)];
@@ -15,4 +18,18 @@ test('it only comments on things worth a comment', () => {
 test('dates read properly mid-sentence', () => {
   expect(relativeIn('2027-01-01', '2027-01-01')).toBe('today');
   expect(relativeIn('2027-01-13', '2027-01-01')).toBe('13 Jan');
+});
+test('every coat has a sheet with a cell for each pose and stage', () => {
+  for (const c of COATS) {
+    const file = new URL(`../src/art/cat/${c.id}.png`, import.meta.url);
+    expect(existsSync(file)).toBe(true);
+    const png = readFileSync(file);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([POSES.length * 48, STAGES.length * 48]);
+  }
+});
+test('it never does the same thing twice running, and stays in its box while it lives there', () => {
+  for (let i = 0; i < 100; i++) {
+    expect(nextAct('wash', false, i / 100).id).not.toBe('wash');
+    expect(['watch', 'stretch', 'nap', 'yarn']).toContain(nextAct('', true, i / 100).id);
+  }
 });

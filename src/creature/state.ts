@@ -5,12 +5,22 @@ import { allRecords, recordsOf } from '../core/store';
 import { setting } from '../core/settings';
 import { levelFor, totalXp } from '../pages/goals/data';
 
-/** Rows of art/creature.png, top to bottom. To swap the animal, replace the picture and ANIMAL. */
+/** Rows of every sheet in art/cat, top to bottom. tools/cat/draw.mjs draws them. */
 export const STAGES = ['Box', 'Kitten', 'Young cat', 'Cat', 'Runner', 'Scholar', 'Keeper', 'Lantern'] as const;
 export const ANIMAL = 'cat';
-/** Columns of the same picture. */
-export const POSES = ['idle', 'idle2', 'blink', 'happy', 'sleep', 'walk', 'walk2'] as const;
+/** Columns of the same sheets. */
+export const POSES = ['idle', 'idle2', 'blink', 'happy', 'sleep', 'walk', 'walk2', 'wash', 'wash2', 'stretch', 'yawn', 'loaf', 'loaf2', 'crouch', 'crouch2', 'leap', 'bat', 'bat2', 'roll', 'roll2', 'look'] as const;
 export type Pose = (typeof POSES)[number];
+
+/** One sheet per coat: art/cat/<id>.png. */
+const sheets = import.meta.glob<string>('../art/cat/*.png', { eager: true, import: 'default' });
+export const COATS = [
+  { id: 'patches', name: 'White with grey patches' }, { id: 'night', name: 'Midnight blue' }, { id: 'black', name: 'Black' },
+  { id: 'tuxedo', name: 'Black and white' }, { id: 'grey', name: 'Grey' }, { id: 'tabby', name: 'Brown tabby' },
+  { id: 'ginger', name: 'Ginger' }, { id: 'cream', name: 'Cream with dark points' }, { id: 'tortie', name: 'Tortoiseshell' },
+] as const;
+export type Coat = (typeof COATS)[number]['id'];
+export const sheetOf = (coat: string) => sheets[`../art/cat/${coat}.png`] ?? sheets['../art/cat/patches.png'];
 
 type Lean = 'Runner' | 'Scholar' | 'Keeper';
 const LEANS: Record<string, Lean> = { body: 'Runner', mind: 'Scholar', grow: 'Scholar', money: 'Keeper', home: 'Keeper' };

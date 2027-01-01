@@ -12,8 +12,8 @@ const picture = (path: string) => `url(${art[`../../art/${path}.png`]})`;
 
 // Places in the pictures, in the pictures' own pixels (860 by 184). Labels: middle and top. Creature: where its feet go.
 const SCENES = {
-  map: { labels: [[309, 49], [370, 37], [413, 109], [492, 23], [609, 123], [594, 74]], spots: [[335, 120], [450, 120], [519, 92], [482, 130]] },
-  street: { labels: [[116, 152], [220, 152], [313, 152], [381, 152], [440, 152]], spots: [[330, 134], [175, 134], [430, 134]] },
+  map: { labels: [[309, 49], [370, 37], [413, 109], [492, 23], [609, 123], [594, 74]], spots: [[335, 120], [450, 120], [519, 92], [482, 130], [450, 74], [548, 106]] },
+  street: { labels: [[116, 152], [220, 152], [313, 152], [381, 152], [440, 152]], spots: [[330, 134], [175, 134], [430, 134], [250, 134], [385, 134]] },
 };
 const px = (n: number) => `calc(${n}px * var(--z))`;
 
@@ -23,7 +23,7 @@ export const Banner = () => {
   const scene = kind === 'street' ? 'street' : 'map';
   // On a phone the picture is wider than the screen: start on the part where the creature is.
   useEffect(() => { const el = pane.current; if (el) el.scrollLeft = kind === 'map' ? (el.scrollWidth - el.clientWidth) * 0.3 : 0; }, [kind]);
-  const spots = useMemo(() => kind === 'own' ? [30, 60, 45].map(x => ({ left: `${x}%`, bottom: '64px', far: x > 50 }))
+  const spots = useMemo(() => kind === 'own' ? [30, 60, 45, 76, 16].map(x => ({ left: `${x}%`, bottom: '64px', far: x > 50 }))
     : SCENES[scene].spots.map(([x, y]) => ({ left: px(x), bottom: `calc(${184 - y}px * var(--z) - 4px * var(--s))`, far: x > 460 })), [kind, scene]);
   if (kind === 'none') return null;
   const time = isDark() ? setting('night') : 'dawn';
