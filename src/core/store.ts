@@ -3,7 +3,7 @@
  * Pages never touch storage. They use collection<T>('kind'), and get saving, sync between
  * devices, recently deleted, search and backup without writing any of it.
  */
-import { signal, type Signal } from '@preact/signals';
+import { batch, signal, type Signal } from '@preact/signals';
 import { idb } from './idb';
 import { emit } from './bus';
 
@@ -137,6 +137,13 @@ export const clearMemory = () => {
   trash.value = [];
   revision.value++;
 };
+/** Shows exactly these records and keeps nothing on the device. For the television, which only ever reads. */
+export const showOnly = (recs: Rec[]) => batch(() => {
+  all.clear();
+  byKind.clear();
+  index(recs);
+  for (const [kind, s] of live) if (!byKind.has(kind) && s.peek().length) s.value = [];
+});
 export const loadStore = async () => {
   try {
     index(await idb.loadRecords());

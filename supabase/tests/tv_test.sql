@@ -1,0 +1,53 @@
+\set ON_ERROR_STOP on
+-- Runs after core_test.sql: session a2 is a live device of the owner, a1 was signed out.
+create function pg_temp.be(u text, s text) returns void language sql as $$
+  select set_config('request.jwt', json_build_object('sub', '00000000-0000-0000-0000-0000000000' || u, 'session_id', '00000000-0000-0000-0000-0000000000' || s)::text, false) $$;
+create function pg_temp.want(ok boolean, what text) returns void language plpgsql as $$
+  begin if ok is not true then raise exception 'FAILED: %', what; end if; raise notice 'ok: %', what; end $$;
+create temp table t (code text, other text); grant all on t to anon, authenticated;
+delete from public.records;
+insert into public.records (user_id, id, kind, data, created_at, updated_at, seq) select '00000000-0000-0000-0000-00000000000a', x.id, x.kind, x.data::jsonb, 1, 1, 0 from (values
+  ('e', 'event', '{"title":"Dentist","day":"2027-01-04","notes":"private note"}'), ('g', 'google-event', '{"title":"Tea","at":[],"place":"home address","link":"x"}'),
+  ('d', 'todo', '{"text":"Done one","done":true}'), ('o', 'todo', '{"text":"Open one","done":false,"notes":"secret"}'),
+  ('m', 'fin-transaction', '{"amount":5}'), ('n', 'note', '{"text":"diary"}'),
+  ('setting:night', 'setting', '{"value":"snow"}'), ('setting:name', 'setting', '{"value":"Somebody"}')) x (id, kind, data);
+
+set role anon;
+select pg_temp.want(tv_read(repeat('a', 64)) ->> 'state' = 'gone', 'an unknown key reads nothing');
+insert into t select tv_ask(repeat('a', 64)), tv_ask(repeat('b', 64));
+select pg_temp.want((select code ~ '^\d{6}$' and code <> other from t), 'a television gets six digits of its own');
+select pg_temp.want(tv_read(repeat('a', 64)) = '{"state":"waiting"}', 'and reads nothing before it is approved');
+do $$ begin perform tv_ask('short'); raise exception 'FAILED: a short key was taken'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: a short key is refused'; end $$;
+do $$ begin perform tv_approve('000000', '{todo}'); raise exception 'FAILED: anon could approve'; exception when insufficient_privilege then raise notice 'ok: nobody can approve without signing in'; end $$;
+do $$ begin perform tv_list(); raise exception 'FAILED: anon could list'; exception when insufficient_privilege then raise notice 'ok: nor see the televisions'; end $$;
+do $$ begin perform count(*) from private.tvs; raise exception 'FAILED: anon could open the table'; exception when insufficient_privilege then raise notice 'ok: nor open the table'; end $$;
+
+reset role; set role authenticated;
+select pg_temp.be('0a', 'a1');
+select pg_temp.want(not tv_approve((select code from t), '{todo}'), 'a signed-out device cannot approve');
+select pg_temp.be('0a', 'a2');
+select pg_temp.want(not tv_approve((select code from t), '{finance}') and not tv_approve((select code from t), '{}') and not tv_approve((select code from t), null), 'money, or nothing at all, cannot be chosen');
+select pg_temp.want(tv_approve((select code from t), '{calendar,todo}'), 'a signed-in device approves it');
+select pg_temp.want(not tv_approve((select code from t), '{calendar}'), 'a code works once');
+reset role; set role anon;
+select pg_temp.want((select string_agg(r ->> 'id', ',' order by r ->> 'id') from jsonb_array_elements(tv_read(repeat('a', 64)) -> 'records') r) = 'e,g,o,setting:night', 'it reads only the chosen parts');
+select pg_temp.want(tv_read(repeat('a', 64))::text !~ 'private note|home address|secret|diary|Somebody|amount', 'and none of the private fields');
+select pg_temp.want(not tv_read(repeat('a', 64), (tv_read(repeat('a', 64)) ->> 'stamp')::bigint) ? 'records', 'nothing is sent twice');
+select pg_temp.want(tv_read(repeat('b', 64)) ->> 'state' = 'waiting', 'the other television is still waiting');
+select pg_temp.want(tv_ask(repeat('a', 64)) is null, 'an approved television needs no new code');
+reset role; update private.tvs set code_until = now() - interval '1 second' where owner is null;
+set role authenticated;
+select pg_temp.want(not tv_approve((select other from t), '{todo}'), 'an old code is refused');
+select pg_temp.be('0b', 'b1');
+select pg_temp.want((select count(*) from tv_list()) = 0, 'another person does not see it');
+reset role; select id as tv from private.tvs where owner is not null \gset
+set role authenticated;
+select pg_temp.want(not tv_remove(:'tv'), 'nor can they remove it');
+reset role; update private.tvs set approved_at = now() - interval '31 days' where id = :'tv';
+set role anon;
+select pg_temp.want(tv_read(repeat('a', 64)) ->> 'state' = 'gone', 'it stops after 30 days');
+reset role; update private.tvs set approved_at = now() where id = :'tv';
+set role authenticated; select pg_temp.be('0a', 'a2');
+select pg_temp.want((select count(*) from tv_list()) = 1 and tv_remove(:'tv'), 'I can remove it');
+reset role; set role anon;
+select pg_temp.want(tv_read(repeat('a', 64)) ->> 'state' = 'gone', 'and it reads nothing from then on');

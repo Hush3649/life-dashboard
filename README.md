@@ -4,7 +4,7 @@ An installable web app that keeps working offline and syncs between devices. Thi
 
 - **App:** Preact and TypeScript, hosted on GitHub Pages (pushed to `main`, published by `.github/workflows/deploy.yml`).
 - **Data:** every device keeps a full copy in IndexedDB. Supabase holds the synced copy, behind sign-in and row-level security (`supabase/migrations`). Only one account can exist.
-- **Live connections** (Google Calendar, Garmin, Monzo): `supabase/functions/links` brings data in every 15 minutes (`<SyncLine service="monzo" />` shows that on a page, with an update button) and writes rows to `records`. It is deployed with "verify JWT" off, because it checks each caller itself. Keys are typed into the Connections page and kept in `private.links`, which no browser can read. They never go in this repository or back to the web page.
+- **Live connections** (Google Calendar, Garmin, Monzo, smart meter): `supabase/functions/links` brings data in every 15 minutes (`<SyncLine service="monzo" />` shows that on a page, with an update button) and writes rows to `records`. It is deployed with "verify JWT" off, because it checks each caller itself. Keys are typed into the Connections page and kept in `private.links`, which no browser can read. They never go in this repository or back to the web page.
 
 ## Run it
 
@@ -29,6 +29,7 @@ node tests/browser/briefing.mjs                   # weather and the morning brie
 node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/review.mjs                   # the weekly review
+node tests/browser/tv.mjs                       # the television page, and the code that lets it in
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
 ```
@@ -39,9 +40,19 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 
 TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
 
+## Energy
+
+`src/pages/energy` shows what the smart meter measured beside what was paid to the supplier. `bright.ts` in the links function reads Bright (Hildebrand's free app for any UK supplier), which [documents this for individuals](https://docs.glowmarkt.com/GlowmarktAPIDataRetrievalDocumentationIndividualUserForBright.pdf). There is no key, so the Bright email and password are kept in `private.links`. Readings are late and can have gaps: `slots` says how many of a day's 48 half-hours have arrived, and only whole days count towards averages.
+
 ## Weather and morning briefing
 
 Two home page cards with no page of their own, listed in `src/pages/home/builtin.ts`. `src/weather` gets the forecast from Open-Meteo (free for personal use, no key, credit link required) straight from the browser; only the chosen town's position is sent, and the last forecast is kept on the device. `src/briefing` reads everything from other pages' `dates`. A calendar event counts as a shift when it was added from the card or its title says so (`soundsLikeShift`). Training plans keep night shifts and the day each one finishes free (`src/pages/fitness/nights.ts`).
+
+## On a television
+
+`tv.html` and `src/tv` are a second, much smaller page at `/tv`, for a television's web browser (made for Silk on a Fire Stick). Everything is sized from the screen, buttons are big enough for a pointer moved with a remote, and nothing needs the arrow keys, because Silk keeps them for its pointer and passes on only Play/Pause.
+
+A television is never signed in. It makes a long random key, shows six digits for ten minutes, and reads nothing until a signed-in device approves them under Settings (`tv_ask`, `tv_approve`, `tv_read` in `supabase/migrations/20270101060000_tv.sql`). Then it can read only the parts that were ticked, and only the fields listed in `private.tv_fields()`, for 30 days. It cannot write, and keeps no records on itself. To let it show something new, add the kind and its fields there in a new migration, and the part to `src/tv/parts.ts`. Money, notes and the diary are left out on purpose.
 
 ## Quick capture
 
@@ -104,4 +115,4 @@ Rules that keep it working:
 
 **Books, films and music.** The shelves sit inside Lists (`src/pages/lists/shelves`). One `media` record is one title, however many copies are owned: `formats` lists them and an empty list means not owned. `find.ts` asks Open Library, MusicBrainz with the Cover Art Archive, and Wikipedia, straight from the browser, with no keys and at most about one request a second. Only the words searched for are sent.
 
-Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `review`, `priority`.
+Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `energy-day`, `review`, `priority`.

@@ -1,9 +1,9 @@
-/** The live links to Google Calendar, Garmin and Monzo. The work is done by supabase/functions/links; this is how the app talks to it. */
+/** The live links to Google Calendar, Garmin, Monzo and the smart meter. The work is done by supabase/functions/links; this is how the app talks to it. */
 import { collection } from '../../core/store';
 import { session, syncAvailable, syncNow } from '../../core/sync';
 import type { Day } from '../../core/dates';
 
-export type Service = 'google' | 'garmin' | 'monzo';
+export type Service = 'google' | 'garmin' | 'monzo' | 'bright';
 export interface GoogleCal { id: string; name: string; colour?: string; main: boolean; on: boolean }
 /** Written by the server only. No record means the link was never set up. */
 export interface LinkStatus {
@@ -17,7 +17,8 @@ export interface LinkStatus {
   info: { calendars?: GoogleCal[]; pushed?: number; /** The person allowed changes to their own events. */ canEdit?: boolean; back?: Day | null; done?: boolean; missed?: string[]; partial?: boolean };
 }
 const states = collection<LinkStatus>('link-status');
-export const NAMES: Record<Service, string> = { google: 'Google Calendar', garmin: 'Garmin', monzo: 'Monzo' };
+export const NAMES: Record<Service, string> = { google: 'Google Calendar', garmin: 'Garmin', monzo: 'Monzo', bright: 'Bright' };
+export const SERVICES = Object.keys(NAMES) as Service[];
 export const status = (s: Service): LinkStatus | undefined => { states.all; return states.get(`link:${s}`)?.data; };
 export const linkOn = (s: Service) => status(s)?.step === 'on';
 

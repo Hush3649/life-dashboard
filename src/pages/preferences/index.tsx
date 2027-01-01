@@ -9,6 +9,7 @@ import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { addFile, files } from '../../core/files';
 import { ANIMAL, COATS, sheetOf } from '../../creature/state';
+import { Televisions } from './Tv';
 import { attempt, confirmBox, Dialog, Field, FileImage, PageHead, Segmented, toast, Toggle } from '../../core/ui';
 
 const ACCENTS = ['#f2b066', '#ff9d5c', '#e8c547', '#6fcf7c', '#4fc4cf', '#6fa8ff', '#b08cff', '#f08ad8'];
@@ -45,6 +46,7 @@ const Account = () => {
           if (await confirmBox({ title: 'Sign out of this device?', body: n ? `${n} changes have not been sent and will be lost. Connect to the internet first to keep them.` : 'Your data is removed from this device and stays safe in your account.', yes: n ? 'Sign out and lose them' : 'Sign out', danger: !!n })) await attempt(signOut);
         }}>Sign out</button></div>
       <h3>Signed-in devices</h3><Devices />
+      <h3>TV</h3><Televisions />
       <details><summary>Change password</summary>
         <form class="add-bar" onSubmit={async e => { e.preventDefault(); if (await attempt(() => changePassword(pass))) { setPass(''); toast('Password changed'); } }}>
           <input type="password" minLength={12} required autocomplete="new-password" aria-label="New password" placeholder="At least 12 characters" value={pass} onInput={e => setPass(e.currentTarget.value)} /><button class="btn">Change</button></form></details>
@@ -144,4 +146,4 @@ const Page = () => {
     </>
   );
 };
-export default definePage({ id: 'preferences', title: 'Settings', icon: 'gear', group: 'system', position: 2, keywords: 'appearance theme dark light accent font backup restore devices sign out sync accessibility', component: Page });
+export default definePage({ id: 'preferences', title: 'Settings', icon: 'gear', group: 'system', position: 2, keywords: 'appearance theme dark light accent font backup restore devices sign out sync accessibility tv television fire stick', component: Page });

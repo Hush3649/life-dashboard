@@ -20,6 +20,9 @@ select pg_temp.want(link_take('google', 60) is null, 'a second one at the same t
 select link_keep('google', '00000000-0000-0000-0000-00000000000a', '{"t":2}', '{}', true);
 select pg_temp.want(link_take('google', 60) -> 'secret' ->> 't' = '2', 'it is free again afterwards, with the new key');
 
+select link_keep('bright', '00000000-0000-0000-0000-00000000000a', '{}', '{}', true);
+select pg_temp.want((select count(*) from link_list()) = 2, 'the smart meter has a place too');
+
 select pg_temp.w('[{"id":"tx:1","kind":"fin-transaction","first":{"name":"Shop","notes":""},"data":{"amount":-100}}]');
 update records set data = data || '{"notes":"mine"}' where id = 'tx:1';
 select pg_temp.want(pg_temp.w('[{"id":"tx:1","kind":"fin-transaction","first":{"name":"Other","notes":""},"data":{"amount":-100}}]') = 0, 'nothing changed, nothing written');
