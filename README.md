@@ -4,7 +4,7 @@ An installable web app that keeps working offline and syncs between devices. Thi
 
 - **App:** Preact and TypeScript, hosted on GitHub Pages (pushed to `main`, published by `.github/workflows/deploy.yml`).
 - **Data:** every device keeps a full copy in IndexedDB. Supabase holds the synced copy, behind sign-in and row-level security (`supabase/migrations`). Only one account can exist.
-- **Live connections** (Google Calendar, Garmin, Monzo): `supabase/functions/links` brings data in every 15 minutes and writes rows to `records`. It is deployed with "verify JWT" off, because it checks each caller itself. Keys are typed into the Connections page and kept in `private.links`, which no browser can read. They never go in this repository or back to the web page.
+- **Live connections** (Google Calendar, Garmin, Monzo): `supabase/functions/links` brings data in every 15 minutes (`<SyncLine service="monzo" />` shows that on a page, with an update button) and writes rows to `records`. It is deployed with "verify JWT" off, because it checks each caller itself. Keys are typed into the Connections page and kept in `private.links`, which no browser can read. They never go in this repository or back to the web page.
 
 ## Run it
 

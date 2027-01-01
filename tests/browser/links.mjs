@@ -112,6 +112,21 @@ try {
   assert.deepEqual(sent.map(b => b.items.map(i => i.title)), [['Dentist']], 'sent once, and not the event that came from Google');
   await shot('calendar');
 
+  // Monzo signed in but not approved in its app says so where it matters, and changes by itself.
+  link('monzo', { step: 'approve', at: null });
+  await sync();
+  await go('finance');
+  assert.match(await text('.sync-line'), /not connected yet: approve/);
+  await shot('finance-wait');
+  link('monzo', {});
+  await wait(6000);
+  assert.match(await text('.sync-line'), /updated just now/);
+  await page.click('.sync-line .btn');
+  await wait(300);
+  assert(asked.some(b => b.do === 'sync' && b.service === 'monzo'));
+  await go('fitness');
+  await shot('fitness-line');
+
   // Monzo: a typed payment gives way to the bank's own.
   put('account:monzo:1', 'fin-account', { name: 'Monzo', balance: 84210, balanceDay: day(-1), type: 'everyday' });
   const pay = (id, source, more) => put(id, 'fin-transaction', { day: day(0), time: '', name: 'Lunch', text: '', amount: -850, account: 'account:monzo:1', bankCategory: '', category: null, notes: '', source, batch: null, ...more });

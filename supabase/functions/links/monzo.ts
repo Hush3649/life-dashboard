@@ -64,19 +64,22 @@ const placeFor = (a: Json, have: { id: string; kind: string; data: Json }[], tak
 };
 export const sync = async (ctx: Ctx): Promise<{ more: boolean }> => {
   const s = ctx.state, today = local(ctx.now()).day;
+  /** Not approved yet. What Monzo said is kept, as a word or a code, to tell a missed tap from a fault. */
+  const waits = (why: string) => { s.waiting = why; return s.step === 'approve' && ctx.now() - s.asked < 3600_000; };
   let found: Json[];
   try { found = (await api(ctx, '/accounts')).accounts ?? []; } catch (e) {
     if (refusedFor(e, 401, 403)) {
-      if (s.step === 'approve' && ctx.now() - s.asked < 3600_000) return { more: false };
+      if (waits(`${(e as Refused).status} ${/"code":\s*"([\w.]+)"/.exec((e as Refused).why)?.[1] ?? ''}`.trim())) return { more: false };
       throw new SignIn(s.step === 'approve' ? 'The request in the Monzo app was not approved in time. Sign in again.' : 'Monzo needs you to sign in again.');
     }
     throw e;
   }
   const mine = found.filter(a => !a.closed && KINDS[a.type]);
   if (!mine.length) {
-    if (s.step === 'approve' && ctx.now() - s.asked < 3600_000) return { more: false };
+    if (waits('no accounts')) return { more: false };
     throw new Error('Monzo did not list a current account.');
   }
+  delete s.waiting;
   if (s.step !== 'on') { s.step = 'on'; s.since = today; s.full = {}; }
   s.accounts ??= {};
   s.full ??= {};

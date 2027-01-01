@@ -89,6 +89,13 @@ const signInUrl = (which: 'google' | 'monzo', ctx: Ctx) => {
   return (which === 'google' ? google : monzo).signInUrl(ctx.secret.id, REDIRECT, ticket);
 };
 
+/** Monzo's full history can be read for five minutes from the tap in its app, whenever that comes and whatever page is open. */
+const watchMonzo = async (ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 5000))) {
+    if ((await links()).get('monzo')?.step !== 'approve') return;
+    await using('monzo', syncWork('monzo'), 90);
+  }
+};
 /** Each link's state, without its keys. */
 const links = async () => new Map(((await rpc('link_list')) as { service: Service; state: Json }[]).map(l => [l.service, l.state]));
 const callback = async (url: URL) => {
@@ -106,10 +113,12 @@ const callback = async (url: URL) => {
   });
   // The code is good for one try, so wait for a scheduled run to finish rather than lose it.
   for (let n = 0; n < 8 && (await finish()).busy; n++) await new Promise(r => setTimeout(r, 4000));
+  if (which === 'monzo') EdgeRuntime.waitUntil(watchMonzo(50_000));
   return back();
 };
 const allDue = async () => {
   for (const [service, state] of await links()) {
+    if (state.step === 'approve') { await watchMonzo(45_000); continue; }
     if (state.step === 'signin' || Date.now() - (state.tried ?? 0) < EVERY[service] * 60_000) continue;
     await using(service, syncWork(service), 40);
   }

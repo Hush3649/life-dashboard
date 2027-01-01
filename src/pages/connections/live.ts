@@ -4,7 +4,7 @@ import { addDays, now, today, type Day } from '../../core/dates';
 import { allPages, type DateItem } from '../../core/registry';
 import { setting } from '../../core/settings';
 import { patchMany, purge, remove, revision } from '../../core/store';
-import { syncState } from '../../core/sync';
+import { syncNow, syncState } from '../../core/sync';
 import { eventDates, events } from '../calendar/data';
 import { txs } from '../finance/data';
 import { workouts } from '../fitness/data';
@@ -84,6 +84,12 @@ export const startLinks = () => {
     revision.value; today.value; syncState.value; now.value;
     clearTimeout(timer);
     timer = setTimeout(() => void send(), 4000);
+  });
+  // Waiting for the tap in the Monzo app. The server looks for it too; this is so the screen changes at once.
+  effect(() => {
+    if (status('monzo')?.step !== 'approve') return;
+    const t = setInterval(() => void syncNow(), 5000);
+    return () => clearInterval(t);
   });
   effect(() => {
     const t = now.value;
