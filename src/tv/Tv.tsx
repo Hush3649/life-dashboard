@@ -42,14 +42,15 @@ const Full = () => {
   return can ? <button type="button" class="tv-icon" aria-label="Full screen" onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}><Icon of="maximize" /></button> : null;
 };
 /* ---------- Apps ---------- */
-/** Press to open; keep pressing, with OK on the remote or a pointer, for its place in the quick launch. */
-const AppButton = ({ a, held }: { a: BoxApp; held: (a: BoxApp) => void }) => {
+/** Press to open; keep pressing, with OK on the remote or a pointer, for its place in the quick launch. While apps are being moved, one press is enough, because not every remote reports a long one. */
+const AppButton = ({ a, held, moving }: { a: BoxApp; held: (a: BoxApp) => void; moving: boolean }) => {
+  const press = () => (moving ? held(a) : openApp(a));
   const wait = useRef(0), done = useRef(false);
   const start = () => { done.current = false; clearTimeout(wait.current); wait.current = window.setTimeout(() => { done.current = true; held(a); }, HOLD); }, stop = () => clearTimeout(wait.current);
   useEffect(() => stop, []);
   return <button type="button" class={`tv-app ${a.wide ? 'wide' : ''}`} aria-label={a.name}
-    onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onContextMenu={e => e.preventDefault()} onClick={() => { stop(); if (!done.current) openApp(a); done.current = false; }}
-    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) start(); }} onKeyUp={e => { if (e.key !== 'Enter') return; stop(); if (!done.current) openApp(a); done.current = true; }}>
+    onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onContextMenu={e => e.preventDefault()} onClick={() => { stop(); if (!done.current) press(); done.current = false; }}
+    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) start(); }} onKeyUp={e => { if (e.key !== 'Enter') return; stop(); if (!done.current) press(); done.current = true; }}>
     {a.picture ? <img src={a.picture} alt="" draggable={false} /> : <span>{a.name}</span>}{!a.wide && a.picture && <span>{a.name}</span>}</button>;
 };
 
@@ -88,11 +89,11 @@ const DimSheet = ({ l, close }: { l: Layout; close: () => void }) => {
 const On = ({ parts, got }: { parts: string[]; got: number }) => {
   const l = layout.value, { unit, rows, most } = SIZES[l.size], at = now.value, old = at - got > 10 * 6e4, { forecast: f } = useForecast();
   const [n, setN] = useState(0), [held, setHeld] = useState(keep.get('held')), [hidden, setHidden] = useState(keep.get('hidden')), [pressed, setPressed] = useState(0);
-  const [mode, setMode] = useState<'board' | 'apps' | 'arrange'>('board'), [picked, setPicked] = useState<string | null>(null), [open, setOpen] = useState<Open | null>(null), [woken, setWoken] = useState(0);
+  const [mode, setMode] = useState<'board' | 'apps' | 'arrange'>('board'), [picked, setPicked] = useState<string | null>(null), [open, setOpen] = useState<Open | null>(null), [woken, setWoken] = useState(0), [moving, setMoving] = useState(false);
   const editing = mode === 'arrange', spots = pack(l.cards.filter(c => allowed(c.id, parts) && (editing || has(c.id))), l.cols, rows), pages = Math.max(1, ...spots.map(s => s.page + 1)), page = n % pages;
   const turning = !held && !hidden && mode === 'board' && !open && pages > 1, stay = page ? TURN : TURN * 2, row = dock(), box = info();
   const hold = (v: boolean) => { keep.set('held', v); setHeld(v); }, hide = (v: boolean) => { keep.set('hidden', v); setHidden(v); setMode('board'); };
-  const go = (m: typeof mode) => { setMode(m); setPicked(null); }, to = (p: number) => { if (mode === 'apps') go('board'); setN(p); };
+  const go = (m: typeof mode) => { setMoving(false); setMode(m); setPicked(null); }, to = (p: number) => { if (mode === 'apps') go('board'); setN(p); };
   // The first page has the most on it, so it stays longest. Anything pressed on the remote starts the wait again.
   useEffect(() => { if (!turning) return; const t = setTimeout(() => setN(page + 1), stay); return () => clearTimeout(t); }, [page, turning, stay, pressed]);
   // A card that is being moved takes the page with it.
@@ -100,7 +101,7 @@ const On = ({ parts, got }: { parts: string[]; got: number }) => {
   useEffect(() => { if (mine && mine.page !== page) setN(mine.page); }, [mine?.page]);
   /** Closes the topmost thing that is open. False when there is nothing. */
   const back = useRef<() => boolean>(() => false);
-  back.current = () => { if (open) setOpen(null); else if (picked) { const id = picked; setPicked(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card=${id}] .tv-pick`)?.focus()); } else if (mode !== 'board') go('board'); else return false; return true; };
+  back.current = () => { if (open) setOpen(null); else if (picked) { const id = picked; setPicked(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card=${id}] .tv-pick`)?.focus()); } else if (moving) setMoving(false); else if (mode !== 'board') go('board'); else return false; return true; };
   const play = useRef(() => {});
   play.current = () => hold(!held);
   // Silk moves a pointer and passes on only Play/Pause. The app, and other televisions, send the arrows as keys.
@@ -131,8 +132,8 @@ const On = ({ parts, got }: { parts: string[]; got: number }) => {
   const size = mine && { w: Math.min(l.cards.find(c => c.id === mine.id)!.w, l.cols), h: Math.min(l.cards.find(c => c.id === mine.id)!.h, rows) };
   return <div class={`tv-room ${hidden ? 'hidden' : ''} ${view ? 'viewed' : ''} ${editing ? 'editing' : ''}`} style={{ '--u': `${unit}rem` }}>
     {view && <div key={view} class="tv-back" style={{ backgroundImage: `url(${viewPicture(view)})` }} />}
-    <div class={`tv-side ${row.length && !hidden ? 'docked' : ''}`}><Clock big={hidden} />{row.length > 0 && !hidden && <section class="tv-dock" aria-label="Quick launch">{row.map(a => <AppButton key={a.id} a={a} held={app} />)}</section>}</div>
-    {!hidden && <main class="tv-view" aria-label={mode === 'apps' ? 'Apps' : `Page ${page + 1}`}>{mode === 'apps' ? <section class="tv-apps" aria-label="All apps">{apps.value.map(a => <AppButton key={a.id} a={a} held={app} />)}</section>
+    <div class={`tv-side ${row.length && !hidden ? 'docked' : ''}`}><Clock big={hidden} />{row.length > 0 && !hidden && <section class="tv-dock" aria-label="Quick launch">{row.map(a => <AppButton key={a.id} a={a} held={app} moving={moving || editing} />)}</section>}</div>
+    {!hidden && <main class="tv-view" aria-label={mode === 'apps' ? 'Apps' : `Page ${page + 1}`}>{mode === 'apps' ? <section class="tv-apps" aria-label="All apps">{apps.value.map(a => <AppButton key={a.id} a={a} held={app} moving={moving || editing} />)}</section>
       : <div key={page} class="tv-board" style={{ gridTemplateColumns: `repeat(${l.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>{spots.filter(s => s.page === page).map(s => { const c = cardInfo(s.id); return (
         <section key={s.id} data-card={s.id} class={`card tv-tile ${picked === s.id ? 'picked' : ''}`} style={{ '--tint': `var(--${c.tint})`, gridArea: `${s.y + 1} / ${s.x + 1} / span ${s.h} / span ${s.w}` }}>
           {s.id !== 'next' && s.id !== 'photo' && <h2><Icon of={c.icon} />{s.id === 'cat' ? creatureName() || c.name : c.name}</h2>}
@@ -146,7 +147,7 @@ const On = ({ parts, got }: { parts: string[]; got: number }) => {
       <button type="button" disabled={size.h >= rows} onClick={() => change(grow(l, mine.id, 0, 1))}>Taller</button><button type="button" disabled={size.h < 2} onClick={() => change(grow(l, mine.id, 0, -1))}>Shorter</button>
       <button type="button" onClick={() => { change(drop(l, mine.id)); setPicked(null); }}>Take off</button><button type="button" class="tv-go" onClick={() => back.current()}>Done</button>
     </> : editing ? <>
-      <span class="tv-gap plain">Press a card</span>
+      <span class="tv-gap plain">Press a card{row.length > 0 && ' or app'}</span>
       {pages > 1 && Array.from({ length: pages }, (_, p) => <button type="button" key={p} class="tv-icon" aria-label={`Page ${p + 1}`} aria-pressed={p === page} onClick={() => to(p)}>{p + 1}</button>)}
       <button type="button" onClick={() => setOpen({ at: 'add' })}>Add</button>
       <button type="button" onClick={() => change(resize(l, SIZE_IDS[(SIZE_IDS.indexOf(l.size) + 1) % SIZE_IDS.length]))}>{SIZES[l.size].name}</button>
@@ -155,10 +156,11 @@ const On = ({ parts, got }: { parts: string[]; got: number }) => {
       {box && <button type="button" onClick={() => { if (box.version < 2) setOpen({ at: 'update' }); else { autostart(!box.auto); setPressed(x => x + 1); } }}>{box.version < 2 ? 'Update app' : `Start-up: ${box.auto ? 'on' : 'off'}`}</button>}
       <button type="button" class="tv-go" onClick={() => go('board')}>Done</button>
     </> : <>
-      <span class="tv-gap">{old && `Not connected. From ${clock(got)}.`}</span>
+      <span class={`tv-gap ${moving ? 'plain' : ''}`}>{moving ? 'Press the app to move' : old && `Not connected. From ${clock(got)}.`}</span>
       {!hidden && pages > 1 && Array.from({ length: pages }, (_, p) => <button type="button" key={p} class="tv-icon" aria-label={`Page ${p + 1}`} aria-pressed={mode === 'board' && p === page} onClick={() => to(p)}>{p + 1}{p === page && turning && !motionReduced() && <i key={`${page}-${pressed}`} style={{ animationDuration: `${stay}ms` }} />}</button>)}
       {!hidden && pages > 1 && <button type="button" class="tv-icon" aria-label={held ? 'Turn pages' : 'Stay on this page'} onClick={() => hold(!held)}><Icon of={held ? '<path d="M6 4.5v15l13-7.5z"/>' : '<path d="M8 5v14"/><path d="M16 5v14"/>'} /></button>}
       {!hidden && apps.value.length > 0 && <button type="button" aria-pressed={mode === 'apps'} onClick={() => go(mode === 'apps' ? 'board' : 'apps')}>All apps</button>}
+      {!hidden && mode === 'apps' && <button type="button" aria-pressed={moving} onClick={() => { setMoving(!moving); if (!moving) requestAnimationFrame(() => document.querySelector<HTMLElement>('.tv-apps .tv-app')?.focus()); }}>{moving ? 'Done moving' : 'Move apps'}</button>}
       <button type="button" class="tv-icon" aria-label="Feed or play with the cat" onClick={() => setOpen({ at: 'cat' })}><Icon of="paw-print" /></button>
       {!hidden && <button type="button" onClick={() => go('arrange')}><Icon of="layout-grid" />Arrange</button>}
       {!inBox && <Full />}
