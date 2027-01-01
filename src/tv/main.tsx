@@ -1,7 +1,7 @@
 /** The dashboard on a television: a separate, read-only page at /tv, made for a remote and for reading across a room. */
 import { render } from 'preact';
 import { register } from '../core/registry';
-import { tick } from '../core/dates';
+import { tick, today } from '../core/dates';
 import { startTheme } from '../core/theme';
 import { eventDates, googleDates } from '../pages/calendar/data';
 import { countdownDates } from '../pages/countdowns/data';
@@ -9,6 +9,9 @@ import { plans, sessions } from '../pages/fitness/data';
 import { matchSessions } from '../pages/fitness/plan';
 import { workouts } from '../pages/fitness/data';
 import { todos } from '../pages/todo/data';
+import { allJobs } from '../pages/maintenance/data';
+import { renewalDates } from '../pages/renewals/data';
+import { readApps } from './box';
 import { connect, wake } from './link';
 import { Tv } from './Tv';
 import '../styles/theme.css';
@@ -27,15 +30,19 @@ register({ id: 'fitness', title: 'Fitness', icon: 'dumbbell', group: 'body', com
   return live.filter(s => !s.data.skipped && s.data.day >= a && s.data.day <= b && (plan.get(s.data.plan)?.onCalendar ?? true)).map(s => ({ id: s.id, title: s.data.title, day: s.data.day, time: s.data.time ?? undefined, done: s.data.done || did.has(s.id) }));
 } });
 
+register({ id: 'maintenance', title: 'Home jobs', icon: 'wrench', group: 'home', component: none, dates: (a, b) => allJobs(today.value).filter(j => j.due >= a && j.due <= b).map(j => ({ id: j.r.id, title: j.r.data.title, day: j.due })) });
+register({ id: 'renewals', title: 'Renewals', icon: 'file', group: 'home', component: none, dates: renewalDates });
+
 startTheme();
 render(<Tv />, document.getElementById('app')!);
 connect();
+readApps();
 setInterval(tick, 10_000);
 
 // Browsers that allow it keep the screen on. It has to be asked for again after every time the page was hidden.
 const stayOn = () => void (navigator as any).wakeLock?.request('screen').catch(() => {});
 stayOn();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); wake(); stayOn(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); wake(); stayOn(); readApps(); } });
 addEventListener('online', wake);
 // Left open for weeks, it picks up the newest version once a night.
 const opened = Date.now();

@@ -55,9 +55,11 @@ Two home page cards with no page of their own, listed in `src/pages/home/builtin
 
 ## On a television
 
-`tv.html` and `src/tv` are a second, much smaller page at `/tv`, for a television's web browser (made for Silk on a Fire Stick). Everything is sized from the screen, buttons are big enough for a pointer moved with a remote, and nothing needs the arrow keys, because Silk keeps them for its pointer and passes on only Play/Pause.
+`tv.html` and `src/tv` are a second, much smaller page at `/tv`, for a television's web browser (Silk on a Fire Stick, or the app below). Everything is sized from the screen and buttons are big enough for a pointer moved with a remote, because Silk keeps the arrow keys for its pointer and passes on only Play/Pause. Where the arrows do arrive, `arrows.ts` moves the highlight. `tiles.tsx` holds the cards that take turns on the Now page.
 
-A television is never signed in. It makes a long random key, shows six digits for ten minutes, and reads nothing until a signed-in device approves them under Settings (`tv_ask`, `tv_approve`, `tv_read` in `supabase/migrations/20270101060000_tv.sql`). Then it can read only the parts that were ticked, and only the fields listed in `private.tv_fields()`, for 30 days. It cannot write, and keeps no records on itself. To let it show something new, add the kind and its fields there in a new migration, and the part to `src/tv/parts.ts`. Money, notes and the diary are left out on purpose.
+A television is never signed in. It makes a long random key, shows six digits for ten minutes, and reads nothing until a signed-in device approves them under Settings (`tv_ask`, `tv_approve`, `tv_read` in `supabase/migrations/20270101080000_tv_more.sql`). Then it can read only the parts that were ticked, and only the fields listed in `private.tv_fields()`, for 30 days. It cannot write, and keeps no records on itself. To let it show something new, add the kind and its fields there in a new migration, and the part to `src/tv/parts.ts`. Money, notes and the diary are left out on purpose.
+
+`android/` is the Fire Stick app, `public/tv.apk`: one screen that shows `/tv`, keeps the television awake, and gives that page one extra object, `LifeBox`, which lists the installed apps and opens one (`src/tv/box.ts`). A change to the page needs no new app. To change the app itself, raise `versionCode` in the manifest and run `android/build.sh`, which says what it needs. It must be signed with the same key each time; the key is not in this repository. It installs on Fire OS, not on Vega OS sticks.
 
 ## Quick capture
 

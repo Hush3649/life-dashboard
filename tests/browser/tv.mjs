@@ -18,9 +18,13 @@ const records = [
   ...['Renew library books', 'Book the car in for its service', 'Water the plants', 'Order cat food', 'Sort the photos from the summer trip', 'Ring the surgery about the results', 'Find a good present for the wedding', 'Take the old paint to the recycling centre'].map((text, i) => rec('todo', { text, done: false, starred: false, due: i < 2 ? day(i) : null, order: i })),
   ...['Milk', 'Oats', 'Chicken thighs', 'Spinach', 'Coffee beans'].map((text, order) => rec('shopping-item', { text, bought: false, order })),
   ...[['Edinburgh half marathon', 146], ['Mum’s birthday', 23], ['Holiday', 58]].map(([title, d]) => rec('countdown', { title, day: day(d), time: null, repeat: null, from: day(-5) })),
-  rec('fit-plan', { onCalendar: true }, 'plan'), rec('fit-session', { plan: 'plan', day: day(0), time: null, title: 'Easy run, 5 km', sport: 'run', km: 5, effort: 'easy', done: false, skipped: false }), rec('fit-workout', { day: day(0), sport: 'run', km: 5.1 }),
+  rec('fit-plan', { onCalendar: true }, 'plan'), rec('fit-session', { plan: 'plan', day: day(0), time: null, title: 'Easy run, 5 km', sport: 'run', km: 5, effort: 'easy', done: false, skipped: false }), rec('fit-workout', { day: day(0), sport: 'run', km: 5.1, minutes: 31 }),
+  ...[9210, 7400, 11800, 6020, 8800, 10400, 5340].map((steps, i) => rec('fit-steps', { day: day(i - 6), steps })), rec('fit-sleep', { day: day(0), minutes: 437 }),
+  rec('goal', { title: 'Run a half marathon under two hours', target: day(146), done: false, order: 0 }, 'g1'), rec('goal', { title: 'Read 20 books this year', target: null, done: false, order: 1 }, 'g2'), ...[true, true, false].map((done, order) => rec('milestone', { goal: 'g2', title: 'x', done, order })), rec('xp', { points: 340, day: day(-20) }), rec('xp', { points: 45, day: day(0) }),
+  rec('maintenance', { title: 'Clean the washing machine filter', every: 3, unit: 'month', fixed: false, anchor: day(-100), due: day(2), dueFor: null }), rec('renewal', { sort: 'mot', title: 'MOT', expires: day(18), leads: [28, 7, 1], settled: null, renewedOn: null }),
+  ...[8.1, 9.4, 7.7, 8.8, 12.9, 9.1].flatMap((kwh, i) => [rec('energy-day', { day: day(i - 6), fuel: 'elec', kwh, slots: 48 }), rec('energy-day', { day: day(i - 6), fuel: 'gas', kwh: kwh * 2, slots: 48 })]),
 ];
-const kinds = { calendar: ['event', 'google-event'], todo: ['todo'], shopping: ['shopping-item'], countdowns: ['countdown'], fitness: ['fit-plan', 'fit-session', 'fit-workout'] };
+const kinds = { calendar: ['event', 'google-event'], todo: ['todo'], shopping: ['shopping-item'], countdowns: ['countdown'], fitness: ['fit-plan', 'fit-session', 'fit-workout'], health: ['fit-workout', 'fit-steps', 'fit-sleep', 'fit-target'], goals: ['goal', 'milestone', 'xp'], home: ['maintenance', 'maintenance-log', 'renewal'], energy: ['energy-day'] };
 const tvs = new Map();
 let down = false, sent = 0;
 const api = createServer(async (req, res) => {
@@ -64,7 +68,7 @@ const weather = url => {
     daily: { time: days.map(d => zero + d * 24 * H), weather_code: [2, 61, 71, 3, 0, 95], temperature_2m_max: [5, 6, 2, 4, 7, 8], temperature_2m_min: [1, 2, -3, -1, 2, 3], precipitation_probability_max: [65, 80, 70, 10, 0, 90], sunrise: days.map(d => zero + d * 24 * H + 8 * H), sunset: days.map(d => zero + d * 24 * H + 16 * H) } };
 };
 try {
-  const open = async (b, size, url) => {
+  const open = async (b, size, url, before) => {
     const page = await b.newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => errors.push(String(e)));
@@ -72,6 +76,7 @@ try {
     await page.setViewport(size);
     await page.setRequestInterception(true);
     page.on('request', r => (/open-meteo/.test(r.url()) ? r.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(weather(r.url())) }) : r.continue()));
+    if (before) await page.evaluateOnNewDocument(before);
     await page.goto(url);
     return page;
   };
@@ -82,7 +87,7 @@ try {
   // Nothing may run off the screen or out of its card, at either width a Fire Stick's browser may report.
   const fits = async (page, name) => { for (const size of [{ width: 1920, height: 1080 }, { width: 960, height: 540 }, { width: 960, height: 480 }]) {
     await page.setViewport(size); await wait(150);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tv-room, .tv-join, .tv-view, .tv-view .card, .tv-clock, .tv-week ol, .tv-week li')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => `${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`)), [], `${name} at ${size.width}x${size.height}`);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tv-room, .tv-join, .tv-view, .tv-view .card, .tv-clock, .tv-week ol, .tv-week li, .tv-tile > *, .tv-two > div:not(.tv-line)')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map(e => `${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`)), [], `${name} at ${size.width}x${size.height}`);
   } await page.setViewport({ width: 1920, height: 1080 }); };
 
   const tv = await open(browsers[0], { width: 1920, height: 1080 }, 'http://localhost:4250/tv');
@@ -100,6 +105,7 @@ try {
   await phone.keyboard.press('Enter');
   await until(phone, () => [...document.querySelectorAll('button')].some(b => b.textContent === 'Add a TV'));
   await click(phone, 'Add a TV');
+  await until(phone, () => !!document.activeElement.closest('.add-tv input')); // typing any sooner loses letters while the box is still opening
   await phone.type('.add-tv input', '999999');
   await until(phone, () => !document.querySelector('.add-tv .primary').disabled);
   await click(phone, 'Connect the TV');
@@ -112,18 +118,26 @@ try {
   await click(phone, 'Connect the TV');
   await until(phone, () => /Shows calendar and shifts, to do list/.test(document.body.innerText));
 
-  await tv.waitForSelector('.tv-today');
+  await tv.waitForSelector('.tv-now');
   await tv.waitForSelector('.tv-sky');
-  assert.match(await text(tv, '.tv-shift'), /Late shift 14:00 to 22:00/);
-  assert.match(await text(tv, '.tv-today'), /Boiler service 09:30 to 10:30/);
-  assert.equal(await tv.$$eval('.tv-today .done', l => l.map(e => e.innerText.trim()).join()), 'Easy run, 5 km', 'the run that was done is crossed off');
-  await fits(tv, 'today'); await shot(tv, 'tv-today');
+  assert.match(await text(tv, '.tv-two'), /Late shift 14:00 to 22:00.*Boiler service 09:30 to 10:30.*Tomorrow/);
+  assert.match(await text(tv, '.tv-hero'), /(Starts|Ends) in/);
+  assert.equal(await tv.$$eval('.tv-two .done', l => l.map(e => e.innerText.trim()).join()), 'Easy run, 5 km', 'the run that was done is crossed off');
+  // Every card in turn, without waiting for the clock to bring it round.
+  const seen = new Set();
+  for (let i = 0; i < 4; i++) {
+    await shot(tv, `tv-now-${i}`);
+    await fits(tv, `now ${i}`);
+    for (const id of await tv.$$eval('.tv-tile', l => l.map(e => e.dataset.tile))) seen.add(id);
+    if (seen.size < 8) await wait(9000);
+  }
+  for (const id of ['health', 'goals', 'active', 'countdowns', 'home', 'todo', 'shopping', 'energy']) assert(seen.has(id), `a card for ${id}, saw ${[...seen]}`);
   await click(tv, 'Week');
   await tv.waitForSelector('.tv-week');
   assert.equal(await tv.$$eval('.tv-week li', l => l.length), 7);
   assert.match(await text(tv, '.tv-week'), /Dentist/);
   await fits(tv, 'week'); await shot(tv, 'tv-week');
-  await tv.keyboard.press('ArrowRight');
+  await click(tv, 'Lists');
   await tv.waitForSelector('.tv-lists');
   assert.match(await text(tv, '.tv-lists'), /Renew library books Today .*Coffee beans.*days Mum’s birthday/);
   assert(await tv.$eval('.tv-lists .late', e => e.getBoundingClientRect().bottom <= e.closest('li').getBoundingClientRect().bottom && !!document.elementsFromPoint(e.getBoundingClientRect().x + 5, e.getBoundingClientRect().y + 5).includes(e)), 'the due day can be seen');
@@ -139,14 +153,48 @@ try {
   assert.doesNotMatch(await tv.evaluate(() => JSON.stringify({ ...localStorage })), /Dentist|Late shift|Milk/);
   assert(!(await tv.evaluate(async () => (await indexedDB.databases()).length)), 'no records are saved on it');
   await click(tv, 'Show');
-  await tv.waitForSelector('.tv-today');
+  await tv.waitForSelector('.tv-now');
+
+  // Inside the Fire Stick app: his apps, and the remote's arrows.
+  const box = await open(await browsers[0].createBrowserContext(), { width: 960, height: 540 }, 'http://localhost:4250/tv', () => {
+    const pic = (w, h, c) => { const e = document.createElement('canvas'); e.width = w; e.height = h; const x = e.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, w, h); return e.toDataURL(); };
+    window.opened = [];
+    window.LifeBox = { open: id => window.opened.push(id), apps: () => JSON.stringify(['Zoo', 'Netflix', 'BBC iPlayer', 'Prime Video', 'YouTube', 'Disney+', 'ITVX', 'Downloader', 'Silk'].map((name, i) => ({ id: `a.${name}`, name, picture: pic(i % 3 ? 320 : 96, i % 3 ? 180 : 96, `hsl(${i * 40} 60% 40%)`), wide: !!(i % 3) }))) };
+  });
+  await box.waitForSelector('.tv-code');
+  [...tvs.values()].at(-1).parts = Object.keys(kinds);
+  await box.evaluate(() => dispatchEvent(new Event('online')));
+  await box.waitForSelector('.tv-dock');
+  assert.deepEqual(await box.$$eval('.tv-dock .tv-app', l => l.map(e => e.ariaLabel)), ['Netflix', 'BBC iPlayer', 'Prime Video', 'YouTube', 'Disney+', 'ITVX']);
+  await shot(box, 'tv-app-first'); await fits(box, 'in the app');
+  await box.keyboard.press('ArrowDown'); // the first press puts the highlight on the page that is showing
+  const at = () => box.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.textContent.trim());
+  assert.equal(await at(), 'Now');
+  await box.keyboard.press('ArrowRight'); assert.equal(await at(), 'Week');
+  await box.keyboard.press('ArrowLeft'); await box.keyboard.press('ArrowLeft'); await box.keyboard.press('ArrowUp');
+  assert.match(await at(), /Prime Video|ITVX/, 'the apps can be reached');
+  await box.keyboard.press('ArrowUp'); await box.keyboard.press('ArrowLeft');
+  await shot(box, 'tv-app');
+  const name = await at();
+  await box.keyboard.press('Enter');
+  assert.deepEqual(await box.evaluate(() => window.opened), [`a.${name}`]);
+  await box.evaluate(() => window.lifeApps()); // as when he comes back from it
+  await click(box, 'All apps');
+  await box.waitForSelector('.tv-apps');
+  assert.equal(await box.$$eval('.tv-apps .tv-app', l => l.length), 9);
+  await until(box, () => !!document.activeElement.closest('.tv-apps')); // the highlight moves into the list
+  assert.equal(await box.$eval('.tv-apps .tv-app', e => e.ariaLabel), name, 'what he opens most comes first');
+  await shot(box, 'tv-all-apps');
+  assert.equal(await box.evaluate(() => window.lifeBack()), true); await box.waitForSelector('.tv-now');
+  assert.equal(await box.evaluate(() => window.lifeBack()), false, 'then Back leaves the app');
+  await box.close();
 
   // Nothing is sent twice, a lost connection keeps the picture, and a removed television goes back to a code.
   const before = sent, look = () => tv.evaluate(() => dispatchEvent(new Event('online')));
   await look(); await wait(300);
   assert.equal(sent, before);
   down = true; await look(); await wait(300);
-  assert(await tv.$('.tv-today'), 'it keeps showing what it has');
+  assert(await tv.$('.tv-now'), 'it keeps showing what it has');
   down = false;
   await click(phone, 'Remove');
   await wait(200);
