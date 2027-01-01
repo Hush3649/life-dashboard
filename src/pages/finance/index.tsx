@@ -14,7 +14,7 @@ import { addFinanceExamples } from './examples';
 import { importing, tab, type TabId } from './parts';
 import { ImportDialog } from './import';
 import { AccountEditor, Overview } from './overview';
-import { Earnings } from './earnings';
+import { Earnings, openIncome } from './earnings';
 import { Expenses, TxEditor } from './expenses';
 import { Savings } from './savings';
 import { Debts } from './debt';
@@ -36,6 +36,7 @@ const Page = () => {
     tab.value = TAB_OF[r.kind] ?? 'overview';
     if (r.kind === 'fin-transaction') setTx(r as Rec<Tx>);
     else if (r.kind === 'fin-account') setAccOpen(r as Rec<Account>);
+    else if (r.kind === 'fin-income') openIncome.value = r.id;
     else setTimeout(() => { const el = document.getElementById(`rec-${focus}`); el?.scrollIntoView({ block: 'center' }); el?.classList.add('flash'); }, 50);
   }, [focus]);
   const examples = anything() ? allRecords().filter(r => r.id.startsWith(EXAMPLE) && !r.purged && (r.kind.startsWith('fin-') || r.kind === 'subscription')) : [];
@@ -77,7 +78,7 @@ const Widget = () => {
   return (
     <section class="card fin-card">
       <header><h2>Money</h2><button type="button" class="link" onClick={() => { tab.value = 'overview'; go('finance'); }}>Open</button></header>
-      {safe ? <><p class={`hero ${safe.total < 0 ? 'bad' : ''}`}>{money(safe.total)}</p><p class="muted">safe to spend until pay day, {midSentence(relative(safe.pay, t))}</p></> : <><p class="hero">{money(spendable())}</p><p class="muted">in your account</p></>}
+      {safe && accounts.all.length ? <><p class={`hero ${safe.total < 0 ? 'bad' : ''}`}>{money(safe.total)}</p><p class="muted">safe to spend until pay day, {midSentence(relative(safe.pay, t))}</p></> : <><p class="hero">{money(spendable())}</p><p class="muted">in your account</p></>}
       {extra && extra.month === monthStart(t) && <p class="extra-note"><Icon of="starred" size={16} /><span>This month has an extra pay day.</span></p>}
       {soon.length > 0 && <ul class="lines">{soon.map(({ rec, day }) => <li class="line" key={rec.id}><button type="button" onClick={() => go('subscriptions', rec.id)}><span>{rec.data.name}</span><small>{money(rec.data.price)}, {midSentence(relative(day, t))}</small></button></li>)}</ul>}
     </section>

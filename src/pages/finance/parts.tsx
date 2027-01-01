@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Dialog, Field } from '../../core/ui';
+import { Dialog, Field, openMenu } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import { cat, allCategories } from './data';
 import { money, moneyInput, parseMoney, type Pence } from './money';
@@ -54,6 +54,11 @@ export const Blocks = ({ part, label, count = 20, over }: { part: number; label:
   const on = part >= 1 ? count : Math.min(count - 1, Math.max(part > 0 ? 1 : 0, Math.round(part * count)));
   return <div class={`meter ${over ? 'over' : ''}`} role="img" aria-label={label}>{[...Array(count).keys()].map(i => <i key={i} class={i < on ? 'on' : ''} />)}</div>;
 };
+/** The visible way to change a row. Tapping the row itself does the same as Edit. */
+export const RowTools = ({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) => (
+  <span class="row-tools"><button type="button" class="link" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>
+    <button type="button" class="icon-btn" aria-label={`More for ${name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: edit }, { label: 'Delete', danger: true, run: remove }], name)}><Icon of="dots" size={16} /></button></span>
+);
 /** An offer made from what was found on statements. */
 export const Offer = ({ title, body, yes, run, no }: { title: string; body: string; yes: string; run: () => void; no: () => void }) => (
   <li class="offer"><div><b>{title}</b><small>{body}</small></div><button type="button" class="btn" onClick={run}>{yes}</button><button type="button" class="icon-btn" aria-label={`No thanks: ${title}`} title="No thanks" onClick={no}><Icon of="close" size={14} /></button></li>

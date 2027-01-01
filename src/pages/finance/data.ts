@@ -152,12 +152,32 @@ export const setCategory = (r: Rec<Tx>, category: string, wholeShop: boolean) =>
   if (r.data.category !== null) txs.patch(r.id, { category: null });
 };
 
+/**
+ * Typed payments that the bank has since sent as well, each with the bank's copy. Only one of a pair may count, or money
+ * noted by hand, such as pay from the daily card, would be added twice once the live link brings it in.
+ */
+const twins = computed(() => {
+  const typed = txs.all.filter(r => r.data.source === 'typed'), out = new Map<string, Rec<Tx>>();
+  if (!typed.length) return out;
+  const real = new Map<Pence, Rec<Tx>[]>();
+  for (const r of txs.all) if (r.data.source !== 'typed') real.set(r.data.amount, [...(real.get(r.data.amount) ?? []), r]);
+  const used = new Set<string>();
+  for (const r of typed) {
+    const gap = (x: Rec<Tx>) => Math.abs(daysBetween(x.data.day, r.data.day));
+    const hit = (real.get(r.data.amount) ?? []).filter(x => !used.has(x.id) && (!r.data.account || x.data.account === r.data.account) && gap(x) <= 3).sort((a, b) => gap(a) - gap(b))[0];
+    if (hit) { used.add(hit.id); out.set(r.id, hit); }
+  }
+  return out;
+});
 /* ---------- Transactions, newest first, with their category worked out once ---------- */
 export interface Entry extends Tx { id: string; cat: string; kind: Kind; key: string; shown: string }
-export const entries = computed<Entry[]>(() => txs.all.map(r => {
-  const key = shopKey(r.data.name), c = cat(categoryOf(r.data));
-  return { ...r.data, id: r.id, key, cat: c.id, kind: c.kind, shown: shopOf(key)?.name || r.data.name };
-}).sort((a, b) => b.day.localeCompare(a.day) || b.time.localeCompare(a.time)));
+export const entries = computed<Entry[]>(() => {
+  const typed = new Map([...twins.value].map(([id, real]) => [real.id, txs.get(id)?.data]));
+  return txs.all.filter(r => !twins.value.has(r.id)).map(r => {
+    const mine = typed.get(r.id), key = shopKey(r.data.name), c = cat(r.data.category ?? mine?.category ?? categoryOf(r.data));
+    return { ...r.data, notes: r.data.notes || (mine?.notes ?? ''), id: r.id, key, cat: c.id, kind: c.kind, shown: shopOf(key)?.name || r.data.name };
+  }).sort((a, b) => b.day.localeCompare(a.day) || b.time.localeCompare(a.time));
+});
 export const between = (from: Day, to: Day) => entries.value.filter(t => t.day >= from && t.day <= to);
 export const sum = (list: Entry[]) => list.reduce((n, t) => n + t.amount, 0);
 export interface Totals { in: Pence; out: Pence; saved: Pence }
@@ -176,7 +196,8 @@ export const addTx = (d: Partial<Tx> & { name: string; amount: Pence; account: s
 const sinceAnchor = computed(() => {
   const anchor = new Map(accounts.all.map(a => [a.id, a.data.balanceDay]));
   const out = new Map<string, { sum: Pence; last: Day }>();
-  for (const { data: t } of txs.all) {
+  for (const { id, data: t } of txs.all) {
+    if (twins.value.has(id)) continue;
     const from = anchor.get(t.account);
     if (from === undefined || t.day <= from) continue;
     const o = out.get(t.account) ?? { sum: 0, last: from };

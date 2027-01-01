@@ -4,14 +4,21 @@ import { go } from '../../core/nav';
 import { confirmBox, Field, Segmented, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
-import { accounts, balanceOf, between, entries, fin, importsDone, knownTo, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
+import { accounts, balanceOf, between, entries, fin, importsDone, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
 import { afterNextMonth, everyday, forecast, history, nextSubRenewals, safeToSpend, tips } from './sums';
 import { money, pounds, type Pence } from './money';
 import { payDates, periodAt } from './pay';
-import { Card, FormDialog, importing, MoneyField, Stat, tab, type TabId } from './parts';
+import { Card, FormDialog, importing, MoneyField, RowTools, Stat, tab, type TabId } from './parts';
+import { openIncome } from './earnings';
 import { BalanceChart, InOutChart } from './charts';
 import { Logo } from '../subscriptions/logo';
 
+const removeAccount = async (rec: Rec<Account>) => {
+  const mine = txs.all.filter(r => r.data.account === rec.id).map(r => r.id);
+  if (!(await confirmBox({ title: `Delete ${rec.data.name}?`, body: mine.length ? `Its ${mine.length} payments go too. Everything stays in recently deleted for 30 days.` : 'It stays in recently deleted for 30 days.', yes: 'Delete', danger: true }))) return;
+  accounts.remove(rec.id, ...mine);
+  toastDeleted('Account', rec.id, ...mine);
+};
 export const AccountEditor = ({ rec, close }: { rec?: Rec<Account>; close: () => void }) => {
   const [name, setName] = useState(rec?.data.name ?? '');
   const [type, setType] = useState<Account['type']>(rec?.data.type ?? 'everyday');
@@ -24,14 +31,8 @@ export const AccountEditor = ({ rec, close }: { rec?: Rec<Account>; close: () =>
     else accounts.add({ name: name.trim(), type, ...now });
     close();
   };
-  const remove = async () => {
-    const mine = txs.all.filter(r => r.data.account === rec!.id).map(r => r.id);
-    if (!(await confirmBox({ title: `Delete ${rec!.data.name}?`, body: mine.length ? `Its ${mine.length} payments go too. Everything stays in recently deleted for 30 days.` : 'It stays in recently deleted for 30 days.', yes: 'Delete', danger: true }))) return;
-    accounts.remove(rec!.id, ...mine);
-    toastDeleted('Account', rec!.id, ...mine);
-  };
   return (
-    <FormDialog title={rec ? 'Edit account' : 'New account'} close={close} save={save} remove={rec && (() => void remove())}>
+    <FormDialog title={rec ? 'Edit account' : 'New account'} close={close} save={save} remove={rec && (() => void removeAccount(rec))}>
       <Field label="Name"><input required autofocus value={name} placeholder="Monzo" onInput={e => setName(e.currentTarget.value)} /></Field>
       <MoneyField label="Balance right now" required value={balance} set={setBalance} hint="Payments after today are added to or taken from this." />
       <Field label="Used for"><select value={type} onChange={e => setType(e.currentTarget.value as Account['type'])}><option value="everyday">Everyday spending</option><option value="savings">Savings, kept apart</option></select></Field>
@@ -41,7 +42,9 @@ export const AccountEditor = ({ rec, close }: { rec?: Rec<Account>; close: () =>
 
 const LeftAfter = () => {
   const r = afterNextMonth(today.value);
-  const rows: [string, Pence][] = [['In your account now', r.now], [`Money coming in by ${fmtShort(r.end)}`, r.coming], ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${fmtMonth(r.next).split(' ')[0]}`, r.billsNext], ['Debts, savings and plans', r.other]];
+  if (!accounts.all.length) return <Card title="Left after next month's bills"><p class="muted">Connect Monzo, import a statement or add your balance, and this works out what will be left.</p></Card>;
+  // Each pay day gets its own line: two pays added together read as if the pay itself were wrong.
+  const rows: [string, Pence][] = [['In your account now', r.now], ...r.pays.map((f): [string, Pence] => [`${f.name}, ${fmtShort(f.day)}`, f.amount]), ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${fmtMonth(r.next).split(' ')[0]}`, r.billsNext], ['Debts, savings and plans', r.other]];
   return (
     <Card title="Left after next month's bills" class="left-after">
       <p class={`hero ${r.left < 0 ? 'bad' : ''}`}>{money(r.left)}</p>
@@ -64,9 +67,9 @@ export const Overview = () => {
     <>
       <div class="stats">
         {!accounts.all.length ? <div class="stat"><span>In your account</span><button type="button" class="btn" onClick={() => setEditing('new')}>Add my balance</button></div> : <Stat label="In your account" value={money(spendable())} note={putBy() ? `and ${money(putBy())} in savings` : undefined} tone={spendable() < 0 ? 'bad' : undefined} />}
-        {safe ? <Stat label={`Safe to spend until ${fmtShort(safe.pay)}`} value={money(safe.total)} note={safe.total > 0 ? `about ${pounds(safe.perDay)} a day for ${safe.days} ${safe.days === 1 ? 'day' : 'days'}` : 'Bills before pay day need more than you have'} tone={safe.total < 0 ? 'bad' : undefined} />
+        {safe && !accounts.all.length ? <div class="stat"><span>Safe to spend</span><small>Needs your balance first</small></div> : safe ? <Stat label={`Safe to spend until ${fmtShort(safe.pay)}`} value={money(safe.total)} note={safe.total === 0 ? 'Nothing spare before pay day' : safe.total > 0 ? `about ${pounds(safe.perDay)} a day for ${safe.days} ${safe.days === 1 ? 'day' : 'days'}` : 'Bills before pay day need more than you have'} tone={safe.total < 0 ? 'bad' : undefined} />
           : <div class="stat"><span>Safe to spend</span><button type="button" class="btn" onClick={() => { tab.value = 'earnings'; }}>Set my pay day</button></div>}
-        {safe && <Stat label="Next pay day" value={fmtShort(safe.pay)} note={safe.days === 1 ? 'Tomorrow' : `in ${safe.days} days`} />}
+        {safe && <Stat label="Next pay day" value={fmtShort(safe.pay)} note={<>{safe.days === 1 ? 'Tomorrow' : `in ${safe.days} days`}, {money(mainPay()!.data.amount)} <button type="button" class="link" onClick={() => { openIncome.value = mainPay()!.id; tab.value = 'earnings'; }}>Change</button></>} />}
       </div>
       {stale !== null && stale > 7 && <p class="notice">Your balance was last updated {stale} days ago, so these numbers may be off. <button type="button" class="link" onClick={() => { importing.value = true; }}>Import a statement</button>{importsDone().length === 0 && accounts.all[0] && <> or <button type="button" class="link" onClick={() => setEditing(accounts.all[0])}>type the balance</button></>}</p>}
       {said.length > 0 && <ul class="tips">{said.map(s => <li key={s.id}><button type="button" onClick={() => (s.page ? go(s.page) : (tab.value = (s.tab ?? 'overview') as TabId))}><Icon of="right" size={12} /><span>{s.text}</span></button></li>)}</ul>}
@@ -83,7 +86,7 @@ export const Overview = () => {
           <button type="button" class="link" onClick={() => { tab.value = 'expenses'; }}>See where it went</button>
         </Card>
         <Card title="Accounts" action={<button type="button" class="link" onClick={() => setEditing('new')}>Add</button>}>
-          <ul class="lines">{accounts.all.map(a => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button></li>)}</ul>
+          <ul class="lines">{accounts.all.map(a => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>)}</ul>
           {!accounts.all.length && <p class="muted">Add an account, or import a statement and one is made for you.</p>}
         </Card>
         {soon.length > 0 && <Card title="Going out soon" action={<button type="button" class="link" onClick={() => go('subscriptions')}>All</button>}>
