@@ -47,6 +47,8 @@ const CHEERS: [RegExp, string[]][] = [
   [/^maintenance\.done/, ['The house says thank you.']],
   [/^recipe\.cooked/, ['Smells good from here.']],
   [/^note\.diary|^note\.daily/, ['Nice to have that written down.']],
+  [/^(debt\.cleared|saving\.reached)/, ['All the way there. Well done.']],
+  [/^(bill\.paid|debt\.paid|saving\.added)/, ['Money sorted. Next.']],
   [/^checkin/, ['Noted.', 'Thanks for telling me.']],
   [/^(todo\.done|research\.step|list\.tick)/, ['One less thing.', 'Done and dusted.', 'That felt good, didn’t it?']],
 ];

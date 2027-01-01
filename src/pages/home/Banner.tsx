@@ -23,8 +23,8 @@ export const Banner = () => {
   const scene = kind === 'street' ? 'street' : 'map';
   // On a phone the picture is wider than the screen: start on the part where the creature is.
   useEffect(() => { const el = pane.current; if (el) el.scrollLeft = kind === 'map' ? (el.scrollWidth - el.clientWidth) * 0.3 : 0; }, [kind]);
-  const spots = useMemo(() => kind === 'own' ? [30, 60, 45].map(x => ({ left: `${x}%`, bottom: '64px' }))
-    : SCENES[scene].spots.map(([x, y]) => ({ left: px(x), bottom: `calc(${184 - y}px * var(--z) - 4px * var(--s))` })), [kind, scene]);
+  const spots = useMemo(() => kind === 'own' ? [30, 60, 45].map(x => ({ left: `${x}%`, bottom: '64px', far: x > 50 }))
+    : SCENES[scene].spots.map(([x, y]) => ({ left: px(x), bottom: `calc(${184 - y}px * var(--z) - 4px * var(--s))`, far: x > 460 })), [kind, scene]);
   if (kind === 'none') return null;
   const time = isDark() ? setting('night') : 'dawn';
   const list = places();

@@ -2,7 +2,7 @@ import './style.css';
 import { useEffect, useState } from 'preact/hooks';
 import { definePage, type CheckIn, type DateItem } from '../../core/registry';
 import { emit } from '../../core/bus';
-import { addDays, daysBetween, fmtFull, fmtShort, fmtWeekday, now, relative, today, weekStart, type Day } from '../../core/dates';
+import { addDays, daysBetween, fmtFull, fmtShort, fmtWeekday, now, relative, relativeIn, today, weekStart, type Day } from '../../core/dates';
 import { Icon } from '../../core/icons';
 import { clearFocus, go, route } from '../../core/nav';
 import { getRec, revision, type Rec } from '../../core/store';
@@ -220,7 +220,7 @@ const GoalCard = ({ g, open, flash }: { g: Rec<Goal>; open: Open; flash: boolean
     <section id={`rec-${g.id}`} class={`card fit-goal ${flash ? 'flash' : ''}`}>
       <div class="fit-head"><h2>{d.title}</h2><button type="button" class="icon-btn" aria-label={`Edit ${d.title}`} onClick={() => open({ f: 'goal', rec: g })}><Icon of="dots" size={16} /></button></div>
       <div class="meter" role="img" aria-label={`${Math.round(part * 100)}% there`}>{Array.from({ length: 16 }, (_, i) => <i key={i} class={i < (part >= 1 ? 16 : Math.min(15, Math.round(part * 16))) ? 'on' : ''} />)}</div>
-      {d.doneDay ? <p class="fit-won"><Icon of="check" />Reached {relative(d.doneDay, t).toLowerCase()}</p> : (
+      {d.doneDay ? <p class="fit-won"><Icon of="check" />Reached {relativeIn(d.doneDay, t)}</p> : (
         <>
           <p><b>{value === null ? 'Nothing logged yet' : `${d.type === 'lift' ? 'About ' : ''}${show(d.type, value)}`}</b> <span class="muted">towards {show(d.type, d.target)}{d.by && `, by ${fmtFull(d.by)}`}</span></p>
           <p class={o!.tone === 'warn' || late ? 'fit-careful' : 'muted'}>{late ? 'The date has passed. ' : ''}{o!.text}</p>

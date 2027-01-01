@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { definePage } from '../../core/registry';
 import { icons, Icon } from '../../core/icons';
 import { newId, type Rec } from '../../core/store';
-import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, toDay, today, weekStart, type Day } from '../../core/dates';
+import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
 import { attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
@@ -224,7 +224,7 @@ const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
         return (
           <li key={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
             <button type="button" class="sticky-text" onClick={() => setOpen(r.id)}>{r.data.text || 'Empty note'}{extra && <small>{extra}</small>}{song && <small class="note-tags"><span><Icon of={SONG} size={12} />{songName(song)}</span></small>}</button>
-            <footer><small>{r.data.pinned ? 'Pinned, ' : ''}{relative(toDay(new Date(r.createdAt)), today.value).toLowerCase()}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
+            <footer><small>{r.data.pinned ? 'Pinned, ' : ''}{relativeIn(toDay(new Date(r.createdAt)), today.value)}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
           </li>
         );
       })}</ul>

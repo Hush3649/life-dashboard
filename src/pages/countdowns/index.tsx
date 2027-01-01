@@ -4,7 +4,7 @@ import './style.css';
 import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { useJump } from '../../core/focus';
-import { daysBetween, describeRepeat, fmtFull, fmtLong, now, relative, toDay, today, type Day } from '../../core/dates';
+import { daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
 import { saveFile, toCsv } from '../../core/download';
 import type { Rec } from '../../core/store';
@@ -146,7 +146,7 @@ const Page = () => {
         <ul class="cd-past">
           {past.slice(0, 200).map(({ r, day }, i) => (
             <li key={`${r.id}${day}`} id={past.findIndex(p => p.r.id === r.id) === i ? `rec-${r.id}` : undefined} class={flash === r.id ? 'flash' : ''} onContextMenu={e => openMenu(e, menu(r, true), r.data.title)}>
-              <div><b>{r.data.title}</b><small>{fmtFull(day)}{daysBetween(day, today.value) < 60 && `, ${relative(day, today.value).toLowerCase()}`}</small>{r.data.notes && <p class="cd-notes">{r.data.notes}</p>}</div>
+              <div><b>{r.data.title}</b><small>{fmtFull(day)}{daysBetween(day, today.value) < 60 && `, ${relativeIn(day, today.value)}`}</small>{r.data.notes && <p class="cd-notes">{r.data.notes}</p>}</div>
               <button type="button" class="icon-btn" aria-label={`More for ${r.data.title}, ${fmtFull(day)}`} onClick={e => openMenu(e, menu(r, true), r.data.title)}><Icon of="dots" size={16} /></button>
             </li>
           ))}

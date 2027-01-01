@@ -1,7 +1,7 @@
 import { allPages, definePage } from '../../core/registry';
 import { icons, Icon } from '../../core/icons';
 import { byDay, datesBetween } from '../../core/feed';
-import { addDays, fmtLong, now, relative, today } from '../../core/dates';
+import { addDays, fmtLong, now, relative, relativeIn, today } from '../../core/dates';
 import { setting } from '../../core/settings';
 import { allRecords, purge, revision } from '../../core/store';
 import { go } from '../../core/nav';
@@ -26,7 +26,7 @@ const Today = () => {
     <section class="card today-card">
       <h2>Today</h2>
       {items.length > 0 && <div class="meter" role="img" aria-label={`${done} of ${items.length} done`}>{items.map((_, n) => <i key={n} class={n < done ? 'on' : ''} />)}</div>}
-      <ul class="lines">{late.map(i => Line(i, `Due ${relative(i.day, t).toLowerCase()}`))}{items.map(i => Line(i))}</ul>
+      <ul class="lines">{late.map(i => Line(i, `Due ${relativeIn(i.day, t)}`))}{items.map(i => Line(i))}</ul>
       {!items.length && !late.length && <p class="muted">Nothing planned. A clear day.</p>}
       {soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => Line(i, relative(i.day, t)))}</ul></>}
     </section>

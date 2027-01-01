@@ -1,5 +1,5 @@
 @import '../finance/finance.css';
-.subs { display: grid; gap: 6px; } .sub { display: flex; align-items: center; gap: 12px; padding: 8px 4px 8px 12px; background: var(--panel); border: 2px solid var(--line); border-radius: var(--radius); }
+.subs { display: grid; gap: 6px; } .sub { display: flex; align-items: center; gap: 12px; padding: 8px 4px 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .sub-main { flex: 1; display: grid; min-height: 44px; align-content: center; } .sub-main b { overflow-wrap: anywhere; } .sub-main small { display: flex; flex-wrap: wrap; gap: 0 14px; } .sub .soon { color: var(--accent-ink); font-weight: 600; } .sub-price { display: grid; justify-items: end; text-align: right; white-space: nowrap; }
 .sub-top { display: flex; align-items: center; gap: 16px; } .sub-top > div { display: grid; gap: 6px; } .logo-pick { flex: none; line-height: 0; border-radius: var(--radius); } .logo-pick:hover .logo { border-color: var(--accent-ink); }
 @media (max-width: 720px) { .sub { flex-wrap: wrap; gap: 8px 10px; } .sub-main { flex: 1 1 110px; } .sub > .btn { order: 1; flex: 1 1 100%; margin-right: 8px; } }

@@ -23,7 +23,7 @@ const remark = (n: number) => {
 };
 
 /** `at` lists the places it can stand. `blocked` says a place would cover something, so it must not be there. */
-export const Creature = ({ places, blocked }: { places: { left: string; bottom: string }[]; blocked?: (el: HTMLElement, left: string) => 'no' | 'busy' | 'covered' }) => {
+export const Creature = ({ places, blocked }: { places: { left: string; bottom: string; /** Near the right edge, so the speech bubble opens leftwards. */ far?: boolean }[]; blocked?: (el: HTMLElement, left: string) => 'no' | 'busy' | 'covered' }) => {
   const box = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState(0);
   const [pose, setPose] = useState<Pose>('idle');
@@ -94,7 +94,7 @@ export const Creature = ({ places, blocked }: { places: { left: string; bottom: 
   };
   const walking = pose === 'walk' || pose === 'walk2';
   return (
-    <div ref={box} class={`creature ${parseFloat(place.left.replace(/^calc\(/, '')) > 50 ? 'far' : ''}`} style={{ left: place.left, bottom: place.bottom }} hidden={hidden}>
+    <div ref={box} class={`creature ${place.far ? 'far' : ''}`} style={{ left: place.left, bottom: place.bottom }} hidden={hidden}>
       {says && !hidden && (
         <div class="creature-says" role="status">
           {creatureName() && <b>{creatureName()}</b>}{says}
@@ -122,7 +122,7 @@ export const NameDialog = () => {
   );
 };
 
-const FLOOR = [84, 62, 38, 16, 50, 92].map(n => ({ left: `${n}%`, bottom: '0px' }));
+const FLOOR = [84, 62, 38, 16, 50, 92].map(n => ({ left: `${n}%`, bottom: '0px', far: n > 50 }));
 /** Would it stand on a button, a field, or a music or video player? Players must never be covered, so those hide it at once. */
 const covers = (el: HTMLElement, left: string): 'no' | 'busy' | 'covered' => {
   const room = el.parentElement!.getBoundingClientRect();

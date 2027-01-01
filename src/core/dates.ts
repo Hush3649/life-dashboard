@@ -71,6 +71,8 @@ export const relative = (day: Day, today: Day): string => {
   if (n < 7) return fmt({ weekday: 'long' })(day);
   return day.slice(0, 4) === today.slice(0, 4) ? fmtShort(day) : fmtFull(day);
 };
+/** The same, for the middle of a sentence: "today", but still "Monday" and "13 Jan". */
+export const relativeIn = (day: Day, today: Day) => relative(day, today).replace(/^(Today|Tomorrow|Yesterday)$/, w => w.toLowerCase());
 export const describeRepeat = (r: Repeat | null | undefined): string =>
   !r ? 'Does not repeat' : r.every === 1 ? `Every ${r.unit}` : `Every ${r.every} ${r.unit}s`;
 

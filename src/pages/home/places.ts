@@ -15,7 +15,7 @@ export const places = (): (Place | null)[] => {
   const jobs = allJobs(t).filter(j => j.left <= 0).length;
   const open = (page: string) => datesBetween(t, t).filter(i => i.page.id === page && !i.done);
   const money = getPage('finance') ?? getPage('subscriptions');
-  const bills = money ? [...open('finance'), ...open('subscriptions')].length : 0;
+  const bills = money ? [...open('finance'), ...open('subscriptions')].filter(i => i.mustDo).length : 0;
   const fit = open('fitness')[0];
   const area = sortedAreas()[0];
   const score = area && pulsesOf(area.id).at(-1)?.data.score;

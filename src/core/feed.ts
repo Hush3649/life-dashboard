@@ -1,5 +1,5 @@
 /** Collects dates, reminders and check-in questions from every page. */
-import { addDays, daysBetween, fmtShort, relative, today, type Day } from './dates';
+import { addDays, daysBetween, fmtShort, relativeIn, today, type Day } from './dates';
 import { allPages, type CheckIn, type DateItem, type PageDef } from './registry';
 import { getRec, patchMany, put, recordsOf } from './store';
 import { emit } from './bus';
@@ -47,7 +47,7 @@ export const setNotice = (keys: string[], change: NoticeState) => {
 export const reminderFor = (it: DateItem, on: Day): { stage: string; body: string; since: Day } | null => {
   if (it.done || !it.remind?.length) return null;
   const left = daysBetween(on, it.day);
-  if (left < 0) return it.mustDo ? { stage: 'late', body: `Was due ${relative(it.day, on).toLowerCase()}`, since: addDays(it.day, 1) } : null;
+  if (left < 0) return it.mustDo ? { stage: 'late', body: `Was due ${relativeIn(it.day, on)}`, since: addDays(it.day, 1) } : null;
   const offset = Math.min(...it.remind.filter(n => left <= n));
   if (!Number.isFinite(offset)) return null;
   const when = left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `In ${left} days, ${fmtShort(it.day)}`;

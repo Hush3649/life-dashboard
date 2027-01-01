@@ -17,6 +17,7 @@ node tests/browser/home-pages.mjs               # countdowns, wishlist, maintena
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
 node tests/browser/fitness.mjs                  # fitness and sleep
 node tests/browser/research.mjs                 # research space
+node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
@@ -50,4 +51,4 @@ Rules that keep it working:
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
-Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `research-project`, `research-block`.
+Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`.
