@@ -237,6 +237,10 @@ try {
   const want = [...was], from = was.indexOf(name); [want[from], want[5]] = [want[5], want[from]];
   assert.deepEqual(await dock(), want, 'the two apps change places');
   await click(box, 'Arrange'); await box.waitForSelector('.editing'); await shot(box, 'tv-app-arrange'); await fits(box, 'arranging in the app');
+  // One normal press is enough here, for a remote that does not report a long one.
+  await box.evaluate(() => document.querySelector('.tv-dock .tv-app').focus()); await box.keyboard.press('Enter');
+  await box.waitForSelector('.tv-places'); assert.equal(await box.evaluate(() => window.opened.length), 1);
+  assert.equal(await box.evaluate(() => window.lifeBack()), true); await until(box, () => !document.querySelector('.tv-sheet'));
   await click(box, 'Start-up: on'); await until(box, () => window.auto === false && [...document.querySelectorAll('button')].some(b => b.textContent === 'Start-up: off'));
   assert.equal(await box.evaluate(() => window.lifeBack()), true);
   await box.evaluate(() => window.lifeApps()); // as when he comes back from it
@@ -246,6 +250,13 @@ try {
   await until(box, () => !!document.activeElement.closest('.tv-apps')); // the highlight moves into the list
   assert.equal(await box.$eval('.tv-apps .tv-app', e => e.ariaLabel), name, 'what he opens most comes first');
   await shot(box, 'tv-all-apps');
+  await click(box, 'Move apps'); await until(box, () => !!document.activeElement.closest('.tv-apps'));
+  await shot(box, 'tv-move-apps'); await fits(box, 'moving apps');
+  const mover = await at(), count = await box.evaluate(() => window.opened.length);
+  await box.keyboard.press('Enter'); await box.waitForSelector('.tv-places'); await until(box, () => !!document.activeElement.closest('.tv-sheet'));
+  await box.keyboard.press('ArrowRight'); await box.keyboard.press('Enter'); await until(box, () => !document.querySelector('.tv-sheet'));
+  assert.equal((await dock())[1], mover); assert.equal(await box.evaluate(() => window.opened.length), count);
+  assert.equal(await box.evaluate(() => window.lifeBack()), true, 'Back first ends the moving');
   assert.equal(await box.evaluate(() => window.lifeBack()), true); await box.waitForSelector('.tv-board');
   assert.equal(await box.evaluate(() => window.lifeBack()), false, 'then Back leaves the app');
   await box.close();
