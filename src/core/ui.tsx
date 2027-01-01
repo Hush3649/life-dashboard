@@ -1,10 +1,12 @@
 /** Shared building blocks: dialog, confirm, menu, toast, drag to reorder, and small form parts. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
 import { route } from './nav';
-import { photo, photoOf, tintOf } from './looks';
+import { photoOf, tintOf } from './looks';
+import { usePicture } from './pictures';
+import { dragOut } from './drag';
 import { getPage } from './registry';
 import { readFile } from './files';
 import { restore } from './store';
@@ -55,26 +57,43 @@ export const attempt = async (work: () => unknown | Promise<unknown>) => {
 };
 
 /* ---------- Menu (right click, long press, or a button) ---------- */
-export interface MenuItem { label: string; run?: () => void; children?: MenuItem[]; danger?: boolean; off?: boolean }
+export interface MenuItem { label: string; run?: () => void; children?: MenuItem[]; danger?: boolean; off?: boolean; /** A name from icons.tsx. */ icon?: string; /** A divider above it. */ line?: boolean }
+const extras: ((recordId: string) => MenuItem[])[] = [];
+/** Adds choices to the right-click menu of any row, on any page, that sits inside id="rec-<record id>" or data-rec="<record id>". Call it once. */
+export const menuExtras = (more: (recordId: string) => MenuItem[]) => { extras.push(more); };
+export const extrasFor = (el: Element | null): MenuItem[] => {
+  const row = el?.closest<HTMLElement>('[data-rec], [id^="rec-"]');
+  const id = row && (row.dataset.rec ?? row.id.slice(4));
+  return id ? extras.flatMap(f => f(id)).map((m, i) => (i ? m : { ...m, line: true })) : [];
+};
 const menu = signal<{ x: number; y: number; items: MenuItem[]; title?: string; back: Element | null } | null>(null);
 export const openMenu = (e: MouseEvent, items: MenuItem[], title?: string) => {
   e.preventDefault();
   e.stopPropagation();
-  const box = (e.currentTarget as Element).getBoundingClientRect();
+  const from = (e.currentTarget instanceof Element ? e.currentTarget : e.target) as Element;
+  const box = from.getBoundingClientRect();
   const byKey = e.clientX === 0 && e.clientY === 0;
-  menu.value = { x: byKey ? box.left + 16 : e.clientX, y: byKey ? box.bottom : e.clientY, items, title, back: document.activeElement };
+  const whole = (e.type === 'contextmenu' && e.currentTarget instanceof Element) || from.getAttribute?.('aria-label')?.startsWith('More for');
+  const more = whole ? extrasFor(e.target instanceof Element ? e.target : from) : [];
+  // Deleting stays last.
+  const end = more.length && items.at(-1)?.danger ? [{ ...items.at(-1)!, line: true }] : [];
+  menu.value = { x: byKey ? box.left + 16 : e.clientX, y: byKey ? box.bottom : e.clientY, items: [...(end.length ? items.slice(0, -1) : items), ...more, ...end], title, back: document.activeElement };
 };
 const closeMenu = () => {
   const back = menu.peek()?.back;
+  document.querySelector<HTMLDialogElement>('dialog.menu-back')?.close();
   menu.value = null;
   if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
 };
 const MenuView = () => {
   const m = menu.value;
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const layer = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!m || !el) return;
+    // A dialog of its own, so that it also opens over other dialogs.
+    if (!layer.current!.open) layer.current!.showModal();
     if (innerWidth > 720) {
       el.style.left = `${Math.max(8, Math.min(m.x, innerWidth - el.offsetWidth - 8))}px`;
       el.style.top = `${Math.max(8, Math.min(m.y, innerHeight - el.offsetHeight - 8))}px`;
@@ -90,21 +109,21 @@ const MenuView = () => {
     if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
   };
   return (
-    <div class="menu-back" onPointerDown={e => { if (e.target === e.currentTarget) closeMenu(); }} onContextMenu={e => { e.preventDefault(); closeMenu(); }}>
+    <dialog class="menu-back" ref={layer} aria-label={m.title ?? 'Menu'} onCancel={e => { e.preventDefault(); closeMenu(); }} onPointerDown={e => { if (e.target === e.currentTarget) closeMenu(); }} onContextMenu={e => { e.preventDefault(); closeMenu(); }}>
       <div class="menu" role="menu" ref={ref} onKeyDown={onKeyDown}>
         {m.title && <p class="menu-title">{m.title}</p>}
         {m.items.map(i => (
           <button
-            type="button" role="menuitem" class={i.danger ? 'danger' : ''} disabled={i.off} key={i.label}
+            type="button" role="menuitem" class={`${i.danger ? 'danger' : ''} ${i.line ? 'ruled' : ''}`} disabled={i.off} key={i.label}
             onClick={() => {
               if (i.children) { menu.value = { ...m, items: i.children, title: i.label }; return; }
               closeMenu();
               i.run?.();
             }}
-          >{i.label}{i.children && <Icon of="right" size={12} />}</button>
+          >{i.icon && <Icon of={i.icon} size={16} />}<span>{i.label}</span>{i.children && <Icon of="right" size={12} />}</button>
         ))}
       </div>
-    </div>
+    </dialog>
   );
 };
 
@@ -179,6 +198,7 @@ export const useSortable = (onDrop: (id: string, list: string, index: number) =>
           if (axis === 'y') raf = requestAnimationFrame(scroll);
         }
         ev.preventDefault();
+        line.hidden = !!dragOut.peek();
         y = ev.clientY;
         item.style.transform = axis === 'y' ? `translateY(${ev.clientY - y0}px)` : `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
         const lists = [...root.querySelectorAll<HTMLElement>('[data-sort-list]')].concat(root.matches('[data-sort-list]') ? [root] : []);
@@ -210,7 +230,7 @@ export const useSortable = (onDrop: (id: string, list: string, index: number) =>
         const stop = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
         addEventListener('click', stop, { capture: true, once: true });
         setTimeout(() => removeEventListener('click', stop, { capture: true }), 50);
-        if (drop && ev.type === 'pointerup') cb.current(item.dataset.sortId!, drop.list, drop.index);
+        if (drop && ev.type === 'pointerup' && !dragOut.peek()) cb.current(item.dataset.sortId!, drop.list, drop.index);
       };
       addEventListener('pointermove', move, { passive: false });
       addEventListener('pointerup', end);
@@ -268,14 +288,20 @@ export const RepeatField = ({ value, set }: { value: Repeat | null | undefined; 
   </div>
 );
 export const Empty = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="empty"><h3>{title}</h3>{children}</div>;
-/** A picture from src/art/photo that fades out behind a card. Put it first inside a `.card`. */
-export const Photo = ({ of, top }: { of: string; top?: boolean }) => { const url = photo(of); return url ? <i class={`photo ${top ? 'top' : ''}`} style={{ '--photo': `url("${url}")` }} aria-hidden="true" /> : null; };
+/**
+ * A picture from src/art/photo that fades out behind a card. Put it first inside a `.card`.
+ * A right click on the card changes or removes it; `name` is what that choice is kept under.
+ */
+export const Photo = ({ of, top, name }: { of: string; top?: boolean; name?: string }) => {
+  const key = name ?? `${route.value.page}:${of}`, url = usePicture(key, of);
+  return <i class={`photo ${top ? 'top' : ''}`} data-pic={key} data-pic-of={of} style={{ '--photo': url ? `url("${url}")` : 'none' }} aria-hidden="true" />;
+};
 /** A symbol on a soft square of colour: a page's own, or any `tint` such as "var(--blue)". */
 export const Tile = ({ icon, page, tint, size = 18 }: { icon: string; page?: string; tint?: string; size?: number }) => <span class="tile" style={{ '--tint': tint ?? tintOf(page ?? '') }}><Icon of={icon} size={size} /></span>;
 /** The top of a page, with that page's symbol and photo from core/looks.ts. */
 export const PageHead = ({ title, children }: { title: string; children?: ComponentChildren }) => {
   const id = route.value.page, pic = photoOf(id), page = getPage(id);
-  return <header class="page-head">{pic && <Photo of={pic} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{title}</h1></div><div class="actions">{children}</div></header>;
+  return <header class="page-head">{pic && <Photo of={pic} name={`page:${id}`} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{title}</h1></div><div class="actions">{children}</div></header>;
 };
 /** Shows a saved picture by its file id. */
 export const FileImage = ({ id, alt, class: cls }: { id: string; alt: string; class?: string }) => {
