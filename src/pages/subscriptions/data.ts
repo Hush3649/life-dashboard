@@ -36,6 +36,8 @@ export interface Sub {
   ended: Day | null;
   /** Earlier prices, oldest first. */
   was: { price: Pence; until: Day }[];
+  /** The last day of a free trial. The first charge is taken then, so `day` is the same. */
+  trialEnds?: Day | null;
   /** How the shop is written on statements, when it was found there. */
   shop: string | null;
 }
@@ -45,6 +47,7 @@ export const blankSub = (): Sub => ({
   site: '', logo: null, remind: 3, notes: '', askedFor: null, usedAt: null, toCancel: false, ended: null, was: [], shop: null,
 });
 export const addSub = (d: Partial<Sub> & { name: string }, id?: string) => subs.add({ ...blankSub(), paidTo: addDays(today.peek(), -1), ...d }, id);
+export const onTrial = (s: Sub, t: Day) => !s.ended && !!s.trialEnds && s.trialEnds >= t;
 export const active = () => subs.all.filter(r => !r.data.ended);
 export const renewals = (s: Sub, from: Day, to: Day): Day[] => (s.ended ? [] : occurrences(s.day, s.repeat, from, to));
 /** The next date still to come. A bill ticked off early or today has moved on to the one after. */
@@ -71,7 +74,10 @@ export const setPaid = (id: string, day: Day, paid: boolean) => {
 export const subDates = (from: Day, to: Day): DateItem[] => subs.all.flatMap(r => {
   const s = r.data;
   const remind = s.remind === null ? undefined : [...new Set([0, s.remind])];
-  return renewals(s, from, to).map(day => ({
+  return renewals(s, from, to).map(day => day === s.trialEnds ? {
+    // Always early enough to cancel, whatever the reminder is set to.
+    id: r.id, title: `${s.name} free trial ends, then ${money(s.price)} ${cycleName(s.repeat).toLowerCase()}`, day, remind: [...new Set([0, 1, 3, s.remind ?? 3])], note: 'Free trial', done: s.toCancel && day < today.peek(),
+  } : ({
     id: r.id, title: `${s.name} ${money(s.price)}`, day, remind, note: s.type === 'bill' ? 'Bill' : 'Renews',
     ...(s.auto ? {} : { mustDo: true, done: !!s.paidTo && day <= s.paidTo, toggle: () => setPaid(r.id, day, !(s.paidTo && day <= s.paidTo)) }),
   }));
@@ -82,7 +88,7 @@ export const toAsk = (t: Day): { rec: Rec<Sub>; day: Day }[] => active().flatMap
   const s = rec.data;
   if (s.type === 'bill' || s.toCancel) return [];
   const day = nextRenewal(s, t);
-  if (!day || daysBetween(t, day) > Math.max(s.remind ?? 3, 1)) return [];
+  if (!day || daysBetween(t, day) > Math.max(s.remind ?? 3, onTrial(s, t) ? 3 : 1)) return [];
   if (s.askedFor && (s.askedFor >= day || daysBetween(s.askedFor, day) < 27)) return [];
   return [{ rec, day }];
 }).sort((a, b) => a.day.localeCompare(b.day));

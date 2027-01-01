@@ -109,6 +109,19 @@ try {
   await page.click('dialog [role=switch]');
   await click('Save', 'dialog');
   await has('.sub', 'Due today');
+  // A free trial ending in two days is in the inbox, and is not in the monthly total.
+  const monthly = (await texts('.stat'))[0];
+  await click('Free trial');
+  await fill('Name', 'Film Club');
+  await fill('Price after the trial', '9.99');
+  await fill('Trial ends', iso(2));
+  await shot('trial');
+  await click('Save', 'dialog');
+  await has('.sub', 'Free trial ends');
+  await has('.offer', 'Keep Film Club after the free trial?');
+  assert.equal((await texts('.stat'))[0].split('running')[0], monthly.split('running')[0]);
+  await go('inbox');
+  await has('main', 'Film Club free trial ends, then £9.99 monthly');
   await go('home');
   await has('.checkin h3', 'Did you pay Window cleaner, £12.00?');
   await click('Yes, paid');
