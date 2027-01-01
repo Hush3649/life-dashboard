@@ -9,7 +9,7 @@ import { accounts, addTx, balanceOf, inBillsPots, isBillsPot, putBy, categoryOf,
 import { afterNextMonth, byCategory, everyday, flows, forecast, foundPay, foundSubs, goalPlan, NOTHING, payoff, priceChanges, safeToSpend } from '../src/pages/finance/sums';
 import { advice, aimFor, goalFromCut, grow } from '../src/pages/finance/advice';
 import { challenges, saved, whole } from '../src/pages/finance/challenge';
-import { addSub, answerUse, blankSub, endSub, guessSite, monthly, nextRenewal, setPaid, subs, subDates, toAsk, unpaid, yearly } from '../src/pages/subscriptions/data';
+import { addSub, answerUse, blankSub, endSub, guessSite, monthly, nextRenewal, onTrial, setPaid, subs, subDates, toAsk, unpaid, yearly } from '../src/pages/subscriptions/data';
 
 beforeEach(async () => { await wipeDevice(); today.value = '2027-01-01'; });
 const fourWeekly = { day: '2027-01-08', repeat: { every: 4, unit: 'week' as const }, workdays: true };
@@ -304,4 +304,31 @@ test('what could be saved comes from the quieter weeks, and a trim becomes a goa
   expect(next.free).toBeLessThan(freeBefore);
   undo();
   expect(goals.all.length).toBe(0);
+});
+
+test('price rises are spotted on the due day, and not from other buys or bills that vary', () => {
+  today.value = '2027-01-20';
+  const a = account(100000, '2027-01-20');
+  const buy = (name: string, pence: number, ...days: string[]) => days.forEach(day => addTx({ name, amount: -pence, day, account: a.id, source: 'bank', bankCategory: 'entertainment' }));
+  buy('Netflix', 1099, '2026-11-10', '2026-12-10'); buy('Netflix', 1799, '2027-01-10'); // up by more than half
+  buy('Bookshop', 899, '2026-12-05', '2027-01-05'); buy('Bookshop', 1050, '2027-01-16'); // just a book
+  buy('Phone Co', 1200, '2026-11-14', '2026-12-14'); buy('Phone Co', 1350, '2027-01-14');
+  buy('Energy', 7643, '2026-11-16'); buy('Energy', 6419, '2026-12-16'); buy('Energy', 7000, '2027-01-16');
+  const n = addSub({ name: 'Netflix', price: 1099, day: '2026-11-10' });
+  addSub({ name: 'Bookshop', price: 899, day: '2026-12-05' });
+  addSub({ name: 'Phone Co', type: 'bill', price: 1200, day: '2026-11-14' });
+  addSub({ name: 'Energy', type: 'bill', price: 6419, day: '2026-11-16' });
+  expect(priceChanges().map(c => [c.rec.data.name, c.price])).toEqual([['Netflix', 1799], ['Phone Co', 1350]]);
+  subs.patch(n.id, { price: 1799, was: [{ price: 1099, until: '2027-01-10' }] });
+  expect(priceChanges().map(c => c.rec.data.name)).toEqual(['Phone Co']);
+});
+test('a free trial warns in time, asks, and is charged only from its end', () => {
+  today.value = '2027-01-20';
+  const r = addSub({ name: 'Film Club', price: 999, day: '2027-01-27', trialEnds: '2027-01-27', remind: null });
+  expect(onTrial(r.data, '2027-01-20')).toBe(true);
+  expect(subDates('2027-01-01', '2027-02-28').map(d => [d.title, d.day, d.remind])).toEqual([['Film Club free trial ends, then £9.99 monthly', '2027-01-27', [0, 1, 3]], ['Film Club £9.99', '2027-02-27', undefined]]);
+  expect(flows('2027-01-20', '2027-02-28').filter(f => f.id === r.id).map(f => f.day)).toEqual(['2027-01-27', '2027-02-27']);
+  expect(toAsk('2027-01-23')).toEqual([]);
+  expect(toAsk('2027-01-24')).toMatchObject([{ day: '2027-01-27' }]);
+  expect(onTrial(r.data, '2027-01-28')).toBe(false);
 });

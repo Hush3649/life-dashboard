@@ -2,7 +2,7 @@
 import { computed } from '@preact/signals';
 import { addDays, addMonths, daysBetween, fmtShort, fromDay, monthStart, type Day, type Repeat } from '../../core/dates';
 import type { Rec } from '../../core/store';
-import { active, nextRenewal, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
+import { active, nextRenewal, onTrial, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
 import { between, cat, debtLeft, debts, entries, fin, fromBillsPot, goals, goalSaved, inBillsPots, incomes, isDismissed, mainPay, payPlan, planned, putBy, shopKey, spendable, totals, type Entry, type Income, type Scenario } from './data';
 import { money, pounds, type Pence } from './money';
 import { challenges } from './challenge';
@@ -195,11 +195,20 @@ export const foundPay = (): (Found & { id: string; same?: Rec<Income> })[] => {
     .filter(f => !isDismissed(f.id) && !have.some(i => (i.shop ?? shopKey(i.name)) === f.key))
     .map(f => ({ ...f, same: incomes.all.find(r => !r.data.shop && r.data.repeat?.unit === f.repeat.unit && r.data.repeat.every === f.repeat.every && near(f.amount, r.data.amount, 0.4)) }));
 };
-/** The latest statement price, when it is not the one saved. */
+/**
+ * The latest statement price, when it is not the one saved. Only a payment around the day it was due counts, so buying
+ * something else from the same shop is not taken for a new price. A rise can be large, so it is allowed more room than
+ * `isForSub` gives. Bills that go up and down by nature are left out: a bill must have been the same twice before.
+ */
 export const priceChanges = (): { rec: Rec<Sub>; price: Pence; day: Day }[] => active().flatMap(rec => {
-  const s = rec.data;
-  const t = entries.value.find(x => isForSub(x, s));
-  return t && -t.amount !== s.price && t.day >= (s.was.at(-1)?.until ?? '') && s.type === 'sub' && !isDismissed(`price:${rec.id}:${-t.amount}`) ? [{ rec, price: -t.amount, day: t.day }] : [];
+  const s = rec.data, key = s.shop ?? shopKey(s.name), since = s.was.at(-1)?.until ?? '';
+  const mine = entries.value.filter(x => x.amount < 0 && (x.key === key || (key.length >= 4 && x.key.startsWith(`${key} `))));
+  const others = active().filter(o => o.id !== rec.id && (o.data.shop ?? shopKey(o.data.name)) === key).map(o => o.data.price);
+  const t = mine.find(x => -x.amount >= s.price * 0.65 && -x.amount <= s.price * 2.5 && !others.includes(-x.amount) && series(s.day, s.repeat, addDays(x.day, -4), addDays(x.day, 4)).length > 0);
+  if (!t || -t.amount === s.price || t.day < since || onTrial(s, t.day) || isDismissed(`price:${rec.id}:${-t.amount}`)) return [];
+  if (mine.some(x => -x.amount === s.price && Math.abs(daysBetween(x.day, t.day)) <= 6)) return [];
+  if (s.type === 'bill' && (-t.amount < s.price || mine.filter(x => x.day < t.day && -x.amount === s.price).length < 2)) return [];
+  return [{ rec, price: -t.amount, day: t.day }];
 });
 
 /* ---------- Spending by category, against what is usual ---------- */
@@ -234,7 +243,7 @@ export const tips = (t: Day): Tip[] => {
   const f = forecast(t, 60);
   if (spendable() >= 0 && f.low.balance < 0) out.push({ id: 'low', text: f.low.balance + putBy() >= 0 ? `At your usual spending you may need about ${pounds(-f.low.balance)} of your ${pounds(putBy())} savings by ${fmtShort(f.low.day)}.` : `At this rate your balance drops to ${pounds(f.low.balance)} around ${fmtShort(f.low.day)}.`, tab: 'plan' });
   for (const r of byCategory(t, fin('period'))) if (r.usual !== null && r.spent - r.usual > 1500 && r.spent > r.usual * 1.2) out.push({ id: `up:${r.id}`, text: `${r.name} is ${pounds(r.spent - r.usual)} more than usual by this point.`, tab: 'expenses' });
-  for (const c of priceChanges()) out.push({ id: `price:${c.rec.id}`, text: `${c.rec.data.name} changed from ${money(c.rec.data.price)} to ${money(c.price)}.`, page: 'subscriptions' });
+  for (const c of priceChanges()) out.push({ id: `price:${c.rec.id}`, text: `${c.rec.data.name} went ${c.price > c.rec.data.price ? 'up' : 'down'} from ${money(c.rec.data.price)} to ${money(c.price)}.`, page: 'subscriptions' });
   const drop = active().filter(r => r.data.toCancel);
   if (drop.length) out.push({ id: 'cancel', text: `Cancelling ${drop.map(r => r.data.name).join(' and ')} would save ${pounds(drop.reduce((n, r) => n + yearly(r.data), 0))} a year.`, page: 'subscriptions' });
   const plan = payPlan(), extra = plan && nextExtra(plan, t), main = mainPay();

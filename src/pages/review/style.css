@@ -1,0 +1,16 @@
+.rev-card { display: grid; gap: 14px; align-content: start; } .rev-card > *, .rev-head > * { margin-top: 0 !important; }
+.rev-head { display: flex; align-items: center; gap: 12px; } .rev-head h2 { flex: 1; }
+.rev-card .figure small { display: block; font: 500 .875rem/1.4 var(--font-body); letter-spacing: 0; }
+.rev-nav { display: flex; align-items: center; padding: 2px; background: var(--bar); backdrop-filter: blur(18px) saturate(1.5); border: 1px solid var(--line); border-radius: var(--radius); } .rev-nav span { min-width: 9.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rev-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; } .rev-bars span { display: grid; gap: 6px; justify-items: center; } .rev-bars .later { opacity: .45; }
+.rev-bars i { display: flex; align-items: flex-end; width: 100%; height: 56px; overflow: hidden; background: var(--raised); border-radius: min(var(--radius), 8px); } .rev-bars em { width: 100%; background: var(--tint); border-radius: min(var(--radius), 8px); transition: height .4s; }
+.rev-facts { margin: 0; } .rev-facts div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; } .rev-facts div + div { border-top: 1px solid var(--line); } .rev-facts dt { color: var(--muted); } .rev-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rev-name { flex: 1; padding: 8px 0; overflow-wrap: anywhere; } .rev-card > .link { justify-self: start; }
+.rev-tick { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 46px; cursor: pointer; } .rev-tick span { overflow-wrap: anywhere; }
+.rev-slots { display: grid; gap: 10px; } .rev-slot { display: flex; align-items: center; gap: 12px; } .rev-slot b { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: min(var(--radius), 10px); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-ink); }
+.rev-ideas { display: grid; gap: 6px; } .rev-ideas button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; background: var(--raised); border-radius: var(--radius); } .rev-ideas button:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); } .rev-ideas span { flex: 1; overflow-wrap: anywhere; } .rev-ideas small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rev-end { display: flex; justify-content: center; } .rev-end p { display: flex; align-items: center; gap: 8px; }
+/* Cards in a row share a height, so no gaps open up under the shorter ones. */
+.rev-row { display: grid; gap: 18px; }
+@media (min-width: 1100px) { .rev-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rev-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .rev-end .btn { width: 100%; min-height: 48px; } }

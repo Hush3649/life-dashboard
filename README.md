@@ -14,6 +14,7 @@ npm run dev          # local only, no account needed
 npm test             # logic
 node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
+node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
 node tests/browser/fitness.mjs                  # fitness and sleep
 node tests/browser/research.mjs                 # research space
@@ -22,7 +23,9 @@ node tests/browser/house.mjs                    # smart home, against a pretend 
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/links.mjs                    # connections, and what they bring in
 node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
+node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
+node tests/browser/review.mjs                   # the weekly review
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
 ```
@@ -36,6 +39,10 @@ TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phon
 ## Weather and morning briefing
 
 Two home page cards with no page of their own, listed in `src/pages/home/builtin.ts`. `src/weather` gets the forecast from Open-Meteo (free for personal use, no key, credit link required) straight from the browser; only the chosen town's position is sent, and the last forecast is kept on the device. `src/briefing` reads everything from other pages' `dates`. A calendar event counts as a shift when it was added from the card or its title says so (`soundsLikeShift`).
+
+## Quick capture
+
+`src/capture`: one box for a thought, opened by the button at the top, Alt+N, the app icon's menu or Android's share menu (`share_target` in the manifest, which opens `./?title=&text=&url=`). `guess.ts` suggests where it belongs, `file.ts` saves it with that page's own `add` function. Open it from anywhere with `openCapture(text)`. Nothing is saved until Save is pressed, because any web page can link to that address.
 
 ## The cat
 
@@ -80,4 +87,4 @@ Rules that keep it working:
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
-Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`.
+Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `review`, `priority`.
