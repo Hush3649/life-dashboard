@@ -9,3 +9,4 @@ p="psql -h $tmp -U postgres -q -t -v ON_ERROR_STOP=1"
 $p -f "$here/stubs.sql"; for f in "$here"/../migrations/*.sql; do $p -f "$f"; done
 $p -f "$here/core_test.sql"; $p -f "$here/links_test.sql"
 $p -f "$here/tv_test.sql"
+$p -f "$here/player_test.sql"
