@@ -10,7 +10,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = mkdtempSync(join(tmpdir(), 'research-app-'));
 await build({ logLevel: 'error', build: { outDir } });
-const server = await preview({ build: { outDir }, preview: { port: 4187, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4230, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const downloads = mkdtempSync(join(tmpdir(), 'pdf-'));
 const errors = [];
@@ -52,7 +52,7 @@ try {
   };
 
   await page.setViewport({ width: 1360, height: 860 });
-  await page.goto('http://localhost:4187/#research');
+  await page.goto('http://localhost:4230/#research');
   await page.waitForSelector('.page-head');
   await click('New project');
   await type('Moving to the coast');

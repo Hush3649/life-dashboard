@@ -22,8 +22,8 @@ import { Debts } from './debt';
 import { Plan } from './plan';
 import './finance.css';
 
-const TABS: [TabId, string][] = [['overview', 'Overview'], ['earnings', 'Earnings'], ['expenses', 'Expenses'], ['savings', 'Savings'], ['debt', 'Debt'], ['plan', 'Plan']];
-const TAB_OF: Record<string, TabId> = { 'fin-income': 'earnings', 'fin-transaction': 'expenses', 'fin-goal': 'savings', 'fin-debt': 'debt', 'fin-planned': 'plan', 'fin-scenario': 'plan' };
+const TABS: [TabId, string][] = [['overview', 'Overview'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
+const TAB_OF: Record<string, TabId> = { 'fin-income': 'earnings', 'fin-transaction': 'expenses', 'fin-goal': 'savings', 'fin-debt': 'earnings', 'fin-planned': 'plan', 'fin-scenario': 'plan' };
 
 const Page = () => {
   const [tx, setTx] = useState<Rec<Tx> | 'new' | null>(null);
@@ -61,10 +61,9 @@ const Page = () => {
         <Empty title="Let's see where you stand"><p>Import a statement from Monzo or any other bank. Nothing leaves your own dashboard.</p>
           <p><button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> <button type="button" class="btn" onClick={() => setAccOpen('new')}>Type my balance</button> <button type="button" class="btn" onClick={addFinanceExamples}>Show me examples</button></p></Empty>
       ))}
-      {now === 'earnings' && <Earnings />}
+      {now === 'earnings' && <><Earnings /><h2 class="part">What you owe</h2><Debts /></>}
       {now === 'expenses' && <Expenses open={r => setTx(r ?? 'new')} />}
       {now === 'savings' && <Savings />}
-      {now === 'debt' && <Debts />}
       {now === 'plan' && <Plan />}
       {tx && <TxEditor rec={tx === 'new' ? undefined : tx} close={() => setTx(null)} />}
       {accOpen && <AccountEditor rec={accOpen === 'new' ? undefined : accOpen} close={() => setAccOpen(null)} />}

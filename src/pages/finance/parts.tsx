@@ -7,7 +7,8 @@ import { Icon } from '../../core/icons';
 import { cat, allCategories } from './data';
 import { money, moneyInput, parseMoney, type Pence } from './money';
 
-export type TabId = 'overview' | 'earnings' | 'expenses' | 'savings' | 'debt' | 'plan';
+/** Debts are shown on the pay tab. */
+export type TabId = 'overview' | 'expenses' | 'savings' | 'plan' | 'earnings';
 export const tab = signal<TabId>('overview');
 /** Dialogs that more than one tab can open. */
 export const importing = signal(false);

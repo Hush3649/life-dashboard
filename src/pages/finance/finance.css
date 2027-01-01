@@ -53,3 +53,11 @@ svg .bar-in { fill: var(--accent); } svg .bar-out { fill: var(--muted); } .band 
   .period h2 { flex: 1; min-width: 0; } .period .segmented { margin-left: 0; } .fin-card table { font-size: .8125rem; } .fin-card th, .fin-card td { padding: 8px 3px; }
   .offer.ask { flex-wrap: wrap; } .offer.ask > div { flex: 1 1 60%; } .offer .choices { width: 100%; }
 }
+
+.part { margin-top: 20px; } .hero-note { font-size: 1.125rem; font-weight: 500; color: var(--muted); } .save-plan header { flex-wrap: wrap; gap: 10px; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; } .ways button { display: grid; gap: 2px; align-content: start; padding: 14px 18px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); } .ways button:hover { border-color: var(--accent); } .ways small { color: var(--muted); }
+.trims, .ideas { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .trims small, .ideas small { color: var(--muted); display: block; }
+.trim { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 40px; align-items: center; gap: 4px 14px; padding: 10px 0; } .trim p { margin: 0; } .trim-save { text-align: right; } .trim-save b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.ideas li { display: flex; align-items: center; gap: 14px; padding: 10px 0; } .ideas li > div { flex: 1; } .ideas .btn { flex: none; } .place-sum { flex: none; text-align: right; } .place-sum small { display: block; color: var(--muted); }
+.challenge { display: grid; gap: 8px; } .challenge + .challenge { margin-top: 18px; } .challenge p { margin: 0; }
+@media (max-width: 720px) { .ways { grid-template-columns: 1fr; gap: 8px; } .ways button { padding: 12px 14px; } .trim { grid-template-columns: minmax(0, 1fr) auto; } .trim-do { justify-self: start; } .trim .icon-btn { justify-self: end; } }

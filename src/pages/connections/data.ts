@@ -14,7 +14,7 @@ export interface LinkStatus {
   at: number | null;
   error: string | null;
   expires: Day | null;
-  info: { calendars?: GoogleCal[]; pushed?: number; back?: Day | null; done?: boolean; missed?: string[]; partial?: boolean };
+  info: { calendars?: GoogleCal[]; pushed?: number; /** The person allowed changes to their own events. */ canEdit?: boolean; back?: Day | null; done?: boolean; missed?: string[]; partial?: boolean };
 }
 const states = collection<LinkStatus>('link-status');
 export const NAMES: Record<Service, string> = { google: 'Google Calendar', garmin: 'Garmin', monzo: 'Monzo' };
@@ -41,3 +41,5 @@ export const ask = async (service: Service, what: string, more: object = {}): Pr
   if (!res.ok || !out || out.error) throw new Error(out?.error ?? 'The server had a problem. Try again in a moment.');
   return out;
 };
+export const leave = (url?: string) => { if (!url) throw new Error('It is busy for a moment. Try again shortly.'); location.assign(url); };
+export const signInAgain = async (service: Service) => leave((await ask(service, 'signin')).url);

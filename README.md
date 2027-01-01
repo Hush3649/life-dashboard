@@ -36,13 +36,24 @@ TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phon
 
 `src/creature`: `acts.ts` lists what it does, `Creature.tsx` moves it, `state.ts` holds stages, poses and coats. Its pictures are drawn by `node tools/cat/draw.mjs src/art/cat`; a new coat is an entry in `COATS` there and in `state.ts`. Mark anything it must never cover with `data-keep-clear`.
 
+## The look
+
+Dark glass over a blurred night photo. Only the map, the rooms and the cat are pixel art; everything else is smooth.
+
+- Cards: `.card` is the glass. Put `<Photo of="city" />` first inside one for a picture that fades out under the writing (`top` fades downwards). Photos are in `src/art/photo`; credit new ones in `CREDITS.md` there and use only free licences.
+- `PageHead` shows the page's own symbol, colour and photo, which are set in `src/core/looks.ts`.
+- Icons: `<Icon of="wallet" />`, names in `src/core/icons.tsx` (Lucide). `<Tile icon="wallet" tint="var(--green)" />` puts one on a soft square.
+- Colours: `--blue --green --teal --yellow --orange --red --pink --purple --grey`, `--good --warn --bad`, `--accent` for the one main action. Surfaces: `--glass` for cards, `--raised` for fields and tracks, `--panel` for anything that must not be see-through, `--line` for hairlines.
+- Shapes: `--radius` for controls, `--radius-card` for cards, `--radius-small` for small marks. Progress is `<span class="progress"><i style="width:40%" /></span>`, tinted with `--tint`. Big numbers are `.figure`, small labels above them `.eyebrow`.
+- No square meters, hard borders, dashed boxes or coloured stripes down one side.
+
 ## Add a page
 
 Make `src/pages/<id>/index.tsx` that default-exports `definePage({...})`. Nothing else needs editing, so pages can be built side by side. `src/core/registry.ts` documents every option and `src/pages/todo` is a full example.
 
 | You give | You get |
 | --- | --- |
-| `id`, `title`, `icon` (12x12 pixels), `group`, `component` | A tab that can be starred, dragged, pinned and searched |
+| `id`, `title`, `icon` (a name from `icons.tsx`), `group`, `component` | A tab that can be starred, dragged, pinned and searched |
 | `kinds` | Your records in search and recently deleted |
 | `dates(from, to)` | Entries on the calendar and home page, and inbox reminders when `remind` is set |
 | `notices()` | Inbox lines that are not simply "a date is near" |

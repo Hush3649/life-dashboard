@@ -11,6 +11,7 @@ import { payDates, periodAt } from './pay';
 import { Card, FormDialog, importing, MoneyField, RowTools, Stat, tab, type TabId } from './parts';
 import { openIncome } from './earnings';
 import { BalanceChart, InOutChart } from './charts';
+import { savePitch } from './advise';
 import { Logo } from '../subscriptions/logo';
 
 const removeAccount = async (rec: Rec<Account>) => {
@@ -55,6 +56,8 @@ const LeftAfter = () => {
     </Card>
   );
 };
+/** The way in to the other tabs: each says what it answers, with the figure as it is now. */
+const Ways = ({ items }: { items: [TabId, string, string][] }) => <nav class="ways" aria-label="Finance sections">{items.map(([id, name, now]) => <button type="button" key={id} onClick={() => { tab.value = id; document.querySelector('main')?.scrollTo({ top: 0 }); }}><b>{name}</b><small>{now}</small></button>)}</nav>;
 const SPAN = 60;
 export const Overview = () => {
   const t = today.value;
@@ -65,6 +68,8 @@ export const Overview = () => {
   const past = history(t, mode, 12), said = tips(t), soon = nextSubRenewals(t, 14).slice(0, 5);
   const stale = staleDays();
   const pays = plan ? payDates(plan, t, f.points.at(-1)!.day) : [];
+  const empty = accounts.all.filter(a => a.data.type !== 'everyday' && Math.abs(balanceOf(a)) < 100), shownAccounts = accounts.all.filter(a => !empty.includes(a));
+  const row = (a: Rec<Account>) => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{isBillsPot(a) ? 'Pays your bills, ' : a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>;
   return (
     <>
       <div class="stats">
@@ -75,6 +80,7 @@ export const Overview = () => {
       </div>
       {stale !== null && stale > 7 && <p class="notice">Your balance was last updated {stale} days ago, so these numbers may be off. <button type="button" class="link" onClick={() => { importing.value = true; }}>Import a statement</button>{importsDone().length === 0 && accounts.all[0] && <> or <button type="button" class="link" onClick={() => setEditing(accounts.all[0])}>type the balance</button></>}</p>}
       {said.length > 0 && <ul class="tips">{said.map(s => <li key={s.id}><button type="button" onClick={() => (s.page ? go(s.page) : (tab.value = (s.tab ?? 'overview') as TabId))}><Icon of="right" size={12} /><span>{s.text}</span></button></li>)}</ul>}
+      <Ways items={[['expenses', 'Where is it going?', `${pounds(now.out)} out in ${period.label}`], ['savings', 'How much could I save?', savePitch(t)], ['plan', 'What is coming?', `Lowest point ${pounds(f.low.balance)} on ${fmtShort(f.low.day)}`]]} />
       <div class="cards">
         <LeftAfter />
         <Card title="Next 60 days" action={<button type="button" class="link" onClick={() => { tab.value = 'plan'; }}>Plan ahead</button>}>
@@ -88,7 +94,8 @@ export const Overview = () => {
           <button type="button" class="link" onClick={() => { tab.value = 'expenses'; }}>See where it went</button>
         </Card>
         <Card title="Accounts" action={<button type="button" class="link" onClick={() => setEditing('new')}>Add</button>}>
-          <ul class="lines">{accounts.all.map(a => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{isBillsPot(a) ? 'Pays your bills, ' : a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>)}</ul>
+          <ul class="lines">{shownAccounts.map(row)}</ul>
+          {empty.length > 0 && <details><summary>{empty.length} {empty.length === 1 ? 'pot' : 'pots'} with under £1</summary><ul class="lines">{empty.map(row)}</ul></details>}
           {!accounts.all.length && <p class="muted">Add an account, or import a statement and one is made for you.</p>}
         </Card>
         {soon.length > 0 && <Card title="Going out soon" action={<button type="button" class="link" onClick={() => go('subscriptions')}>All</button>}>

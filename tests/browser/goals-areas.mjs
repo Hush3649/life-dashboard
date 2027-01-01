@@ -9,7 +9,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-goals-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4197, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4223, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -42,7 +42,7 @@ try {
   };
 
   await page.setViewport({ width: 1360, height: 900 });
-  await page.goto('http://localhost:4197/');
+  await page.goto('http://localhost:4223/');
   await page.waitForSelector('.hello');
 
   // Areas first, so that goals can belong to one.
@@ -73,6 +73,9 @@ try {
   await wait(80);
   assert(await has('.path-flip', '1 of 3 milestones, 50%'), 'steps count towards progress');
   await page.click('.feel-pips button:nth-child(4)');
+  assert(await has('.big-goal .days-left', '120days to go'), 'a goal with an end date counts down');
+  const [w, full] = await page.$eval('.goal-parts', e => [...e.querySelectorAll('b')].reduce((n, b) => [n[0] + b.offsetWidth, n[1] + b.parentElement.clientWidth], [0, 0]));
+  assert(Math.abs(w / full - 0.5) < 0.03 && await page.$eval('.goal-parts', e => e.offsetHeight < 20), 'the bar is half full');
   await shot('area-path');
   await click('Timeline');
   assert.equal((await page.$$('.gantt-stop')).length, 3);
@@ -203,7 +206,7 @@ try {
   await click('Delete');
   await click('Delete area');
   await tab('goals');
-  assert(await has('.goal', 'Move into a senior role'));
+  assert(await has('.big-goal', 'Move into a senior role'));
   await tab('deleted');
   await click('Restore');
   await tab('areas');
@@ -222,7 +225,7 @@ try {
   }
   await click('Career');
   await click('1 of 3 milestones, 50%');
-  await page.evaluate(() => document.querySelector('.goal').scrollIntoView());
+  await page.evaluate(() => document.querySelector('.big-goal').scrollIntoView());
   await shot('phone-path');
   await click('Timeline');
   assert(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth), 'the timeline scrolls inside its card');
@@ -258,6 +261,7 @@ try {
   await click('Timeline');
   assert.equal((await page.$$('.gantt-stop.late')).length, 1);
   await page.hover('.gantt-stop.late');
+  assert(await has('.gantt-name', '80 days to go'), 'and keeps counting');
   await shot('area-later');
   await tab('inbox');
   await shot('inbox-later');
