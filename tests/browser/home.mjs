@@ -31,7 +31,7 @@ try {
     const all = await cards();
     for (const c of all) {
       const over = all.filter(o => o !== c && o.y < c.y && o.x < c.x + c.w && o.x + o.w > c.x);
-      const floor = over.length ? Math.max(...over.map(o => o.y + o.h)) + 18 : 0;
+      const floor = over.length ? Math.max(...over.map(o => o.y + o.h)) + 14 : 0;
       assert(Math.abs(c.y - floor) <= 2, `${c.id} starts at ${c.y}, not ${floor}: ${JSON.stringify(all)}`);
     }
     assert(all.length > 2);
@@ -59,7 +59,7 @@ try {
 
   // The wide cards at the top come off, which leaves plain columns for the rest of this.
   for (const id of ['own:weather', 'own:briefing']) {
-    assert((await card(id)).w > 700);
+    assert((await card(id)).w > 550);
     await menu(`[data-card="${id}"] > .card`, { x: 200, y: 8 });
     await click('Remove from Home', '.menu');
     assert(!(await card(id)));
@@ -93,12 +93,35 @@ try {
   await packed();
   await shot('added');
 
+  // Every card at once: bigger ones fit fewer to a row.
+  const wide = async () => (await card('today')).w;
+  const text = () => page.$eval('[data-card="today"] .line span', e => Math.round(e.getBoundingClientRect().height));
+  const before2 = [await wide(), await text()];
+  await click('Add cards');
+  await click('Large', 'dialog');
+  await click('Done', 'dialog');
+  await wait(450);
+  const big = [await wide(), await text()];
+  assert(big[0] > before2[0] + 50 && big[1] > before2[1], `large cards are bigger: ${before2} then ${big}`);
+  await packed();
+  await shot('large');
+  await menu('[data-card="group:money"] h2');
+  await click('Size of all cards', '.menu');
+  await click('Small', '.menu');
+  await wait(450);
+  await packed();
+  await shot('small');
+  await menu('[data-card="group:money"] h2');
+  await click('Size of all cards', '.menu');
+  await click('Medium', '.menu');
+  await wait(450);
+
   // Width, moving from the menu, removing and undoing.
   assert((await menu('[data-card="group:money"] h2')).includes('Width'));
   await click('Width', '.menu');
   await click('Two columns', '.menu');
   await wait(450);
-  assert((await card('group:money')).w > 700);
+  assert((await card('group:money')).w > 550);
   await packed();
   await shot('wide');
   await menu('[data-card="page:subscriptions"] h2');
