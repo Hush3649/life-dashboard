@@ -71,6 +71,14 @@ try {
   await shot('shifts');
   await click('Add');
   assert.match(await text('.brief'), /Day shift 09:00 to 17:00/);
+  await click('Edit shifts');
+  await click('Edit Day shift');
+  await page.$eval('.brief-form input', e => e.select());
+  await page.type('.brief-form input', 'Day shifts');
+  await shot('shifts-edit');
+  await click('Save');
+  await click('Close');
+  assert.match(await text('.brief'), /Day shifts 09:00 to 17:00/);
   await shot('desktop');
   await fits();
 

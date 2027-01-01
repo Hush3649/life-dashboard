@@ -7,40 +7,44 @@ import { fmtShort, now, relativeIn, today } from '../core/dates';
 import type { FeedItem } from '../core/feed';
 import { go } from '../core/nav';
 import { restore } from '../core/store';
-import { Dialog, Field, Tile, toast, Toggle } from '../core/ui';
+import { CardName, Dialog, Field, Tile, toast, Toggle } from '../core/ui';
 import { WeatherIcon } from '../weather/art';
 import { deg } from '../weather';
 import { current, describe, isToday, online, outlook, useForecast } from '../weather/data';
-import { addRun, brief, dropRun, hoursOn, runs, type Run } from './data';
+import { addRun, asRun, brief, changeRun, dropRun, hoursOn, runs, type Run } from './data';
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const ShiftDialog = ({ close }: { close: () => void }) => {
-  const [r, setR] = useState<Run>({ name: '', first: today.peek(), start: '09:00', end: '17:00', days: 1, every: null });
+  const fresh = (): Run => ({ name: '', first: today.peek(), start: '09:00', end: '17:00', days: 1, every: null });
+  const [r, setR] = useState<Run>(fresh), [changing, setChanging] = useState<string | null>(null);
   const set = (x: Partial<Run>) => setR({ ...r, ...x });
   const whole = (v: string, max: number) => Math.max(1, Math.min(max, Math.floor(+v) || 1));
   const off = r.every ? r.every - r.days : 0;
+  const have = runs(), stop = () => { setChanging(null); setR(fresh()); };
   const save = (e: Event) => {
     e.preventDefault();
+    const old = have.find(x => x.group === changing);
+    if (old) { toast('Shifts changed', { label: 'Undo', run: changeRun(old.group, old.list, r) }); return stop(); }
     const added = addRun(r);
     toast(r.every ? 'Shifts added to your calendar' : `${many(added.length, 'shift')} added to your calendar`, { label: 'Undo', run: () => { dropRun(added); } });
     close();
   };
-  const have = runs();
   return (
     <Dialog title="Your shifts" onClose={close}>
       {have.length > 0 && <ul class="lines brief-runs">{have.map(({ group, list }) => { const e = list[0].data; return (
         <li class="line" key={group}><div><b>{e.title}</b><small>{e.time} to {e.endTime}, {many(list.length, 'day')} {e.repeat ? `in every ${e.repeat.every}` : `from ${fmtShort(e.day)}`}</small></div>
-          <button type="button" class="btn" aria-label={`Delete ${e.title}`} onClick={() => { const ids = dropRun(list); toast('Shifts moved to recently deleted', { label: 'Undo', run: () => restore(...ids) }); }}>Delete</button></li>); })}</ul>}
+          <button type="button" class="btn" aria-label={`Edit ${e.title}`} aria-pressed={changing === group} onClick={() => { setChanging(group); setR(asRun(list)); }}>Edit</button>
+          <button type="button" class="btn" aria-label={`Delete ${e.title}`} onClick={() => { if (changing === group) stop(); const ids = dropRun(list); toast('Shifts moved to recently deleted', { label: 'Undo', run: () => restore(...ids) }); }}>Delete</button></li>); })}</ul>}
       <form onSubmit={save} class="brief-form">
-        <h3>Add shifts</h3>
+        <h3>{changing ? 'Change these shifts' : 'Add shifts'}</h3>
         <Field label="Name"><input value={r.name} placeholder="Shift" onInput={e => set({ name: e.currentTarget.value })} /></Field>
         <div class="row"><Field label="Starts"><input type="time" required value={r.start} onInput={e => set({ start: e.currentTarget.value })} /></Field><Field label="Ends"><input type="time" required value={r.end} onInput={e => set({ end: e.currentTarget.value })} /></Field></div>
         <div class="row"><Field label="First day"><input type="date" required value={r.first} onInput={e => set({ first: e.currentTarget.value })} /></Field>
           <Field label="Days in a row"><input type="number" min={1} max={14} required value={r.days} onInput={e => { const days = whole(e.currentTarget.value, 14); set({ days, every: r.every && Math.max(r.every, days) }); }} /></Field></div>
         <Toggle label="Comes round again" hint="For a pattern, such as 4 on and 4 off" on={!!r.every} set={v => set({ every: v ? Math.max(7, r.days) : null })} />
         {r.every && <Field label="Full pattern, in days" hint={`${many(r.days, 'day')} of this shift, then ${many(off, 'day')} without it. For a mix, add each kind of shift on its own.`}><input type="number" min={r.days} max={84} required value={r.every} onChange={e => set({ every: Math.max(r.days, whole(e.currentTarget.value, 84)) })} /></Field>}
-        <footer><button type="button" class="btn" onClick={close}>Close</button><button class="btn primary">Add</button></footer>
+        <footer><button type="button" class="btn" onClick={changing ? stop : close}>{changing ? 'Cancel' : 'Close'}</button><button class="btn primary">{changing ? 'Save' : 'Add'}</button></footer>
       </form>
     </Dialog>
   );
@@ -67,7 +71,7 @@ const Briefing = () => {
   const key = (i: FeedItem) => `${i.page.id}${i.id}${i.day}`;
   return (<>
     <section class="card brief">
-      <h2>{new Date(at).getHours() < 12 ? 'Morning briefing' : "Today's briefing"}</h2>
+      <h2><CardName>{new Date(at).getHours() < 12 ? 'Morning briefing' : "Today's briefing"}</CardName></h2>
       <div class="brief-grid">
         <Block icon="briefcase" tint="blue" name="Shift" big>
           {b.shifts.map(i => <button type="button" class="brief-lead" key={key(i)} data-rec={i.id} onClick={() => open(i)}><b>{i.title}</b><span>{hoursOn(i, t)}</span></button>)}
