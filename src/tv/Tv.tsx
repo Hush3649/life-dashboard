@@ -50,7 +50,7 @@ const AppButton = ({ a, held, moving }: { a: BoxApp; held: (a: BoxApp) => void; 
   useEffect(() => stop, []);
   return <button type="button" class={`tv-app ${a.wide ? 'wide' : ''}`} aria-label={a.name}
     onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onContextMenu={e => e.preventDefault()} onClick={() => { stop(); if (!done.current) press(); done.current = false; }}
-    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) start(); }} onKeyUp={e => { if (e.key !== 'Enter') return; stop(); if (!done.current) press(); done.current = true; }}>
+    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); start(); }} onKeyUp={e => { if (e.key !== 'Enter') return; stop(); if (!done.current) press(); done.current = true; }}>
     {a.picture ? <img src={a.picture} alt="" draggable={false} /> : <span>{a.name}</span>}{!a.wide && a.picture && <span>{a.name}</span>}</button>;
 };
 
@@ -107,19 +107,28 @@ const On = ({ parts, got }: { parts: string[]; got: number }) => {
   // Silk moves a pointer and passes on only Play/Pause. The app, and other televisions, send the arrows as keys.
   useEffect(() => {
     const seen = () => { setPressed(x => x + 1); setWoken(Date.now()); };
+    // A held OK arrives as one press after another, and a stick does not always mark the later ones as repeats. Only the first counts.
+    let down = -Infinity;
+    const up = () => { down = -Infinity; };
     const press = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        const again = e.repeat || e.timeStamp - down < 1000;
+        down = e.timeStamp;
+        if (again) { e.preventDefault(); e.stopPropagation(); return; }
+      }
       seen();
       if (e.key === 'MediaPlayPause' || e.keyCode === 179) play.current();
       else if (e.key === 'Escape') { if (!back.current()) return; }
-      else if (e.key === 'Enter' && e.repeat) { /* still held from before: not a new press */ }
       else if (!moveHighlight(e.key)) return;
       e.preventDefault();
     };
     addEventListener('keydown', press, true);
+    addEventListener('keyup', up, true);
+    addEventListener('blur', up);
     addEventListener('pointerdown', seen, true);
     // The app asks this first when Back is pressed. False means there is nothing to close here.
     (window as any).lifeBack = () => back.current();
-    return () => { removeEventListener('keydown', press, true); removeEventListener('pointerdown', seen, true); delete (window as any).lifeBack; };
+    return () => { removeEventListener('keydown', press, true); removeEventListener('keyup', up, true); removeEventListener('blur', up); removeEventListener('pointerdown', seen, true); delete (window as any).lifeBack; };
   }, []);
   useEffect(() => { document.querySelector<HTMLElement>(mode === 'apps' ? '.tv-apps .tv-app' : editing ? '.tv-pick' : 'nav [aria-pressed=true]')?.focus({ preventScroll: true }); }, [mode]);
   useEffect(() => { if (picked) document.querySelector<HTMLElement>('nav button')?.focus(); }, [picked]);
