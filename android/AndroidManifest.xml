@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.hush3649.life.tv" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.hush3649.life.tv" android:versionCode="2" android:versionName="2.0">
   <!-- Stays at 29: from 30 on, Android hides the other installed apps from this one. -->
   <uses-sdk android:minSdkVersion="22" android:targetSdkVersion="29" />
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
   <application android:label="Life" android:icon="@drawable/icon" android:banner="@drawable/banner" android:allowBackup="false" android:hardwareAccelerated="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
@@ -13,5 +14,8 @@
         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
     </activity>
+    <receiver android:name="life.tv.Wake">
+      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+    </receiver>
   </application>
 </manifest>
