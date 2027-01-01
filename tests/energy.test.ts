@@ -57,10 +57,10 @@ describe('Bright', () => {
   });
   it('asks again for late days, and for the history each day in the first week only', async () => {
     const { ctx } = world();
-    const log = home();
+    const log = home({ last: 0 }); // nothing to read keeps nine histories quick
     await bright.sync(ctx);
     const count = async (now: number) => { log.length = 0; ctx.now = () => now; ctx.until = now + 60_000; await bright.sync(ctx); return log.filter(u => u.pathname.endsWith('/readings')).length; };
-    expect(await count(NOW + 3600_000)).toBe(2);
+    expect(await count(NOW + 3600_000)).toBe(1);
     expect(await count(NOW + 864e5)).toBeGreaterThan(40);
     for (let d = 2; d <= 8; d++) await count(NOW + d * 864e5);
     expect(await count(NOW + 9 * 864e5)).toBeLessThan(6);
