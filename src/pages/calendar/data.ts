@@ -15,6 +15,8 @@ export interface CalEvent {
   remind: number | null;
   /** The person's choice to have this event in Google Calendar too. See pages/connections. */
   pushToGoogle?: boolean;
+  /** Added as a shift at work, and which run of shifts it belongs to. See src/briefing. */
+  shift?: string;
 }
 /** A copy of an event in Google Calendar, kept in step by supabase/functions/links. A repeating one is a single record. */
 export interface GoogleEvent {
