@@ -1,9 +1,11 @@
 /** Where each card goes. Columns are packed from the top, so no gaps are left between cards. */
 import type { HomeSpot } from '../../core/settings';
 
-export const GAP = 18;
-export const MIN_WIDTH = 340;
-export const columnsFor = (width: number) => Math.max(1, Math.min(4, Math.floor((width + GAP) / (MIN_WIDTH + GAP))));
+export const GAP = 14;
+/** The narrowest a card may be at full size. Smaller cards fit more columns. */
+export const MIN_WIDTH = 315;
+export const SCALES = { small: 0.75, medium: 0.85, large: 1 } as const;
+export const columnsFor = (width: number, scale = 1) => Math.max(1, Math.min(6, Math.floor((width + GAP) / (MIN_WIDTH * scale + GAP))));
 
 export interface Box { id: string; /** Columns wide. */ size: number; /** Left out, it goes to the shortest column. */ col?: number; h: number }
 export interface Place { id: string; col: number; size: number; top: number; h: number }

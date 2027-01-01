@@ -5,12 +5,12 @@ import { dropZone, swallowClick } from '../../core/drag';
 import { Icon } from '../../core/icons';
 import { go } from '../../core/nav';
 import { usePicture } from '../../core/pictures';
-import { setting, type HomeSpot } from '../../core/settings';
+import { setSetting, setting, type HomeSpot } from '../../core/settings';
 import { revision } from '../../core/store';
 import { InCard, openMenu, renameNamed, toast, type MenuItem } from '../../core/ui';
 import { pictureItems } from '../../shell/Pictures';
 import { arranging, cardInfo, choosingCards, emptyCards, removeCard, resizeCard, saveSpots, sizeOf, spots, type CardInfo } from './cards';
-import { arrange, columnsFor, GAP, heightOf, nearest, nudge, spotsFrom, type Box, type Way } from './layout';
+import { arrange, columnsFor, GAP, heightOf, nearest, nudge, SCALES, spotsFrom, type Box, type Way } from './layout';
 
 const SIZES = ['One column', 'Two columns', 'Three columns'];
 const WAYS: [Way, string][] = [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right'], ['top', 'To the top']];
@@ -28,7 +28,8 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
       ...(slot.querySelector('[data-card-name]') ? [renameNamed(`card:${info.id}`, info.first ?? info.title, { title: 'Rename this card', line: true })] : []),
       ...(cols > 1 ? [{ label: 'Width', icon: 'maximize', line: true, children: SIZES.slice(0, cols).map((label, i) => ({ label, off: size === i + 1, run: () => resizeCard(info.id, i + 1) })) }] : []),
       ...(moves.length ? [{ label: 'Move', icon: 'grip', line: cols === 1, children: moves }] : []),
-      { label: 'Arrange cards', icon: 'layout-grid', line: true, run: () => { arranging.value = true; } },
+      { label: 'Size of all cards', icon: 'gear', line: true, children: (['small', 'medium', 'large'] as const).map(v => ({ label: v[0].toUpperCase() + v.slice(1), off: setting('homeScale') === v, run: () => setSetting('homeScale', v) })) },
+      { label: 'Arrange cards', icon: 'layout-grid', run: () => { arranging.value = true; } },
       { label: 'Add cards', icon: 'plus', run: () => { choosingCards.value = true; } },
       { label: 'Remove from Home', icon: 'minus', danger: true, line: true, run: () => removeCard(info.id) },
     ], info.title);
@@ -77,7 +78,7 @@ export const Grid = () => {
     if (!root || s.held) return;
     const width = root.clientWidth;
     if (!width) return;
-    s.cols = columnsFor(width);
+    s.cols = columnsFor(width, innerWidth > 720 ? SCALES[setting('homeScale')] : 1);
     s.step = (width + GAP) / s.cols;
     // Cards nobody has placed stay in the column they first landed in, so ticking something off never reshuffles the page.
     const key = s.cols + JSON.stringify(s.list);
@@ -194,6 +195,7 @@ export const Grid = () => {
   }, []);
 
   void setting('homeCards');
+  void setting('homeScale');
   return (
     <div class={`home-grid ${arranging.value ? 'arranging' : ''}`} ref={grid}>
       {list.map(s => { const info = cardInfo(s.id)!; return <Slot key={s.id} info={info} spot={s} api={api} />; })}

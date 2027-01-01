@@ -25,9 +25,9 @@ describe('home page cards', () => {
     const rest = [box('a', 200, { col: 0 }), box('b', 200, { col: 1 }), box('c', 200, { col: 2 }), box('d', 200, { col: 1 })];
     const spot = (x: number, y: number) => { const o = nearest(rest, box('me', 100), 3, 400, x, y); const p = arrange(o, 3).find(q => q.id === 'me')!; return [p.col, p.top]; };
     expect(spot(10, 20)).toEqual([0, 0]);
-    expect(spot(20, 260)).toEqual([0, 218]);
-    expect(spot(410, 200)).toEqual([1, 218]);
-    expect(spot(390, 900)).toEqual([1, 436]);
+    expect(spot(20, 260)).toEqual([0, 214]);
+    expect(spot(410, 200)).toEqual([1, 214]);
+    expect(spot(390, 900)).toEqual([1, 428]);
   });
   it('moves one step at a time', () => {
     const all = [box('a', 100, { col: 0 }), box('b', 100, { col: 1 }), box('c', 100, { col: 0 })];

@@ -46,6 +46,8 @@ export interface Settings {
   /** Cards that come with the app and were taken off the home page. */
   homeOff: string[];
   homeCheckins: boolean;
+  /** How big the home page's cards are on a computer. A phone always shows them full size. */
+  homeScale: 'small' | 'medium' | 'large';
 }
 export interface HomeSpot {
   /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
@@ -63,7 +65,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', name: '', calendarHidden: [], calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true,
+  homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium',
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

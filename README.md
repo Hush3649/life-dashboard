@@ -90,6 +90,7 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 ## Home and menus
 
 - `src/pages/home`: `cards.tsx` says what can be a card (built-in ones in `builtin.ts`, page widgets, sidebar sections, pinned things), `layout.ts` packs them into columns, `Grid.tsx` moves them. A widget that returns nothing is hidden, unless the card was added by hand: then a plain card for that page shows.
+- The `homeScale` setting shrinks every card as a whole with CSS `zoom` (computers only), so build cards at normal size.
 - Right click: give a row its own menu with `openMenu(e, items, title)`. Anything without one gets the page's menu from `src/shell/Menus.tsx`. Mark rows with `id="rec-<id>"` or `data-rec="<id>"`, and choices added once with `menuExtras` show up on all of them.
 - Pictures: `<Photo>` and home cards can be changed or removed by right click. Choices are `card-picture` records, uploads are ordinary files.
 - Names: Everything on show can be renamed. An ordinary record gets `renameItem(value, save)` in its menu. Things that come with the app, such as pages, sidebar sections and home cards, get `renameNamed(what, first)`, kept as `name` records (`src/core/names.ts`). A page's `title` and `groupName(id)` already give the chosen name. Put a widget's heading in `<CardName>` so renaming its card works.
