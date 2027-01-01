@@ -33,6 +33,7 @@ const Service = ({ id, on, name, label }: { id: 'tuya' | 'alexa'; on: boolean; n
           <button type="button" class="btn danger" disabled={busy} onClick={async () => { if (await confirmBox({ title: `Disconnect ${name}?`, body: 'The saved key is deleted. Your favourites and scenes are kept in case you connect again.', yes: 'Disconnect' })) void run(() => disconnect(id)); }}>Disconnect</button>
         </div></div>}
       {on && !(id === 'tuya' && problem.value === 'key') ? <details><summary>Use a different key</summary>{entry}</details> : entry}
+      {id === 'alexa' && on && !routines.all.length && <p class="muted">Nothing to press yet. Add a Routine Trigger at voicemonkey.io, pick it as the “when” of a routine in the Alexa app, then press Look for new routines.</p>}
       {error && <p class="error" role="alert">{error}</p>}
     </>
   );

@@ -79,6 +79,31 @@ export const lookOf = (d: Device): Look => byCategory.get(d.category) ?? (d.cont
 export const readOnly = (d: Device) => lookOf(d) === 'lock';
 export const asksFirst = (d: Device) => lookOf(d) === 'garage' || lookOf(d) === 'alarm';
 
+/** Smart Life often names a setting only in Chinese, so the common ones are put into English here. */
+const ENGLISH: [RegExp, string][] = [
+  [/^switch_led$|^switch$/, 'Power'], [/^switch_(?:led_)?(\d+)$/, 'Socket $1'], [/^switch_usb(\d+)$/, 'USB $1'],
+  [/^countdown_?(\d+)$/, 'Timer $1'], [/^countdown_usb(\d+)$/, 'USB timer $1'], [/^countdown/, 'Timer'],
+  [/^bright_value/, 'Brightness'], [/^temp_value/, 'Warm to cool'], [/^(work_)?mode$/, 'Mode'], [/^temp_set$/, 'Temperature wanted'], [/^percent_control$/, 'How far open'],
+  [/^relay_status$/, 'After a power cut'], [/^light_mode$/, 'Indicator light'], [/^child_lock$/, 'Child lock'], [/^overcharge_switch$/, 'Overcharge protection'], [/^do_not_disturb$/, 'Do not disturb'],
+  // A star projector's own codes, which are shortened Chinese.
+  [/^SWKG$/, 'Ripples'], [/^SWHXKG$/, 'Ripples fade in and out'], [/^SWZS$/, 'Ripple speed'], [/^JGKG$/, 'Laser'], [/^JGHXKG$/, 'Laser fades in and out'], [/^JGLD$/, 'Laser brightness'],
+  [/^BDYYFG$/, 'Music style'], [/^MKFKG$/, 'Microphone'], [/^MKFLMD$/, 'Microphone sensitivity'], [/^BGDLKG$/, 'White light'], [/^CGDLKG$/, 'Coloured light'],
+];
+const CHINESE = /\p{Script=Han}/u;
+/** A name the person gave always wins. */
+export const labelOf = (c: Control): string => {
+  if (!CHINESE.test(c.name) && c.name !== c.code) return c.name.trim();
+  for (const [re, text] of ENGLISH) { const m = re.exec(c.code); if (m) return text.replace('$1', m[1] ?? ''); }
+  return words(c.code);
+};
+const CHOICES: Record<string, Record<string, string>> = {
+  relay_status: { off: 'Stay off', on: 'Turn on', memory: 'As it was', last: 'As it was' },
+  light_mode: { relay: 'On with the socket', pos: 'On when the socket is off', none: 'Always off', on: 'Always on' },
+};
+export const choiceOf = (c: Control, v: string) => CHOICES[c.code]?.[v] ?? words(v);
+/** Turning this off could cut the connection that would be needed to turn it on again. */
+export const keepsOnline = (d: Device, c: Control) => /\b(internet|router|wi-?fi|broadband|modem|hub|mesh|bridge)\b/i.test(switchesOf(d).length > 1 ? labelOf(c) : `${d.name} ${labelOf(c)}`);
+
 const writable = (d: Device) => (readOnly(d) ? [] : (d.controls ?? []).filter(c => c.write));
 /** The on and off switches: one for most things, several for a multi-way switch or strip. */
 export const switchesOf = (d: Device): Control[] => {
@@ -107,7 +132,7 @@ const real = (c: Control, n: number) => n / 10 ** (c.scale ?? 0);
 export const say = (c: Control, v: Value | undefined): string => {
   if (v === undefined) return 'Unknown';
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
-  if (c.type === 'enum') return words(String(v));
+  if (c.type === 'enum') return choiceOf(c, String(v));
   if (typeof v !== 'number') return String(v);
   if (/^(bright|temp_value)/.test(c.code)) return `${Math.max(1, Math.round((v / c.max!) * 100))}%`;
   const u = unitOf(c.unit);
@@ -153,7 +178,15 @@ export const statusOf = (d: Device, s: Live | undefined): string => {
   return [first, ...(on && level && s.values[level.code] !== undefined ? [say(level, s.values[level.code])] : []), ...facts].join(', ');
 };
 export const isLight = (d: Device) => lookOf(d) === 'light' && switchesOf(d).length > 0;
-export const inScenes = (d: Device) => !d.hidden && !asksFirst(d) && (switchesOf(d).length > 0 || !!coverOf(d));
+/** What a scene can change: each socket of an extension lead by itself, and never the one the internet is on. */
+export interface Target { key: string; name: string; d: Device; switches: Control[]; cover: Control | null; level: Control | null }
+export const targetsIn = (d: Device): Target[] => {
+  if (d.hidden || asksFirst(d)) return [];
+  const all = switchesOf(d), cover = coverOf(d), switches = all.filter(c => !keepsOnline(d, c));
+  if (cover) return [{ key: d.device, name: d.name, d, switches: [], cover, level: null }];
+  if (all.length > 1) return switches.map(c => ({ key: `${d.device} ${c.code}`, name: `${d.name}: ${labelOf(c)}`, d, switches: [c], cover: null, level: null }));
+  return switches.length ? [{ key: d.device, name: d.name, d, switches, cover: null, level: levelOf(d) }] : [];
+};
 /** Rooms in order, things with no room last, starred things first. */
 export const byRoom = (list: readonly Device[]) => {
   const rooms = new Map<string, Device[]>();

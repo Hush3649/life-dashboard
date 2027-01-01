@@ -16,6 +16,7 @@ const things = {
   lamp: { name: 'Corner lamp', category: 'dj', room_id: '1', online: true, model: lampModel, properties: { switch_led: false, bright_value_v2: 500 } },
   plug: { name: 'Kettle plug', category: 'cz', room_id: '2', online: true, model: [prop('switch_1', 'Switch', { type: 'bool' })], properties: { switch_1: true } },
   sad: { name: 'Stubborn light', category: 'dj', room_id: '2', online: true, model: lampModel, properties: { switch_led: false, bright_value_v2: 500 }, refuses: true },
+  lead: { name: 'Desk lead', category: 'cz', room_id: '2', online: true, model: [prop('switch_1', 'Xbox ', { type: 'bool' }), prop('switch_2', 'Internet', { type: 'bool' }), prop('relay_status', '上电状态设置', { type: 'enum', range: ['off', 'on', 'memory'] })], properties: { switch_1: true, switch_2: true, relay_status: 'memory' } },
   lock: { name: 'Front door', category: 'ms', online: true, model: [prop('switch', 'Unlock', { type: 'bool' })], properties: { switch: false } },
   off: { name: 'Shed light', category: 'dj', online: false, model: lampModel, properties: {} },
 };
@@ -139,6 +140,20 @@ try {
   things.lamp.properties.switch_led = false;
   await wait(2800);
   assert.equal(await status('Corner lamp'), 'Off', 'it looked again and showed the truth');
+
+  // Each socket is its own switch, and the one the internet is on asks first.
+  assert.equal(await page.$('[role=switch][aria-label="Desk lead"]'), null, 'no single button for a whole lead');
+  await click('Xbox, Desk lead');
+  await wait(150);
+  assert.deepEqual([things.lead.properties.switch_1, things.lead.properties.switch_2], [false, true]);
+  await click('Internet, Desk lead');
+  assert.equal(things.lead.properties.switch_2, true, 'it asked before cutting the internet');
+  await shot('house-real');
+  await click('Cancel');
+  await click('Desk lead, 1 of 2 on. Open');
+  const words = await page.$eval('dialog[open]', e => e.textContent);
+  assert(words.includes('After a power cut') && !/\p{Script=Han}/u.test(words), 'nothing is left in Chinese');
+  await click('Close');
 
   // A scene, and a favourite on the home page.
   await click('New scene');
