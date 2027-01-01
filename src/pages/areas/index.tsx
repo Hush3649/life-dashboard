@@ -17,6 +17,7 @@ import { openTodos, setDone, todos } from '../todo/data';
 import { TaggedNotes } from '../notes/TagUI';
 import { notesAboutRecs } from '../notes/tags';
 import { ClipChips } from '../../pins/Pins';
+import { HabitsFor } from '../habits/Ticks';
 import { openSheet } from '../../pins/data';
 import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulses, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
 import { AREA_ICONS, areaIcon, STARTERS } from './icons';
@@ -218,6 +219,7 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
         <div class="actions"><button type="button" class="btn" onClick={() => setEditing(true)}>Edit</button><button type="button" class="icon-btn" aria-label={`More for ${a.data.name}`} onClick={e => openMenu(e, [{ label: 'Delete area', danger: true, run: () => void removeArea(a).then(gone => { if (gone) back(); }) }], a.data.name)}><Icon of="dots" size={16} /></button></div>
       </header>
       {a.data.vision && <p class="vision">{a.data.vision}</p>}
+      <HabitsFor id={a.id} />
       <div class="area-stats">
         <div class="card"><h2>How does it feel now?</h2><Rating a={a} />{pulsesOf(a.id).length > 0 && <button type="button" class="link" onClick={() => setRatings(true)}>Earlier ratings</button>}</div>
         <FeelChart a={a} />
