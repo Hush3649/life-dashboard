@@ -54,6 +54,14 @@ try {
   await click('Good', 'dialog'); await click('Save', 'dialog');
   assert.match(await ring('Sleep'), /7h 30m of 8h/);
 
+  // Details about the person turn into calories to eat, and a goal turns into a forecast.
+  await click('Add my details');
+  await field('Height (feet)', '5'); await field('and inches', '8'); await field('Weight today', '70'); await field('Year you were born', '1990'); await field('Sex', 'female');
+  await click('Save', 'dialog');
+  assert.match(await body(), /Expected to burn.*To eat.*Left to eat/);
+  assert.doesNotMatch(await ring('Calories'), /of 2,200/);
+  await shot('calories-today');
+
   // A plan for every day, then a run that ticks today off and shows on the calendar.
   await click('Plan', '.fit nav');
   await click('New plan');
@@ -116,12 +124,42 @@ try {
   for (const [w, h, name] of [[1360, 1000, 'desk'], [390, 844, 'phone']]) {
     await p2.setViewport({ width: w, height: h, isMobile: w < 500, hasTouch: w < 500, deviceScaleFactor: 1 });
     await wait(200);
-    for (const t of ['Today', 'Workouts', 'Plan', 'Goals', 'Food', 'Body', 'Sleep']) {
+    for (const t of ['Today', 'Workouts', 'Plan', 'Goals', 'Calories', 'Body', 'Sleep']) {
       await press(t, '.fit nav');
       assert(await on(() => document.querySelector('main').scrollWidth <= innerWidth), `${t} is too wide at ${w}`);
       if (shots) { await wait(450); const full = await on(() => document.querySelector('main').scrollHeight); await p2.setViewport({ width: w, height: Math.min(2600, full + 140), isMobile: w < 500, hasTouch: w < 500 }); await wait(150); await p2.screenshot({ path: `${shots}/${name}-${t}.png` }); await p2.setViewport({ width: w, height: h, isMobile: w < 500, hasTouch: w < 500 }); await wait(100); }
     }
   }
+  // One exercise in full. Streets are only fetched when asked for; the test answers in place of the map server.
+  const asked = [];
+  await p2.setRequestInterception(true);
+  p2.on('request', r => { if (r.url().includes('openstreetmap')) { asked.push(r.url()); void r.respond({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path d="M0 90h256M120 0v256" stroke="#fff" stroke-width="9"/><path fill="none" stroke="#bbb" d="M0 0h256v256H0z"/></svg>' }); } else void r.continue(); });
+  for (const [w, h, name] of [[1360, 1000, 'desk'], [390, 844, 'phone']]) {
+    await p2.setViewport({ width: w, height: h, isMobile: w < 500, hasTouch: w < 500 });
+    await p2.waitForSelector('.fit nav');
+    await wait(300);
+    await press('Workouts', '.fit nav');
+    await on(() => document.querySelector('.fit-shape').parentElement.querySelector('.todo-text').click());
+    await wait(300);
+    const text = await on(() => document.querySelector('.fit-view').textContent);
+    assert.match(text, /Distance.*Moving time.*Average pace.*Pace.*Heart rate.*Height.*Each kilometre.*Fastest parts/);
+    assert(await on(() => document.querySelector('main').scrollWidth <= innerWidth), `an exercise is too wide at ${w}`);
+    if (name === 'desk') {
+      assert.equal(asked.length, 0, 'nothing is fetched until asked');
+      if (shots) await p2.screenshot({ path: `${shots}/desk-route-plain.png` });
+      await press('Show streets', '.fit-view');
+      await wait(300);
+      assert(asked.length > 3 && asked.length < 60, `${asked.length} tiles`);
+      assert.match(await on(() => document.querySelector('.fit-view').textContent), /© OpenStreetMap contributors/);
+      await on(() => document.querySelector('[aria-label=Closer]').click());
+      await p2.hover('.fit-track-chart .fit-chart');
+      await wait(200);
+      assert(await on(() => !!document.querySelector('.fit-map .here')), 'the chart points at the map');
+    }
+    if (shots) { await p2.setViewport({ width: w, height: 2400, isMobile: w < 500, hasTouch: w < 500 }); await wait(400); await p2.screenshot({ path: `${shots}/${name}-exercise.png` }); }
+  }
+  await press('Back', '.fit-view');
+
   await on(() => { location.hash = 'home'; });
   await wait(300);
   if (shots) { await p2.setViewport({ width: 390, height: 1900 }); await p2.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]); await wait(500); await p2.screenshot({ path: `${shots}/phone-home.png` }); }

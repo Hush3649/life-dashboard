@@ -4,7 +4,8 @@ import { emit } from '../../core/bus';
 import { addDays, today, type Day } from '../../core/dates';
 import { getRec, patchMany, purge, recordsOf, trash, type Rec } from '../../core/store';
 import { toast } from '../../core/ui';
-import { foods, goals, plans, sessions, sleeps, steps, weights, workouts, type Plan, type Session, type Workout } from './data';
+import { autoKcal, burns, foods, goals, plans, profile, sessions, sleeps, steps, target, weights, workouts, type Plan, type Session, type Workout } from './data';
+import { needFor, type Facts } from './energy';
 import { reachedOn, type Log } from './goals';
 import { matchSessions, tipsFor, type Tip } from './plan';
 
@@ -31,6 +32,13 @@ export const noticeTicks = (change: () => void) => {
   return now;
 };
 export const log = (): Log => ({ workouts: workouts.all, weights: weights.all, steps: steps.all, sleeps: sleeps.all });
+export const facts = (t: Day): Facts => ({
+  profile: profile(), burns: burns.all, workouts: workouts.all, foods: foods.all, weights: weights.all,
+  ahead: liveSessions().filter(s => s.data.day >= t && !s.data.skipped && !sessionDone(s)).map(s => s.data),
+  goal: goals.all.filter(g => g.data.type === 'weight' && !g.data.doneDay).sort((a, b) => b.createdAt - a.createdAt)[0]?.data ?? null,
+});
+/** What to eat on a day: the target typed in, or the one worked out from what is burnt. */
+export const kcalFor = (day: Day): number => (autoKcal() ? needFor(facts(today.value), day, today.value)?.kcal : null) ?? target('kcal');
 export const activePlans = (t: Day) => plans.all.filter(p => p.data.end >= t).sort((a, b) => a.data.start.localeCompare(b.data.start));
 export const allTips = (t: Day): { plan: Rec<Plan>; tip: Tip }[] => activePlans(t).flatMap(plan => tipsFor(plan, liveSessions(), matches(), workouts.all, sleeps.all, t).map(tip => ({ plan, tip })));
 export const applyTip = (plan: Rec<Plan>, tip: Tip) => {
@@ -41,7 +49,7 @@ export const applyTip = (plan: Rec<Plan>, tip: Tip) => {
 /** A suggestion turned down stays down, on every device. */
 export const putAside = (plan: Rec<Plan>, tip: Tip) => plans.patch(plan.id, { aside: [...(plan.data.aside ?? []), tip.key].slice(-50), ...(tip.planData?.reviewed ? { reviewed: tip.planData.reviewed } : {}) });
 
-export const isEmpty = () => ![workouts, foods, weights, steps, sleeps, plans, goals].some(c => c.all.length) && !sessions.all.length;
+export const isEmpty = () => ![workouts, foods, weights, steps, sleeps, plans, goals, burns].some(c => c.all.length) && !sessions.all.length;
 
 /** Started once by the page. Marks goals reached the moment the records show it, and clears up after plans deleted for good. */
 export const watch = () => effect(() => {

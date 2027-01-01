@@ -70,7 +70,7 @@ const tidy = () => {
   queueMicrotask(() => {
     patchMany([
       ...pay.map(({ bank: b, typed: t }) => ({ id: b.id, data: { category: b.data.category ?? t.data.category, notes: [b.data.notes, t.data.notes].filter(Boolean).join(' · ') } })),
-      ...gym.map(({ hevy: h, watch: w }) => ({ id: h.id, data: { minutes: h.data.minutes ?? w.data.minutes, kcal: h.data.kcal ?? w.data.kcal, hr: h.data.hr ?? w.data.hr } })),
+      ...gym.map(({ hevy: h, watch: w }) => ({ id: h.id, data: { minutes: h.data.minutes ?? w.data.minutes, kcal: h.data.kcal ?? w.data.kcal, hr: h.data.hr ?? w.data.hr, track: w.id.slice(7) } })),
     ]);
     if (pay.length) remove(...pay.map(p => p.typed.id));
     // Garmin still has it. Gone for good here, so it is not brought in again next time.

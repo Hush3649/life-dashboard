@@ -9,14 +9,16 @@ import { getRec, revision, type Rec } from '../../core/store';
 import { confirmBox, Empty, openMenu, PageHead, toast, toastDeleted } from '../../core/ui';
 import { BarChart, LineChart, Ring } from './charts';
 import {
-  byNewest, exerciseNames, fmtMins, fmtNum, fmtPace, foods, foodsOn, goals, knownFoods, logSleep, logSteps, logWeight, mealAt, MEALS, onDay, pace, parseFood, perWeek, plans, sessions, setText, sleeps, SPORTS, steps, target, targetsChosen, totals, volume, weekWorkouts, weights, workingSets, workouts,
+  autoKcal, byNewest, exerciseNames, fmtMins, fmtNum, fmtPace, foods, foodsOn, goals, knownFoods, logSleep, logSteps, logWeight, mealAt, MEALS, onDay, pace, parseFood, perWeek, plans, sessions, setText, sleeps, SPORTS, steps, target, targetsChosen, totals, trackOf, volume, weekWorkouts, weights, workingSets, workouts,
   type Food, type Goal, type Meal, type Plan, type Session, type Workout,
 } from './data';
+import { EnergyCard, EnergyDays, ProfileForm, WeightForecast } from './calories';
 import { addExamples, exampleRecords, removeExamples } from './examples';
 import { blankSession, blankWorkout, DayForm, FoodForm, GoalForm, ImportForm, PlanForm, QUALITY, sessionFrom, SessionForm, sessionLine, SleepForm, TargetForm, WorkoutForm } from './forms';
 import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints } from './goals';
-import { activePlans, allTips, applyTip, isEmpty, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
+import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
 import { nextLoad } from './plan';
+import { RouteShape, WorkoutView } from './track';
 import { SyncLine } from '../connections/line';
 
 const ICON = `
@@ -32,12 +34,12 @@ const ICON = `
 .##......##.
 ............
 ............`;
-const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Food'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
+const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Calories'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
 type Tab = (typeof TABS)[number][0];
 type Form =
   | { f: 'workout'; rec?: Rec<Workout>; start: Workout } | { f: 'food'; rec?: Rec<Food>; day: Day; meal: Meal } | { f: 'weight' | 'steps' | 'sleep'; day: Day }
-  | { f: 'targets' | 'import' } | { f: 'goal'; rec?: Rec<Goal> } | { f: 'plan'; preset?: Parameters<typeof PlanForm>[0]['preset'] } | { f: 'session'; rec?: Rec<Session>; start: Session };
-type Open = (f: Form) => void;
+  | { f: 'targets' | 'import' | 'about' } | { f: 'goal'; rec?: Rec<Goal> } | { f: 'plan'; preset?: Parameters<typeof PlanForm>[0]['preset'] } | { f: 'session'; rec?: Rec<Session>; start: Session };
+type Open = (f: Form | { f: 'view'; id: string }) => void;
 const count = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`;
 
 /* ---------- Pieces ---------- */
@@ -46,13 +48,14 @@ const Rings = ({ open, small }: { open: Open; small?: boolean }) => {
   const eaten = foodsOn(t), sum = totals(eaten);
   const night = onDay(sleeps.all, t)?.data.minutes ?? null;
   const done = weekWorkouts(workouts.all, t).length, walked = onDay(steps.all, t)?.data.steps ?? null;
+  const kcal = kcalFor(t);
   return (
     <div class="fit-rings">
-      <Ring label="Steps" value={walked} target={target('steps')} show={n => fmtNum(n)} onClick={() => open({ f: 'steps', day: t })} note={walked === null ? 'Tap to log' : `${fmtNum(target('steps') - walked)} to go`} />
-      <Ring label="Calories" value={eaten.length ? sum.kcal : null} target={target('kcal')} show={n => fmtNum(n)} limit onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} note={eaten.length ? `${fmtNum(target('kcal') - sum.kcal)} left` : 'Tap to add food'} />
-      {!small && <Ring label="Protein" value={eaten.length ? sum.protein : null} target={target('protein')} show={n => `${fmtNum(n)}g`} onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} />}
-      <Ring label="Sleep" value={night} target={target('sleep') * 60} show={fmtMins} onClick={() => open({ f: 'sleep', day: t })} note={night === null ? 'Tap to log' : undefined} />
-      <Ring label="Workouts" value={done} target={target('workouts')} show={n => String(n)} onClick={() => open({ f: 'workout', start: blankWorkout(t) })} note="This week" />
+      <Ring label="Steps" tone="steps" value={walked} target={target('steps')} show={n => fmtNum(n)} onClick={() => open({ f: 'steps', day: t })} note={walked === null ? 'Tap to log' : `${fmtNum(target('steps') - walked)} to go`} />
+      <Ring label="Calories" tone="eaten" value={eaten.length ? sum.kcal : null} target={kcal} show={n => fmtNum(n)} limit onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} note={eaten.length ? `${fmtNum(kcal - sum.kcal)} left` : 'Tap to add food'} />
+      {!small && <Ring label="Protein" tone="protein" value={eaten.length ? sum.protein : null} target={target('protein')} show={n => `${fmtNum(n)}g`} onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} />}
+      <Ring label="Sleep" tone="sleep" value={night} target={target('sleep') * 60} show={fmtMins} onClick={() => open({ f: 'sleep', day: t })} note={night === null ? 'Tap to log' : undefined} />
+      <Ring label="Workouts" tone="move" value={done} target={target('workouts')} show={n => String(n)} onClick={() => open({ f: 'workout', start: blankWorkout(t) })} note="This week" />
     </div>
   );
 };
@@ -98,12 +101,13 @@ const workoutLine = (w: Workout) => [
   w.exercises.length > 0 && count(w.exercises.reduce((n, e) => n + workingSets(e).length, 0), 'set'), volume(w) > 0 && `${fmtNum(volume(w))} kg lifted`, w.kcal && `${fmtNum(w.kcal)} kcal`, w.hr && `${w.hr} bpm`,
 ].filter(Boolean) as string[];
 const WorkoutRow = ({ w, open, flash }: { w: Rec<Workout>; open: Open; flash?: boolean }) => {
-  const edit = () => open({ f: 'workout', rec: w, start: w.data });
-  const menu = [{ label: 'Edit', run: edit }, { label: 'Do it again today', run: () => open({ f: 'workout', start: { ...w.data, day: today.value, time: null, minutes: null, kcal: null, hr: null, notes: '', source: 'manual' } }) }, { label: 'Delete', danger: true, run: () => { workouts.remove(w.id); toastDeleted('Workout', w.id); } }];
+  const edit = () => open({ f: 'workout', rec: w, start: w.data }), view = () => open({ f: 'view', id: w.id }), line = trackOf(w)?.line;
+  const menu = [{ label: 'Details', run: view }, { label: 'Edit', run: edit }, { label: 'Do it again today', run: () => open({ f: 'workout', start: { ...w.data, day: today.value, time: null, minutes: null, kcal: null, hr: null, notes: '', source: 'manual' } }) }, { label: 'Delete', danger: true, run: () => { workouts.remove(w.id); toastDeleted('Workout', w.id); } }];
   return (
     <li id={`rec-${w.id}`} class={`todo fit-work ${flash ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu, w.data.title)}>
+      {line && <RouteShape line={line} />}
       <div class="todo-main">
-        <button type="button" class="todo-text" onClick={edit}>{w.data.title}</button>
+        <button type="button" class="todo-text" onClick={view}>{w.data.title}</button>
         <p class="meta"><span>{relative(w.data.day, today.value)}</span>{w.data.title !== SPORTS[w.data.sport] && <span>{SPORTS[w.data.sport]}</span>}{workoutLine(w.data).map(x => <span key={x}>{x}</span>)}{w.data.source === 'hevy' && <span>From Hevy</span>}</p>
         {w.data.exercises.length > 0 && <details class="fit-sets"><summary>{w.data.exercises.map(e => e.name).join(', ')}</summary><ul>{w.data.exercises.map((e, i) => <li key={i}><b>{e.name}</b><span>{e.sets.map(s => `${setText(s)}${s.warmup ? ' (warm-up)' : ''}`).join(', ')}</span></li>)}</ul></details>}
       </div>
@@ -123,6 +127,7 @@ const TodayTab = ({ open, flash, setTab }: P) => {
     <>
       <section class="card"><div class="fit-head"><h2>Today's targets</h2><button type="button" class="link" onClick={() => open({ f: 'targets' })}>Change targets</button></div>
         <Rings open={open} />{!targetsChosen() && <p class="muted">These are starter targets. Change them to suit you.</p>}</section>
+      <EnergyCard about={() => open({ f: 'about' })} eat={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} />
       <Tips />
       <div class="cards">
         <section class="card"><h2>{due.length ? 'To train today' : next.length ? 'Rest day' : 'Training plan'}</h2>
@@ -220,7 +225,7 @@ const GoalCard = ({ g, open, flash }: { g: Rec<Goal>; open: Open; flash: boolean
   return (
     <section id={`rec-${g.id}`} class={`card fit-goal ${flash ? 'flash' : ''}`}>
       <div class="fit-head"><h2>{d.title}</h2><button type="button" class="icon-btn" aria-label={`Edit ${d.title}`} onClick={() => open({ f: 'goal', rec: g })}><Icon of="dots" size={16} /></button></div>
-      <div class="meter" role="img" aria-label={`${Math.round(part * 100)}% there`}>{Array.from({ length: 16 }, (_, i) => <i key={i} class={i < (part >= 1 ? 16 : Math.min(15, Math.round(part * 16))) ? 'on' : ''} />)}</div>
+      <div class="fit-balance" role="img" aria-label={`${Math.round(part * 100)}% there`}><i style={{ width: `${part * 100}%` }} /></div>
       {d.doneDay ? <p class="fit-won"><Icon of="check" />Reached {relativeIn(d.doneDay, t)}</p> : (
         <>
           <p><b>{value === null ? 'Nothing logged yet' : `${d.type === 'lift' ? 'About ' : ''}${show(d.type, value)}`}</b> <span class="muted">towards {show(d.type, d.target)}{d.by && `, by ${fmtFull(d.by)}`}</span></p>
@@ -251,14 +256,14 @@ const FoodTab = ({ open, flash }: P) => {
   useEffect(() => { if (focused) setDay(focused.data.day); }, [flash]);
   const list = foodsOn(day), sum = totals(list), known = knownFoods(foods.all).slice(0, 8);
   const meal = mealAt(new Date(now.value).getHours());
-  const week = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13)).map(d => ({ day: d, value: totals(foodsOn(d)).kcal }));
   const add = (f: Food) => { const r = foods.add({ ...f, day, meal }); emit('activity', { type: 'fitness.food' }); toast(`${f.name} added to ${meal.toLowerCase()}`, { label: 'Undo', run: () => foods.remove(r.id) }); };
   const copyFrom = foodsOn(addDays(day, -1));
   return (
     <>
+      <EnergyCard about={() => open({ f: 'about' })} />
       <div class="cal-nav"><button type="button" class="icon-btn" aria-label="Day before" onClick={() => setDay(addDays(day, -1))}><Icon of="left" /></button><h2>{relative(day, t)}</h2>
         <button type="button" class="icon-btn" aria-label="Day after" disabled={day >= t} onClick={() => setDay(addDays(day, 1))}><Icon of="right" /></button>{day !== t && <button type="button" class="btn" onClick={() => setDay(t)}>Today</button>}</div>
-      <section class="card fit-sums"><p><b>{fmtNum(sum.kcal)}</b><small>of {fmtNum(target('kcal'))} kcal</small></p><p><b>{fmtNum(sum.protein)}g</b><small>of {fmtNum(target('protein'))}g protein</small></p><p><b>{fmtNum(sum.carbs)}g</b><small>carbs</small></p><p><b>{fmtNum(sum.fat)}g</b><small>fat</small></p></section>
+      <section class="card fit-sums"><p><b>{fmtNum(sum.kcal)}</b><small>{day < t && autoKcal() ? 'kcal' : `of ${fmtNum(kcalFor(day))} kcal`}</small></p><p><b>{fmtNum(sum.protein)}g</b><small>of {fmtNum(target('protein'))}g protein</small></p><p><b>{fmtNum(sum.carbs)}g</b><small>carbs</small></p><p><b>{fmtNum(sum.fat)}g</b><small>fat</small></p></section>
       {known.length > 0 && <div><p class="muted">Add again to {meal.toLowerCase()}</p><div class="chips fit-wrap">{known.map(f => <button type="button" class="chip" key={f.name} onClick={() => add(f)}>{f.name} {fmtNum(f.kcal)}</button>)}</div></div>}
       <div class="cards">{MEALS.map(m => {
         const l = list.filter(f => f.data.meal === m);
@@ -269,7 +274,8 @@ const FoodTab = ({ open, flash }: P) => {
         );
       })}</div>
       {!list.length && copyFrom.length > 0 && <button type="button" class="btn" onClick={() => { const ids = copyFrom.map(f => foods.add({ ...f.data, day }).id); toast('Copied the day before', { label: 'Undo', run: () => foods.remove(...ids) }); }}>Copy everything from the day before</button>}
-      {week.some(b => b.value) && <section class="card"><h2>Calories, last 14 days</h2><BarChart name="Calories" bars={week} goal={{ value: target('kcal'), label: `Target ${fmtNum(target('kcal'))}` }} show={n => `${fmtNum(n)} kcal`} axis={n => fmtNum(n)} /></section>}
+      <EnergyDays />
+      <WeightForecast about={() => open({ f: 'about' })} />
     </>
   );
 };
@@ -293,6 +299,7 @@ const BodyTab = ({ open }: P) => {
       <section class="card"><h2>Weight</h2>
         {from.length ? <><p class="muted">Latest {fmtNum(from.at(-1)!.value, 1)} kg.{change !== null && ` The seven-day average ${Math.abs(change) < 0.1 ? 'is steady' : `is ${change < 0 ? 'down' : 'up'} ${fmtNum(Math.abs(change), 1)} kg`} over this time.`} Each dot is one reading.</p>
           <LineChart name="Weight" dots={from} line={line} goal={aim ? { value: aim, label: `Goal ${fmtNum(aim, 1)} kg` } : undefined} show={x => `${fmtNum(x, 1)} kg`} /></> : <p class="muted">{all.length ? 'No readings in this time.' : 'Log your weight to start the chart.'}</p>}</section>
+      <WeightForecast about={() => open({ f: 'about' })} />
       <section class="card"><h2>Steps, last {span} days</h2>
         {walked.length ? <><p class="muted">{fmtNum(walked.reduce((a, b) => a + b.value, 0) / walked.length)} a day on average, over {count(walked.length, 'logged day')}.</p><BarChart name="Steps" bars={bars} goal={{ value: target('steps'), label: `Target ${fmtNum(target('steps'))}` }} show={x => fmtNum(x)} tip={p => (p.value ? '' : 'Not logged')} /></> : <p class="muted">No steps logged in this time.</p>}</section>
     </>
@@ -329,6 +336,7 @@ const Forms = ({ form, close, made }: { form: Form | null; close: () => void; ma
     case 'weight': case 'steps': return <DayForm what={form.f} day={form.day} close={close} />;
     case 'sleep': return <SleepForm day={form.day} close={close} />;
     case 'targets': return <TargetForm close={close} />;
+    case 'about': return <ProfileForm close={close} />;
     case 'import': return <ImportForm close={close} />;
     case 'goal': return <GoalForm rec={form.rec} close={close} />;
     case 'plan': return <PlanForm preset={form.preset} close={close} made={made} />;
@@ -340,7 +348,9 @@ const Page = () => {
   const [tab, setTab] = useState<Tab>('today');
   const [form, setForm] = useState<Form | null>(null);
   const [flash, setFlash] = useState('');
+  const [view, setView] = useState<string | null>(null);
   const t = today.value;
+  const open: Open = f => { if (f.f === 'view') setView(f.id); else setForm(f); };
   const focus = route.value.focus;
   useEffect(() => {
     if (!focus) return;
@@ -348,6 +358,7 @@ const Page = () => {
     if (focus === 'tips') { setTab('plan'); return; }
     const r = getRec(focus), to = r && KIND_TAB[r.kind];
     if (!to) return;
+    setView(null);
     setTab(to);
     setFlash(focus);
     setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 80);
@@ -355,6 +366,7 @@ const Page = () => {
   }, [focus]);
   const View = { today: TodayTab, workouts: WorkoutsTab, plan: PlanTab, goals: GoalsTab, food: FoodTab, body: BodyTab, sleep: SleepTab }[tab];
   revision.value;
+  const seen = view ? workouts.get(view) : undefined;
   return (
     <div class="fit">
       <PageHead title="Fitness">
@@ -365,10 +377,10 @@ const Page = () => {
         ], 'Log')}><Icon of="plus" size={12} />Log</button>
       </PageHead>
       <SyncLine service="garmin" />
-      <nav class="chips fit-wrap" aria-label="Fitness sections">{TABS.map(([id, name]) => <button type="button" class="chip" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</nav>
+      <nav class="chips fit-wrap" aria-label="Fitness sections">{TABS.map(([id, name]) => <button type="button" class="chip" key={id} aria-pressed={tab === id} onClick={() => { setView(null); setTab(id); }}>{name}</button>)}</nav>
       {isEmpty() && <div class="notice"><p>Nothing here yet. Log something, import your Hevy history, or look around with made-up data first.</p><button type="button" class="link" onClick={addExamples}>Show me examples</button></div>}
       {exampleRecords().length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { removeExamples(); toast('Examples removed'); }}>Remove the examples</button></p>}
-      <View key={tab} open={setForm} flash={flash} setTab={setTab} />
+      {seen ? <WorkoutView key={seen.id} w={seen} back={() => setView(null)} edit={() => setForm({ f: 'workout', rec: seen, start: seen.data })} /> : <View key={tab} open={open} flash={flash} setTab={setTab} />}
       <Forms form={form} close={() => setForm(null)} made={() => setTab('plan')} />
     </div>
   );
@@ -380,8 +392,8 @@ const Widget = () => {
   const t = today.value, due = liveSessions().filter(s => s.data.day === t && !s.data.skipped);
   return (
     <section class="card fit"><div class="fit-head"><h2>Fitness</h2><button type="button" class="link" onClick={() => go('fitness')}>Open</button></div>
-      <Rings open={setForm} small />
-      {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={setForm} />)}</ul>}
+      <Rings open={f => f.f !== 'view' && setForm(f)} small />
+      {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={f => f.f !== 'view' && setForm(f)} />)}</ul>}
       <Forms form={form} close={() => setForm(null)} made={() => go('fitness')} />
     </section>
   );
@@ -419,7 +431,7 @@ const dates = (from: Day, to: Day): DateItem[] => {
 };
 
 export default definePage({
-  id: 'fitness', title: 'Fitness', icon: ICON, group: 'body', position: 1, keywords: 'workouts gym running steps calories food weight sleep training plan hevy garmin health', component: Page, widget: Widget,
+  id: 'fitness', title: 'Fitness', icon: ICON, group: 'body', position: 1, keywords: 'map route forecast burnt workouts gym running steps calories food weight sleep training plan hevy garmin health', component: Page, widget: Widget,
   kinds: {
     'fit-workout': { label: 'Workout', title: (d: Workout) => d.title, text: (d: Workout) => `${SPORTS[d.sport] ?? ''} ${d.notes ?? ''} ${(d.exercises ?? []).map(e => e.name).join(' ')}` },
     'fit-plan': { label: 'Training plan', title: (d: Plan) => d.name },
@@ -429,6 +441,9 @@ export default definePage({
     'fit-weight': { label: 'Weight', title: d => `${d.kg} kg, ${fmtShort(d.day)}`, hidden: true },
     'fit-steps': { label: 'Steps', title: d => `${fmtNum(d.steps)} steps, ${fmtShort(d.day)}`, hidden: true },
     'fit-sleep': { label: 'Sleep', title: d => `Sleep, ${fmtShort(d.day)}`, hidden: true },
+    'fit-burn': { label: 'Calories burnt', title: d => `${fmtNum(d.total)} kcal burnt, ${fmtShort(d.day)}`, hidden: true },
+    'fit-track': { label: 'Route', title: () => 'Route', hidden: true },
+    'fit-profile': { label: 'About you', title: () => 'About you', hidden: true },
     'fit-target': { label: 'Fitness target', title: () => 'Target', hidden: true },
   },
   dates, checkins,

@@ -3,10 +3,11 @@
  * and every ring, chart, goal and plan reads only from them.
  *
  * Garmin's rows come from supabase/functions/links/garmin.ts, with source 'garmin', ids `garmin:<activity id>` for fit-workout,
- * and `steps:<day>`, `sleep:<day>`, `weight:<day>` for daily values. A value typed here has source 'manual', and Garmin then leaves it alone.
+ * `track:<activity id>` for its route in fit-track, and `steps:<day>`, `sleep:<day>`, `weight:<day>`, `burn:<day>` for daily values. A value typed here has source 'manual', and Garmin then leaves it alone.
  */
 import { applyRemote, collection, getRec, newId, purge, type Rec } from '../../core/store';
 import { emit } from '../../core/bus';
+import type { Track } from '../../../supabase/functions/links/fit';
 import { addDays, daysBetween, weekStart, type Day } from '../../core/dates';
 
 export type Source = 'manual' | 'hevy' | 'garmin';
@@ -19,7 +20,15 @@ export interface Workout {
   title: string; sport: Sport; day: Day; time: string | null;
   minutes: number | null; km: number | null; kcal: number | null; hr: number | null;
   notes: string; exercises: Exercise[]; source: Source;
+  /** The watch's activity id, on a Hevy session that was also recorded on the watch. */
+  track?: string;
 }
+/** Route and readings of one exercise, made by supabase/functions/links/fit.ts. It shows where someone lives, so it never leaves their own records. */
+export type { Track, Split } from '../../../supabase/functions/links/fit';
+/** What the watch says was burnt. Today's is so far. */
+export interface Burn { day: Day; total: number; resting: number; active: number; source: Source }
+export type Life = 'sitting' | 'light' | 'active';
+export interface Profile { cm: number; born: number; sex: 'male' | 'female' | ''; life: Life }
 export const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'] as const;
 export type Meal = (typeof MEALS)[number];
 export interface Food { day: Day; meal: Meal; name: string; kcal: number; protein: number | null; carbs: number | null; fat: number | null }
@@ -65,12 +74,21 @@ export const sleeps = collection<Sleep>('fit-sleep');
 export const sessions = collection<Session>('fit-session');
 export const plans = collection<Plan>('fit-plan');
 export const goals = collection<Goal>('fit-goal');
+export const burns = collection<Burn>('fit-burn');
+export const tracks = collection<Track>('fit-track');
+const profiles = collection<Profile>('fit-profile');
+export const profile = (): Profile | null => { profiles.all; return profiles.get('fit-profile:me')?.data ?? null; };
+export const setProfile = (p: Profile) => { profiles.add(p, 'fit-profile:me'); };
+/** The route that goes with a workout, when the watch recorded one. */
+export const trackOf = (w: Rec<Workout>): Track | null => { tracks.all; const id = w.data.track ?? (w.id.startsWith('garmin:') ? w.id.slice(7) : w.id.startsWith(EXAMPLE) ? w.id : ''); return (id && tracks.get(`track:${id}`)?.data) || null; };
 const targetRecs = collection<{ value: number }>('fit-target');
 
 export const target = (k: keyof Targets): number => {
   targetRecs.all;
-  return targetRecs.get(`fit-target:${k}`)?.data.value ?? DEFAULT_TARGETS[k];
+  return targetRecs.get(`fit-target:${k}`)?.data.value || DEFAULT_TARGETS[k];
 };
+/** No calorie target typed in: it is worked out each day instead. */
+export const autoKcal = () => { targetRecs.all; return !targetRecs.get('fit-target:kcal')?.data.value; };
 export const setTarget = (k: keyof Targets, value: number) => { targetRecs.add({ value }, `fit-target:${k}`); };
 export const targetsChosen = () => targetRecs.all.length > 0;
 

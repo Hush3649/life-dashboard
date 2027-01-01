@@ -35,12 +35,14 @@ export interface Settings {
   googleSend: string[];
   /** What a new calendar event starts with. */
   googleNewEvents: boolean;
+  /** Draws streets under a route, fetched from OpenStreetMap. Off until asked for, because it tells them the area. */
+  mapStreets: boolean;
 }
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [],
-  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false,
+  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

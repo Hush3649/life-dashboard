@@ -5,7 +5,7 @@ import { Icon } from '../../core/icons';
 import { newId, type Rec } from '../../core/store';
 import { attempt, Dialog, Field, Segmented, toast, toastDeleted, Toggle } from '../../core/ui';
 import {
-  exerciseNames, fmtMins, fmtNum, fmtSecs, foods, goals, knownFoods, logSleep, logSteps, logWeight, MEALS, minutesBetween, onDay, parseTime, plans, putMany, sessions, setTarget, sleeps, SPORTS, steps, target, weights, workouts,
+  autoKcal, exerciseNames, fmtMins, fmtNum, fmtSecs, foods, goals, knownFoods, logSleep, logSteps, logWeight, MEALS, minutesBetween, onDay, parseTime, plans, putMany, sessions, setTarget, sleeps, SPORTS, steps, target, weights, workouts,
   type Aim, type Exercise, type Food, type Goal, type GoalType, type Meal, type PlannedExercise, type Session, type Sport, type Targets, type Workout,
 } from './data';
 import { importHevy, parseHevy, statusOf, type Found } from './hevy';
@@ -175,12 +175,14 @@ export const SleepForm = ({ day: start, close }: { day: Day } & Close) => {
 /* ---------- Targets ---------- */
 export const TargetForm = ({ close }: Close) => {
   const keys: [keyof Targets, string, number, number][] = [['steps', 'Steps a day', 500, 100000], ['kcal', 'Calories a day', 800, 10000], ['protein', 'Protein a day (g)', 10, 500], ['sleep', 'Hours of sleep', 3, 14], ['workouts', 'Workouts a week', 1, 21]];
+  const [auto, setAuto] = useState(autoKcal());
   const [d, setD] = useState(() => Object.fromEntries(keys.map(([k]) => [k, str(target(k))])) as Record<keyof Targets, string>);
   return (
     <Dialog title="Your targets" onClose={close}>
-      <form onSubmit={e => { e.preventDefault(); for (const [k] of keys) if (+d[k] !== target(k)) setTarget(k, +d[k]); close(); }}>
+      <form onSubmit={e => { e.preventDefault(); for (const [k] of keys) if (k !== 'kcal' && +d[k] !== target(k)) setTarget(k, +d[k]); if (auto !== autoKcal() || (!auto && +d.kcal !== target('kcal'))) setTarget('kcal', auto ? 0 : +d.kcal); close(); }}>
         <p class="muted">These fill the rings.</p>
-        <div class="row">{keys.map(([k, label, min, max]) => <Num key={k} label={label} required min={min} max={max} value={d[k]} set={v => setD({ ...d, [k]: v })} />)}</div>
+        <Toggle label="Work out my calories each day" hint="From what you burn, your plan and your weight goal." on={auto} set={setAuto} />
+        <div class="row">{keys.filter(([k]) => k !== 'kcal' || !auto).map(([k, label, min, max]) => <Num key={k} label={label} required min={min} max={max} value={d[k]} set={v => setD({ ...d, [k]: v })} />)}</div>
         <Foot close={close} />
       </form>
     </Dialog>

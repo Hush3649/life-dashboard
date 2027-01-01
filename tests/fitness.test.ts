@@ -1,10 +1,14 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, it, test } from 'vitest';
 import { collection, getRec, remove, wipeDevice, type Rec } from '../src/core/store';
 import { addDays, daysBetween, weekStart } from '../src/core/dates';
 import { importHevy, parseHevy, parseWhen, statusOf } from '../src/pages/fitness/hevy';
 import { buildPlan, learn, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
 import { outlook, reachedOn, slope, type Log } from '../src/pages/fitness/goals';
+import { encodeLine } from '../supabase/functions/links/fit.ts';
+import { burnFor, forecasts, meets, needFor, resting, usual, weeklyAim, type Facts } from '../src/pages/fitness/energy';
+import { decodeLine, inZones, paceAlong } from '../src/pages/fitness/track';
+import { blankSession, blankWorkout } from '../src/pages/fitness/forms';
 import { knownFoods, logSleep, logSteps, logWeight, minutesBetween, onDay, oneRep, parseFood, parseTime, perWeek, sleeps, steps, weights, workouts, type Goal, type Plan, type Session, type Workout } from '../src/pages/fitness/data';
 
 beforeEach(wipeDevice);
@@ -184,4 +188,66 @@ test('goals: reached, and realistic dates', () => {
   const avg = goal({ type: 'steps', target: 8000, start: null });
   expect(reachedOn(avg, log({ steps: [1, 2, 3, 4, 5].map(d => rec({ day: addDays(T, -d), steps: 9000, source: 'manual' as const })) }), T)).toBe(T);
   expect(reachedOn(avg, log({ steps: [1, 2].map(d => rec({ day: addDays(T, -d), steps: 9000, source: 'manual' as const })) }), T)).toBe(null);
+});
+
+describe('calories and forecasts', () => {
+  const me = { cm: 180, born: +T.slice(0, 4) - 30, sex: 'male' as const, life: 'light' as const };
+  const burn = (n: number, total = 2400, active = 600) => rec({ day: addDays(T, -n), total, resting: 1800, active, source: 'garmin' as const });
+  const weigh = (n: number, kg: number) => rec({ day: addDays(T, -n), kg, source: 'manual' as const });
+  const facts = (x: Partial<Facts>): Facts => ({ profile: me, burns: [], workouts: [], foods: [], weights: [weigh(1, 80)], ahead: [], goal: null, ...x });
+  const goal = (target: number, by: string | null = null): Goal => ({ title: '', type: 'weight', target, start: 80, startDay: T, by, doneDay: null });
+  const run = (n: number, km: number, kcal: number) => rec({ ...blankWorkout(addDays(T, -n)), km, minutes: km * 6, kcal });
+  it('works out resting calories, and uses the watch once it has five days', () => {
+    expect(resting(me, 80, T)).toBe(800 + 1125 - 150 + 5);
+    expect(usual(facts({}), T)).toMatchObject({ from: 'sums', base: 1780 * 1.4 });
+    expect(usual(facts({ profile: null }), T)).toBe(null);
+    const days = [1, 2, 3, 4, 5].map(n => burn(n));
+    expect(usual(facts({ burns: days }), T)).toMatchObject({ from: 'watch', base: 2400, days: 5 });
+    // A day with the watch off, and a day with a run in it, do not change what an ordinary day is.
+    const u = usual(facts({ burns: [...days, burn(6, 1800, 0), burn(7, 2900, 1100)], workouts: [run(7, 7, 550)] }), T)!;
+    expect([u.days, u.base]).toEqual([6, 2400]);
+  });
+  it('expects more on a day with a run planned, from past runs, and never less than already burnt', () => {
+    const f = facts({ burns: [1, 2, 3, 4, 5].map(n => burn(n)), workouts: [run(3, 5, 400), run(9, 10, 800)], ahead: [{ ...blankSession(T), km: 5 }] });
+    const b = burnFor(f, T, T)!;
+    expect(b.planned).toBeCloseTo(400 - (30 * 1780) / 1440, 0);
+    expect(b.total).toBeCloseTo(b.base + b.planned, 5);
+    expect(burnFor({ ...f, burns: [...f.burns, burn(0, 3500, 1700)] }, T, T)!.total).toBe(3500);
+    expect(burnFor(f, addDays(T, -1), T)).toMatchObject({ total: 2400, real: true });
+  });
+  it('sets what to eat from the weight goal, safely', () => {
+    const burns = [1, 2, 3, 4, 5].map(n => burn(n));
+    expect(needFor(facts({ burns }), T, T)!.kcal).toBe(2400);
+    expect(needFor(facts({ burns, goal: goal(76) }), T, T)).toMatchObject({ kcal: 1850, floored: false, weekly: -0.5 });
+    // Ten kilos in three weeks is not on offer, and nobody is told to eat less than they burn lying down.
+    expect(needFor(facts({ burns, goal: goal(70, addDays(T, 21)) }), T, T)).toMatchObject({ kcal: 1780, floored: true, weekly: -1 });
+    expect(weeklyAim(facts({ weights: [weigh(1, 59)], goal: goal(55) }), T)).toBe(0);
+  });
+  it('forecasts from weigh-ins, from food, and from keeping to the target', () => {
+    const down = [0, 7, 14, 21, 28].map(n => weigh(n, 80 + n * 0.07));
+    const [a] = forecasts(facts({ weights: down }), T, 12);
+    expect([a.basis, a.weekly]).toEqual(['scales', expect.closeTo(-0.49, 2)]);
+    expect(a.points.at(-1)!.value).toBeGreaterThan(a.points[0].value - 0.49 * 12); // it slows down
+    const foods = [1, 2, 3, 4, 5, 6].map(n => rec({ day: addDays(T, -n), meal: 'Lunch' as const, name: 'x', kcal: 1900, protein: null, carbs: null, fat: null }));
+    const all = forecasts(facts({ foods, burns: [1, 2, 3, 4, 5, 6].map(n => burn(n)), goal: goal(78) }), T, 12);
+    expect(all.map(x => x.basis)).toEqual(['food', 'target']);
+    expect(all[0].weekly).toBeCloseTo((-500 * 7) / 7700, 2);
+    expect(all[1].points.at(-1)!.value).toBe(78);
+    expect(meets(all[1].points, 78)).toBe(addDays(T, 28));
+    expect(forecasts(facts({}), T)).toEqual([]);
+  });
+});
+
+describe('a route', () => {
+  it('reads back what the server wrote', () => {
+    const p: [number, number][] = [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453], [-33.9, 151.2]];
+    expect(decodeLine(encodeLine(p))).toEqual(p);
+  });
+  it('works out pace along the way and time in each heart rate zone', () => {
+    const t = [0, 10, 20, 30, 40, 50, 60, 70, 80], d = [0, 30, 60, 90, 120, 120, 120, 120, 120];
+    const p = paceAlong(t, d);
+    expect(p[1]).toBeCloseTo(333, 0);
+    expect(p[7]).toBe(null);
+    expect(inZones([0, 10, 30, 60], [90, 110, 150, 185], 200)).toEqual([10, 0, 20, 0, 30]);
+  });
 });

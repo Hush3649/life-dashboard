@@ -1,14 +1,29 @@
 /** Made-up data to try the page with. Every id starts with EXAMPLE, so the home page and this page can remove it all in one tap. */
+import { encodeLine } from '../../../supabase/functions/links/fit';
 import { addDays, daysBetween, today } from '../../core/dates';
 import { allRecords, newId, purge } from '../../core/store';
-import { EXAMPLE, putMany, type Food, type Goal, type Plan, type Session, type Sleep, type Steps, type Weight, type Workout } from './data';
+import { EXAMPLE, putMany, type Burn, type Food, type Goal, type Plan, type Session, type Sleep, type Steps, type Track, type Weight, type Workout } from './data';
 import { buildPlan, learn } from './plan';
 
 const many = <T>(kind: string, list: T[]) => { const items = list.map(data => ({ id: `${EXAMPLE}${newId()}`, data })); putMany(kind, items); return items; };
 /** Repeatable wobble between -1 and 1. */
 const wob = (n: number) => Math.sin(n * 12.9898) * Math.cos(n * 4.1414);
-export const exampleRecords = () => allRecords().filter(r => r.id.startsWith(EXAMPLE) && r.kind.startsWith('fit-') && !r.purged);
+export const exampleRecords = () => allRecords().filter(r => (r.id.startsWith(EXAMPLE) || r.id.startsWith(`track:${EXAMPLE}`)) && r.kind.startsWith('fit-') && !r.purged);
 export const removeExamples = () => purge(...exampleRecords().map(r => r.id));
+/** A made-up loop of Hyde Park, London. */
+const exampleTrack = (km: number, secs: number): Track => {
+  const N = 240, i = Array.from({ length: N + 1 }, (_, k) => k), turn = (k: number) => (k / N) * 2 * Math.PI * Math.max(1, Math.round(km / 4.2));
+  const shape = i.map((k): [number, number] => { const a = turn(k), r = 1 + 0.16 * Math.sin(3 * a) + 0.03 * wob(k % 17); return [51.5078 + 0.0034 * r * Math.sin(a), -0.1672 + 0.0098 * r * Math.cos(a)]; });
+  let t = 0;
+  const step = i.map(k => (k ? 1 + 0.09 * Math.sin(k / 23) + 0.05 * wob(k) : 0)), all = step.reduce((a, b) => a + b, 0), times = step.map(x => Math.round((t += (x / all) * secs)));
+  const hr = i.map(k => Math.round(112 + 42 * (1 - Math.exp(-k / 14)) + 7 * Math.sin(k / 19) + 2 * wob(k + 2))), alt = i.map(k => Math.round((18 + 7 * Math.sin(turn(k)) + 0.4 * wob(k)) * 10) / 10);
+  const at = (m: number) => times[Math.min(N, Math.round((m / (km * 1000)) * N))];
+  return {
+    line: encodeLine(shape), t: times, d: i.map(k => Math.round((k / N) * km * 1000)), alt, hr, moving: Math.round(secs), up: 24, down: 24, hrMax: Math.max(...hr), cadence: 164,
+    splits: Array.from({ length: Math.ceil(km - 0.1) }, (_, n) => { const to = Math.min(km, n + 1); return { km: Math.round((to - n) * 1000) / 1000, secs: at(to * 1000) - at(n * 1000), up: Math.round(4 * wob(n + 4)), hr: 148 + n * 2 }; }),
+    best: Object.fromEntries([400, 1000, 1609, 5000].filter(m => m <= km * 1000).map(m => [m, Math.round((secs / km) * (m / 1000) * (m < 2000 ? 0.94 : 0.99))])),
+  };
+};
 export const addExamples = () => {
   const t = today.peek();
   const back = (n: number) => addDays(t, -n);
@@ -25,6 +40,9 @@ export const addExamples = () => {
     return [];
   });
   const saved = many('fit-workout', list);
+  many<Burn>('fit-burn', range(30).map(n => { const extra = list.filter(w => w.day === back(n)).reduce((k, w) => k + (w.kcal ?? 0), 0), active = Math.round((n ? 520 : 210) + wob(n + 5) * 160 + extra); return { day: back(n), resting: n ? 1750 : 1020, active, total: (n ? 1750 : 1020) + active, source: 'garmin' }; }));
+  const runs = saved.filter(w => w.data.sport === 'run').slice(-4);
+  putMany('fit-track', runs.map(r => ({ id: `track:${r.id}`, data: exampleTrack(r.data.km!, r.data.minutes! * 60) })));
   many<Food>('fit-food', range(7).flatMap(n => [
     { day: back(n), meal: 'Breakfast' as const, name: 'Porridge and banana', kcal: 380, protein: 12, carbs: 68, fat: 7 },
     { day: back(n), meal: 'Lunch' as const, name: n % 2 ? 'Chicken wrap' : 'Lentil soup and bread', kcal: n % 2 ? 540 : 430, protein: n % 2 ? 36 : 21, carbs: 52, fat: 14 },
