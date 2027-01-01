@@ -20,6 +20,7 @@ import { Savings } from './savings';
 import { SyncLine } from '../connections/line';
 import { Debts } from './debt';
 import { Plan } from './plan';
+import { TodayCard } from './TodayCard';
 import './finance.css';
 
 const TABS: [TabId, string][] = [['overview', 'Overview'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
@@ -96,6 +97,7 @@ export const quickPayment = (text: string, day = today.peek()) => {
 const ICON = 'wallet';
 export default definePage({
   id: 'finance', title: 'Finance', icon: ICON, group: 'money', position: 1, component: Page, widget: Widget,
+  homeCards: () => (accounts.all.length && payPlan() ? [{ id: 'today', title: 'To spend today', icon: 'wallet', component: TodayCard }] : []),
   keywords: 'money bank monzo statement import budget spending pay wage salary earnings expenses savings debt forecast what if',
   kinds: {
     'fin-transaction': { label: 'Payment', title: (d: Tx) => `${d.name} ${money(d.amount)}`, text: (d: Tx) => `${d.text} ${d.notes}` },
@@ -110,6 +112,7 @@ export default definePage({
     'fin-goal-entry': { label: 'Saving', title: d => money(d.amount), hidden: true },
     'fin-debt-payment': { label: 'Debt payment', title: d => money(d.amount), hidden: true },
     'fin-dismissed': { label: 'Dismissed suggestion', title: d => d.key, hidden: true },
+    'fin-day': { label: 'Daily budget', title: () => 'Daily budget', hidden: true },
     'fin-setting': { label: 'Finance setting', title: () => 'Finance setting', hidden: true },
   },
   dates: (from, to) => {

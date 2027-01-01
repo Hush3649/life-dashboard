@@ -5,9 +5,10 @@ import { remove, wipeDevice } from '../src/core/store';
 import { lastBalance, parseDate, readLines, readStatement } from '../src/pages/finance/csv';
 import { money, parseMoney } from '../src/pages/finance/money';
 import { bankHolidays, easter, nextExtra, payDates, payMonths, periodAt } from '../src/pages/finance/pay';
-import { accounts, addTx, balanceOf, inBillsPots, isBillsPot, putBy, categoryOf, debts, entries, goals, guess, incomes, payDebt, debtLeft, goalSaved, planImport, remember, runImport, setCategory, shopKey, totals, txs } from '../src/pages/finance/data';
+import { accounts, addTx, setFin, balanceOf, inBillsPots, isBillsPot, putBy, categoryOf, debts, entries, goals, guess, incomes, payDebt, debtLeft, goalSaved, planImport, remember, runImport, setCategory, shopKey, totals, txs } from '../src/pages/finance/data';
 import { afterNextMonth, byCategory, everyday, flows, forecast, foundPay, foundSubs, goalPlan, NOTHING, payoff, priceChanges, safeToSpend } from '../src/pages/finance/sums';
 import { advice, aimFor, goalFromCut, grow } from '../src/pages/finance/advice';
+import { dayBudget, dayMoney, keepDay } from '../src/pages/finance/today';
 import { challenges, saved, whole } from '../src/pages/finance/challenge';
 import { addSub, answerUse, blankSub, endSub, guessSite, monthly, nextRenewal, onTrial, setPaid, subs, subDates, toAsk, unpaid, yearly } from '../src/pages/subscriptions/data';
 
@@ -331,4 +332,33 @@ test('a free trial warns in time, asks, and is charged only from its end', () =>
   expect(toAsk('2027-01-23')).toEqual([]);
   expect(toAsk('2027-01-24')).toMatchObject([{ day: '2027-01-27' }]);
   expect(onTrial(r.data, '2027-01-28')).toBe(false);
+});
+
+test('the daily budget leaves out bills, holds still while you spend, and takes the lower of usual and affordable', () => {
+  today.value = '2027-01-29'; // pay on 5 Feb: seven days
+  const a = account(90000, '2027-01-28');
+  addPay();
+  addSub({ name: 'Rent', type: 'bill', price: 20000, day: '2027-02-01' });
+  const buy = (name: string, pence: number, day: string, bankCategory = 'eating_out') => addTx({ name, amount: -pence, day, bankCategory, account: a.id, source: 'bank' });
+  expect(dayBudget('2027-01-29')).toMatchObject({ budget: 10000, spent: 0, left: 10000, usual: null });
+  buy('Noodle Bar', 1250, '2027-01-29');
+  buy('Rent', 20000, '2027-01-29', 'bills'); // paid early, and not part of the day
+  expect(dayBudget('2027-01-29')).toMatchObject({ budget: 10000, spent: 1250, left: 8750 });
+  setFin('dayBudget', 1000);
+  expect(dayBudget('2027-01-29')).toMatchObject({ budget: 1000, left: -250, own: true });
+  keepDay('2027-01-29', 1000);
+  today.value = '2027-01-30';
+  expect(dayMoney('2027-01-29')).toEqual({ budget: 1000, spent: 1250 });
+  expect(dayMoney('2027-01-27')).toBeNull();
+  setFin('dayBudget', null);
+  for (let i = 0; i < 35; i++) buy('Noodle Bar', 700, addDays('2027-01-30', -i));
+  const usual = dayBudget('2027-01-30')!;
+  expect(usual.budget).toBe(Math.floor(usual.usual! / 100) * 100);
+  expect(usual.budget).toBeLessThan(usual.afford);
+  accounts.patch(a.id, { balance: 24000 }); // almost nothing until pay, with savings behind it
+  accounts.add({ name: 'Rainy day', balance: 50000, balanceDay: '2027-01-30', type: 'savings' });
+  const lean = dayBudget('2027-01-30')!;
+  expect([lean.budget > lean.afford, lean.budget <= usual.budget, lean.fromSavings > 0]).toEqual([true, true, true]);
+  today.value = '2027-02-05'; // pay day, before it lands
+  expect(dayBudget('2027-02-05')!.afford).toBeGreaterThan(4000);
 });

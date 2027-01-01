@@ -32,6 +32,7 @@ export interface Settings {
   pagesArchived: string[];
   name: string;
   calendarHidden: string[];
+  countdownView: 'grid' | 'list';
   /** Colours switched off in the key above the calendar. */
   calendarTypesOff: string[];
   /** Which night the dark theme shows. */
@@ -75,7 +76,7 @@ export interface HomeSpot {
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 14, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
-  sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], calendarTypesOff: [],
+  sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
   homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium',

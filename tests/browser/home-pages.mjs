@@ -61,6 +61,23 @@ try {
   assert((await texts('.cd-past b')).includes('Moved in'));
   await shot('countdowns-history');
 
+  // Goals and plans follow the chosen view too, and the choice is kept.
+  await click('Grid');
+  await open('goals');
+  await click('Goal');
+  await fill('Goal', 'Run a 10k');
+  await fill('Target date (optional)', day(70));
+  await click('Save');
+  await open('countdowns');
+  assert.equal((await texts('.cd-goals .cd')).length, 1);
+  await shot('countdowns-goals-grid');
+  await click('List');
+  await open('home');
+  await open('countdowns');
+  assert.equal((await texts('.cd-goals .cd')).length, 0);
+  assert.equal((await texts('.cd-ends li')).length, 1);
+  await click('Grid');
+
   await open('wishlist');
   const wish = async (name, price, priority) => {
     await click('New wish');
