@@ -65,6 +65,9 @@ const RenameView = ({ o }: { o: Renaming }) => {
 };
 /** Which home page card this is inside, set by the home page. */
 export const InCard = createContext('');
+export const InView = createContext('');
+/** Which view of this home page card was chosen: '' for the usual one, or an id from its `views`. */
+export const useCardView = () => useContext(InView);
 /** The heading of a home page card, inside its h2, so that renaming the card or its page shows. `also` follows a name that was given, for a heading that says something. */
 export const CardName = ({ children, also }: { children: string; also?: string }) => {
   const id = useContext(InCard), mine = id ? named(`card:${id}`) ?? named(id) : undefined;
@@ -233,7 +236,9 @@ export const useSortable = (onDrop: (id: string, list: string, index: number) =>
         ev.preventDefault();
         line.hidden = !!dragOut.peek();
         y = ev.clientY;
-        item.style.transform = axis === 'y' ? `translateY(${ev.clientY - y0}px)` : `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
+        // On a page that is shown smaller, one of its pixels is not one of the screen's.
+        const k = (item as { currentCSSZoom?: number }).currentCSSZoom ?? 1, dx = (ev.clientX - x0) / k, dy = (ev.clientY - y0) / k;
+        item.style.transform = axis === 'y' ? `translateY(${dy}px)` : `translate(${dx}px, ${dy}px)`;
         const lists = [...root.querySelectorAll<HTMLElement>('[data-sort-list]')].concat(root.matches('[data-sort-list]') ? [root] : []);
         const dist = (l: HTMLElement) => { const b = l.getBoundingClientRect(); return Math.max(b.top - ev.clientY, ev.clientY - b.bottom, 0); };
         const list = lists.sort((a, b) => dist(a) - dist(b))[0];

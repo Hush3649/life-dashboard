@@ -1,7 +1,7 @@
 /** What can be a card on the home page, and which ones are there now. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { allPages, getPage, GROUPS, groupName, titleOf, type PageDef } from '../../core/registry';
+import { allPages, getPage, GROUPS, groupName, titleOf, type CardView, type PageDef } from '../../core/registry';
 import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, relative, relativeIn, today } from '../../core/dates';
 import { currentLayout, setSetting, setting, type HomeSpot } from '../../core/settings';
@@ -11,7 +11,7 @@ import { photoOf } from '../../core/looks';
 import { adding } from '../../shell/adding';
 import { Icon } from '../../core/icons';
 import { named } from '../../core/names';
-import { CardName, openMenu, Tile, toast } from '../../core/ui';
+import { CardName, openMenu, Tile, toast, useCardView } from '../../core/ui';
 import { builtIn } from './builtin';
 import { spotsNow } from './layout';
 
@@ -29,7 +29,7 @@ const Line = ({ i, when }: { i: FeedItem; when?: string }) => (
 const keyOf = (i: FeedItem) => `${i.page.id}${i.id}${i.day}`;
 
 const Today = () => {
-  const t = today.value;
+  const t = today.value, short = useCardView() === 'now';
   const late = datesBetween(addDays(t, -366), addDays(t, -1)).filter(i => i.mustDo && !i.done);
   const items = byDay(datesBetween(addDays(t, -366), t).filter(i => (i.endDay ?? i.day) >= t), t, t).get(t) ?? [];
   const done = items.filter(i => i.done).length;
@@ -40,18 +40,19 @@ const Today = () => {
       {items.length > 0 && <div class="meter" role="img" aria-label={`${done} of ${items.length} done`}>{items.map((_, n) => <i key={n} class={n < done ? 'on' : ''} />)}</div>}
       <ul class="lines">{late.map(i => <Line key={keyOf(i)} i={i} when={`Due ${relativeIn(i.day, t)}`} />)}{items.map(i => <Line key={keyOf(i)} i={i} />)}</ul>
       {!items.length && !late.length && <p class="muted">Nothing planned. A clear day.</p>}
-      {soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => <Line key={keyOf(i)} i={i} when={relative(i.day, t)} />)}</ul></>}
+      {!short && soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => <Line key={keyOf(i)} i={i} when={relative(i.day, t)} />)}</ul></>}
     </section>
   );
 };
 
 /** For a page with no card of its own, or whose card has nothing in it: what is next there, or what was added last. */
-const PageCard = ({ p }: { p: PageDef }) => {
-  const t = today.value;
+const shownKinds = (p: PageDef) => Object.entries(p.kinds ?? {}).filter(([, k]) => !k.hidden).map(([k]) => k);
+const PageCard = ({ p, long }: { p: PageDef; /** Chosen as a list, so it shows more. */ long?: boolean }) => {
+  const t = today.value, most = long ? 10 : 4;
   revision.value;
-  const next = (p.dates?.(t, addDays(t, 60)) ?? []).filter(d => !d.done).sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? '')).slice(0, 4);
-  const kinds = Object.entries(p.kinds ?? {}).filter(([, k]) => !k.hidden).map(([k]) => k);
-  const recent = next.length ? [] : allRecords().filter(r => !r.deletedAt && !r.purged && kinds.includes(r.kind)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
+  const next = (p.dates?.(t, addDays(t, 60)) ?? []).filter(d => !d.done).sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? '')).slice(0, most);
+  const kinds = shownKinds(p);
+  const recent = next.length ? [] : allRecords().filter(r => !r.deletedAt && !r.purged && kinds.includes(r.kind)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, most);
   const add = p.quickAdd?.[0];
   return (
     <section class="card page-card">
@@ -64,36 +65,49 @@ const PageCard = ({ p }: { p: PageDef }) => {
   );
 };
 /** A whole section of the sidebar as one card. */
-const GroupCard = ({ id, name }: { id: string; name: string }) => (
-  <section class="card group-card"><h2><CardName>{name}</CardName></h2>
+const GroupCard = ({ id, name }: { id: string; name: string }) => {
+  const list = useCardView() === 'list';
+  return <section class={`card group-card ${list ? 'as-rows' : ''}`}><h2><CardName>{name}</CardName></h2>
     <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home').map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
-      <button type="button" class="app-tile" key={t} onClick={() => go(t)}><Tile page={t} icon={p.icon} size={24} /><span>{p.title}</span>{n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>}</button>); })}</div>
-  </section>
+      <button type="button" class="app-tile" key={t} onClick={() => go(t)}><Tile page={t} icon={p.icon} size={list ? 18 : 24} /><span>{p.title}</span>{n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>}</button>); })}</div>
+  </section>;
+};
+/** Any card with everything but its name put away. */
+const TitleCard = ({ info }: { info: CardInfo }) => (
+  <section class="card title-card"><h2>{info.page ? <button type="button" onClick={() => go(info.page!)}><Tile page={info.page} icon={info.icon} size={16} /><CardName>{info.title}</CardName></button> : <span><Tile icon={info.icon} size={16} /><CardName>{info.title}</CardName></span>}</h2>
+    <button type="button" class="icon-btn" aria-label={`Show what is in ${info.title}`} title="Show what is in it" onClick={() => changeCard(info.id, { view: undefined })}><Icon of="down" size={16} /></button></section>
 );
 
-export interface CardInfo { id: string; title: string; /** What it was called before it was renamed. */ first?: string; icon: string; page?: string; photo?: string; size?: number; draw: (mine: boolean) => ComponentChildren; remove?: () => void }
+export interface CardInfo { id: string; title: string; /** What it was called before it was renamed. */ first?: string; icon: string; page?: string; photo?: string; size?: number; /** Every way of showing it, the usual one first. */ views: CardView[]; draw: (mine: boolean, view: string) => ComponentChildren; remove?: () => void }
+const USUAL: CardView = { id: '', label: 'As it comes' }, TITLE: CardView = { id: 'title', label: 'Just the heading' }, LIST: CardView = { id: 'list', label: 'List' };
+const ways = (more: readonly CardView[] = []) => [USUAL, ...more, TITLE];
 const pins = () => allPages().flatMap(p => (p.homeCards?.() ?? []).map(c => ({ ...c, page: p })));
 const plainInfo = (id: string): CardInfo | undefined => {
-  if (id === 'today') return { id, title: 'Today', icon: 'sun', draw: () => <Today /> };
+  if (id === 'today') return { id, title: 'Today', icon: 'sun', views: ways([{ id: 'now', label: 'Only today' }]), draw: () => <Today /> };
   const cut = id.indexOf(':'), type = id.slice(0, cut), key = id.slice(cut + 1);
   if (type === 'page') {
     const p = getPage(key);
     if (!p || key === 'home') return undefined;
     const W = p.widget;
     // The plain card hides itself when the page's own card has something to show.
-    return { id, title: p.title, icon: p.icon, page: key, photo: photoOf(key), draw: mine => <>{W && <W />}{(mine || !W) && <PageCard p={p} />}</> };
+    const own = p.views ?? [], plainList = !own.some(v => v.id === 'list') && !!(p.dates || shownKinds(p).length);
+    return { id, title: p.title, icon: p.icon, page: key, photo: photoOf(key), views: ways([...own, ...(plainList ? [LIST] : [])]),
+      draw: (mine, view) => (plainList && view === 'list' ? <PageCard p={p} long /> : <>{W && <W />}{(mine || !W) && <PageCard p={p} />}</>) };
   }
   if (type === 'group') {
     const g = GROUPS.find(x => x.id === key);
-    return g && { id, title: `${groupName(g.id)} section`, icon: 'layout-grid', draw: () => <GroupCard id={g.id} name={groupName(g.id)} /> };
+    return g && { id, title: `${groupName(g.id)} section`, icon: 'layout-grid', views: ways([LIST]), draw: () => <GroupCard id={g.id} name={groupName(g.id)} /> };
   }
   const own = type === 'own' && builtIn.find(c => c.id === key);
-  if (own) { const C = own.component; return { id, title: own.title, icon: own.icon ?? 'home', size: own.size, draw: () => <C /> }; }
+  if (own) { const C = own.component; return { id, title: own.title, icon: own.icon ?? 'home', size: own.size, views: ways(own.views), draw: () => <C /> }; }
   const pin = type === 'pin' && pins().find(c => `pin:${c.page.id}:${c.id}` === id);
   if (!pin) return undefined;
   const C = pin.component;
-  return { id, title: pin.title, icon: pin.icon ?? pin.page.icon, page: pin.page.id, size: pin.size, draw: () => <C />, remove: pin.remove };
+  return { id, title: pin.title, icon: pin.icon ?? pin.page.icon, page: pin.page.id, size: pin.size, views: ways(pin.views), draw: () => <C />, remove: pin.remove };
 };
+/** What to draw for a card in the view chosen for it. A view that no longer exists gives the usual one. */
+export const viewOf = (s: HomeSpot, info: CardInfo) => (info.views.some(v => v.id === s.view) ? s.view! : '');
+export const drawCard = (s: HomeSpot, info: CardInfo) => { const v = viewOf(s, info); return v === 'title' ? <TitleCard info={info} /> : info.draw(!!s.mine, v); };
 /** A card, under the name it was given if there is one. */
 export const cardInfo = (id: string): CardInfo | undefined => {
   const info = plainInfo(id), mine = named(`card:${id}`);
@@ -108,10 +122,12 @@ export const emptyCards = signal<readonly string[]>([]);
 export const isOn = (id: string) => spots().some(s => s.id === id) && !emptyCards.value.includes(id);
 export const arranging = signal(false);
 export const choosingCards = signal(false);
+/** The card whose size is being chosen. */
+export const sizing = signal<string | null>(null);
 
 const keep = () => {
-  const cards = setting('homeCards'), off = setting('homeOff');
-  return () => { setSetting('homeCards', cards); setSetting('homeOff', off); };
+  const cards = setting('homeCards'), off = setting('homeOff'), scale = setting('homeScale');
+  return () => { setSetting('homeCards', cards); setSetting('homeOff', off); if (setting('homeScale') !== scale) setSetting('homeScale', scale); };
 };
 /** Saves the cards as given. `mine` was just added by hand. */
 export const saveSpots = (list: HomeSpot[], mine?: string) => {
@@ -133,10 +149,22 @@ export const removeCard = (id: string) => {
   if (standard().includes(id)) setSetting('homeOff', [...setting('homeOff').filter(x => x !== id), id]);
   toast(`${info.title} taken off Home`, { label: 'Undo', run: undo });
 };
-export const resizeCard = (id: string, size: number) => setSetting('homeCards', spots().map(s => (s.id === id ? { ...s, size } : s)));
+/** Changes how a card looks. Something set to undefined goes back to how it came. */
+export const changeCard = (id: string, x: Partial<HomeSpot>) => setSetting('homeCards', spots().map(s => (s.id === id ? JSON.parse(JSON.stringify({ ...s, ...x })) : s)));
+const PLAIN = { size: undefined, scale: undefined, tall: undefined, view: undefined };
+export const isChanged = (s: HomeSpot) => s.size !== undefined || s.scale !== undefined || s.tall !== undefined || !!s.view;
+export const resetCard = (id: string) => { const undo = keep(); changeCard(id, PLAIN); toast(`${cardInfo(id)!.title} looks as it came`, { label: 'Undo', run: undo }); };
+/** Every card back to its first size and view. They stay where they are. */
+export const resetLooks = () => {
+  const undo = keep();
+  setSetting('homeCards', spots().map(s => JSON.parse(JSON.stringify({ ...s, ...PLAIN }))));
+  setSetting('homeScale', 'medium');
+  toast('Every card is back to its first size and view', { label: 'Undo', run: undo });
+};
 export const resetCards = () => {
   const undo = keep();
   setSetting('homeCards', []);
+  setSetting('homeScale', 'medium');
   setSetting('homeOff', []);
   toast('Home is back to how it came', { label: 'Undo', run: undo });
 };

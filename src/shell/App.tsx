@@ -16,6 +16,7 @@ import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
 import { NameDialog, Roaming } from '../creature/Creature';
 import { Capture } from '../capture/Capture';
+import { asList, pageScale, PageSize } from '../pages/home/Sizes';
 import { capturing, openCapture } from '../capture/state';
 
 const SYNC_TEXT = { off: 'On this device only', 'signed-out': 'Not signed in', syncing: 'Syncing', ok: 'Synced', offline: 'Offline, will sync later', error: 'Sync problem' };
@@ -44,7 +45,7 @@ export const App = () => {
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
         {page.banner && <page.banner />}
         <PinStrip page={page.id} />
-        <div class="page" key={page.id}><Page /></div>
+        <div class={`page ${asList(page.id) ? 'as-list' : ''}`} style={pageScale(page.id) === 1 ? undefined : { '--page-scale': pageScale(page.id) }} key={page.id}><Page /></div>
       </main>
       <BottomBar more={() => setMore(true)} />
       {more && <Dialog title="All pages" onClose={() => setMore(false)}><AllPages done={() => setMore(false)} /></Dialog>}
@@ -54,6 +55,7 @@ export const App = () => {
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
       <Sheets />
       {naming.value && <NameDialog />}
+      <PageSize />
       <Menus />
       <Overlays />
     </div>

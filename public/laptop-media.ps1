@@ -1,14 +1,19 @@
-# Life dashboard: laptop media helper, version 1.
+# Life dashboard: laptop helper, version 2.
 #
 # It tells your dashboard what is playing on this computer, and presses play, pause, next, previous, seek
 # and volume when you do so on the dashboard. It uses the same Windows feature as the media keys on a keyboard.
+# It can also open programs for you, but only ones whose shortcuts you put in the folder "Life dashboard programs",
+# which it makes in your user folder. The dashboard can see their names and ask for one. It can never add to the folder.
 #
-# To set up: right-click this file and choose "Run with PowerShell". It shows six digits to type into the dashboard.
+# To set up: right-click this file, choose Properties, tick Unblock and press OK. Then right-click it again and choose
+# "Run with PowerShell". The first time, it shows six digits to type into the dashboard. A newer version of this file
+# takes the place of the old one in the same way, and stays connected.
 # To remove: choose Disconnect on the dashboard's Connections page, or run this file again and type R.
 #
 # What it puts on this computer: a folder called LifeDashboardMedia in your local app data, and a shortcut in your
-# Startup folder. It needs no administrator rights, opens nothing to the network, and can only run the actions below.
-# What it sends, to your own dashboard's server only: the title, artist, cover, position and app of what is playing.
+# Startup folder, and the folder for your program shortcuts. It needs no administrator rights, opens nothing to the network, and can only run the actions below.
+# What it sends, to your own dashboard's server only: the title, artist, cover, position and app of what is playing,
+# and the names of the shortcuts in that folder.
 #
 # For Windows PowerShell 5.1, which comes with Windows. Keep this file plain ASCII.
 param([switch]$Background)
@@ -20,6 +25,7 @@ $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Life
 $KeyFile = Join-Path $Folder 'key.txt'
 $StopFile = Join-Path $Folder 'stop'
 $Installed = Join-Path $Folder 'laptop-media.ps1'
+$Programs = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Life dashboard programs'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 function Send-Server($name, $body) {
@@ -98,7 +104,9 @@ function Get-Cover($reference) {
   $small.Dispose(); $picture.Dispose()
   'data:image/jpeg;base64,' + [Convert]::ToBase64String($out.ToArray())
 }
-# The only things the dashboard can make this computer do.
+function Open-Shortcut($file) { Invoke-Item -LiteralPath $file.FullName }
+function Show-Programs { Start-Process explorer.exe -ArgumentList "`"$Programs`"" }
+# The only things the dashboard can make this computer do, besides opening a shortcut from the folder.
 function Invoke-Press($press) {
   switch ($press.button) {
     'louder' { $script:Shell.SendKeys([string][char]175 * 2); return }
@@ -117,6 +125,14 @@ function Invoke-Press($press) {
   if ($call) { $null = Wait-For $call ([bool]) }
 }
 #endregion
+
+# The shortcuts that were put in the folder by hand. Nothing in folders inside it, and no other kind of file.
+function Get-Programs { if (Test-Path -LiteralPath $Programs) { Get-ChildItem -LiteralPath $Programs -File | Where-Object { $_.Extension -in '.lnk', '.url' -and $_.BaseName.Length -le 120 } | Sort-Object Name | Select-Object -First 60 } }
+# The name asked for is only compared with the files that are there. It is never made into a path.
+function Open-Program([string]$name) {
+  $file = Get-Programs | Where-Object { $_.BaseName -ceq $name } | Select-Object -First 1
+  if ($file) { Open-Shortcut $file }
+}
 
 function Get-AppName([string]$id) {
   switch -Regex ($id) {
@@ -150,6 +166,7 @@ function New-Secret {
   $secret
 }
 function Uninstall {
+  if ((Test-Path -LiteralPath $Programs) -and -not (Get-ChildItem -LiteralPath $Programs -Force)) { Remove-Item -LiteralPath $Programs -Force } # with shortcuts in it, it stays
   foreach ($path in $Shortcut, $KeyFile, $StopFile, $Installed) { if (Test-Path $path) { Remove-Item $path -Force } }
   if ((Test-Path $Folder) -and -not (Get-ChildItem $Folder -Force)) { Remove-Item $Folder -Force }
 }
@@ -169,7 +186,7 @@ function Start-Loop {
   $secret = Get-Secret
   if (-not $secret) { return }
   Open-Media
-  $last = ''; $lastAt = @(); $sentAt = [DateTime]::MinValue; $heardAt = $sentAt; $coverFor = ''; $cover = $null; $coverTries = 0; $sentCover = ''; $wait = 5
+  $last = ''; $lastAt = @(); $sentAt = [DateTime]::MinValue; $heardAt = $sentAt; $coverFor = ''; $cover = $null; $coverTries = 0; $sentCover = ''; $sentPrograms = $null; $wait = 5
   while (-not (Test-Path $StopFile)) {
     try {
       $players = @(Get-Playing)
@@ -191,7 +208,7 @@ function Start-Loop {
       }
       $shape = ConvertTo-Json @{ art = $art; sessions = $sessions } -Depth 6 -Compress
       # After a sleep the dashboard has forgotten what was playing, so everything is said again.
-      if (([DateTime]::UtcNow - $heardAt).TotalSeconds -gt 60) { $last = ''; $sentCover = '' }
+      if (([DateTime]::UtcNow - $heardAt).TotalSeconds -gt 60) { $last = ''; $sentCover = ''; $sentPrograms = $null }
       $passed = ([DateTime]::UtcNow - $sentAt).TotalSeconds
       $moved = $false
       for ($i = 0; $i -lt $players.Count -and $i -lt $lastAt.Count; $i++) {
@@ -205,6 +222,9 @@ function Start-Loop {
         $body.playing = @{ v = 1; art = $art; sessions = $sessions }
         if ($art -and $art -ne $sentCover) { $body.art = $cover }
       }
+      $names = [string[]]@(Get-Programs | ForEach-Object { [string]$_.BaseName } | Select-Object -Unique)
+      $listed = ConvertTo-Json $names -Compress
+      if ($null -eq $sentPrograms -or $listed -ne $sentPrograms) { $body.programs = $names }
       $answer = Send-Server 'player_beat' $body
       $heardAt = [DateTime]::UtcNow
       # Disconnected on the dashboard: nothing is left behind.
@@ -213,26 +233,55 @@ function Start-Loop {
         $last = $shape; $lastAt = @($players | ForEach-Object { $_.at }); $sentAt = [DateTime]::UtcNow
         $sentCover = $art
       }
+      if ($answer.state -eq 'on') { $sentPrograms = $listed }
       $pressed = @($answer.presses | Where-Object { $_ })
-      foreach ($press in $pressed) { try { Invoke-Press $press } catch { } }
+      foreach ($press in $pressed) { try { if ($press.button -eq 'open') { Open-Program $press.app } else { Invoke-Press $press } } catch { } }
       $wait = if ($pressed.Count) { 0.4 } elseif ($answer.watched) { 1.5 } else { 5 }
     } catch {
       $wait = [Math]::Min(60, [Math]::Max(5, $wait * 2)) # no connection, or the computer just woke up
-      $last = ''; $sentCover = ''
+      $last = ''; $sentCover = ''; $sentPrograms = $null
     }
     Start-Sleep -Milliseconds ([int]($wait * 1000))
   }
 }
 
+function Install-Helper {
+  if ($PSCommandPath -ne $Installed) { Copy-Item -LiteralPath $PSCommandPath $Installed -Force }
+  $null = New-Item $Programs -ItemType Directory -Force
+  Add-Startup
+  Start-Background
+}
+function Show-Folder {
+  Write-Host ''
+  Write-Host '  To open a program from the dashboard, put its shortcut in this folder:'
+  Write-Host "  $Programs"
+  Write-Host '  You can drag one there from the desktop or the Start menu.'
+  try { Show-Programs } catch { }
+}
 function Set-Up {
   Write-Host ''
-  Write-Host '  Life dashboard: laptop media' -ForegroundColor Yellow
+  Write-Host '  Life dashboard: laptop helper' -ForegroundColor Yellow
   Write-Host ''
   if (Test-Path $KeyFile) {
-    $answer = Read-Host '  This computer is already set up. Press Enter to set it up again, or type R to remove it'
+    $answer = Read-Host '  This computer is already set up. Press Enter to update the helper, or type R to remove it'
     if (-not (Stop-Background)) { Write-Host '  The old copy is still busy. Restart the computer and try again.'; return }
+    if ($answer -match '^\s*r') {
+      Uninstall
+      Write-Host '  Removed.'
+      if (Test-Path -LiteralPath $Programs) { Write-Host "  Your shortcuts are still in $Programs" }
+      return
+    }
+    # A key that still works stays, so no new code is needed.
+    $state = ''
+    try { $state = (Send-Server 'player_beat' @{ secret = Get-Secret }).state }
+    catch { Start-Background; Write-Host "  The dashboard could not be reached, so nothing was changed: $($_.Exception.Message)" -ForegroundColor Red; return }
+    if ($state -eq 'on') {
+      Install-Helper
+      Write-Host '  Updated, and still connected.' -ForegroundColor Green
+      Show-Folder
+      return
+    }
     Uninstall
-    if ($answer -match '^\s*r') { Write-Host '  Removed. Nothing is left on this computer.'; return }
   }
   $null = New-Item $Folder -ItemType Directory -Force
   try {
@@ -254,14 +303,17 @@ function Set-Up {
       if ($state -eq 'gone') { Write-Host '  The code ran out. Run this file again for a new one.'; return }
       if ($state -eq 'on') { break }
     }
-    Copy-Item $PSCommandPath $Installed -Force
-    Add-Startup
-    Start-Background
+    Install-Helper
     $done = $true
     Write-Host ''
     Write-Host '  Connected. It runs quietly from now on, and starts with Windows.' -ForegroundColor Green
+    Show-Folder
   } catch { Write-Host "  It did not work: $($_.Exception.Message)" -ForegroundColor Red }
   finally { if (-not $done) { Uninstall } }
 }
 
-if ($Background) { Start-Loop } else { Set-Up; Write-Host ''; $null = Read-Host '  Press Enter to close this window' }
+if ($Background) { Start-Loop } else {
+  # Whatever goes wrong is shown, and the window stays open so that it can be read.
+  try { Set-Up } catch { Write-Host "  It did not work: $($_.Exception.Message)" -ForegroundColor Red }
+  Write-Host ''; $null = Read-Host '  Press Enter to close this window'
+}
