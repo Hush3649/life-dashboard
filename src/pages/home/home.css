@@ -1,0 +1,18 @@
+/* The home page's cards. Grid.tsx gives each one its place and width. */
+.home-grid { position: relative; }
+.slot { position: absolute; left: 0; top: 0; display: grid; gap: 18px; cursor: default; user-select: none; }
+.settled > .slot { transition: translate .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1); } .settled, .settled > .drop-ghost { transition: height .28s, translate .18s, width .18s; }
+.slot > .card::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: min(150px, 100%); border-radius: inherit; background: var(--photo, none) center 40% / cover; -webkit-mask: linear-gradient(#000, rgb(0 0 0 / .45) 45%, transparent); mask: linear-gradient(#000, rgb(0 0 0 / .45) 45%, transparent); opacity: .62; pointer-events: none; } [data-contrast=high] .slot > .card::before { display: none; }
+.slot > .card > h2:first-child, .slot > .card > header h2 { overflow-wrap: anywhere; }
+/* The plain card steps back when the page's own card has something to show. */
+.slot > .card ~ .page-card { display: none; }
+.slot.held { z-index: 6; transition: width .2s !important; pointer-events: none; } .slot.held > .card { box-shadow: var(--shine), var(--float); opacity: .92; rotate: .6deg; }
+.drop-ghost { position: absolute; left: 0; top: 0; border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: var(--radius-card); pointer-events: none; }
+.slot-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 2px; padding: 3px; background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: blur(18px); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shine), var(--shadow); } .slot-tools .icon-btn { width: 36px; height: 36px; }
+.arranging > .slot > .card { border-color: color-mix(in srgb, var(--accent) 45%, transparent); } .arranging > .slot > .card > * { pointer-events: none; } .arranging > .slot { cursor: grab; }
+.page-card h2 button { display: flex; align-items: center; gap: 12px; } .page-card .buttons { margin-top: 14px; }
+.group-card > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 12px -8px 0; }
+.choice[aria-pressed=true] { background: var(--raised); } .choice .badge { background: var(--good); color: var(--bg); padding: 0; }
+.drag-chip { position: fixed; left: 0; top: 0; z-index: 60; padding: 9px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--float); font-weight: 550; pointer-events: none; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .photo-grid button { aspect-ratio: 16 / 10; background: center / cover; border-radius: var(--radius); } .photo-grid button:hover { outline: 2px solid var(--muted); } .photo-grid button[aria-pressed=true] { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+@media (max-width: 720px) { .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }

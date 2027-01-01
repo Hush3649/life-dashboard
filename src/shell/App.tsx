@@ -8,6 +8,7 @@ import { Icon } from '../core/icons';
 import { naming } from '../creature/state';
 import { AllPages, BottomBar, Sidebar } from './Sidebar';
 import { QuickLinks } from './QuickLinks';
+import { Menus } from './Menus';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
 import { NameDialog, Roaming } from '../creature/Creature';
@@ -47,6 +48,7 @@ export const App = () => {
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
       {naming.value && <NameDialog />}
+      <Menus />
       <Overlays />
     </div>
   );

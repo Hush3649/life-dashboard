@@ -1,0 +1,138 @@
+/** What can be a card on the home page, and which ones are there now. */
+import { signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+import { allPages, getPage, GROUPS, titleOf, type PageDef } from '../../core/registry';
+import { byDay, datesBetween, type FeedItem } from '../../core/feed';
+import { addDays, relative, relativeIn, today } from '../../core/dates';
+import { currentLayout, setSetting, setting, type HomeSpot } from '../../core/settings';
+import { allRecords, revision } from '../../core/store';
+import { go, route } from '../../core/nav';
+import { photoOf } from '../../core/looks';
+import { adding } from '../../shell/adding';
+import { Icon } from '../../core/icons';
+import { openMenu, Tile, toast } from '../../core/ui';
+import { builtIn } from './builtin';
+import { spotsNow } from './layout';
+
+const open = (i: FeedItem) => (i.open ? i.open() : go(i.page.id, i.id));
+const Line = ({ i, when }: { i: FeedItem; when?: string }) => (
+  <li class={`line ${i.done ? 'done' : ''}`} data-rec={i.id} onContextMenu={e => openMenu(e, [
+    ...(i.toggle ? [{ label: i.done ? 'Mark not done' : 'Mark done', icon: 'check', run: i.toggle }] : []),
+    { label: 'Open', icon: 'arrow-up-right', run: () => open(i) },
+    { label: 'Show the day in the calendar', icon: 'calendar', run: () => go('calendar') },
+  ], i.title)}>
+    {i.toggle ? <input type="checkbox" class="tick" aria-label={`Done: ${i.title}`} checked={!!i.done} onChange={i.toggle} /> : <Tile page={i.page.id} icon={i.page.icon} size={16} />}
+    <button type="button" onClick={() => open(i)}><span>{i.title}</span><small>{when ?? i.time ?? i.page.title}</small></button>
+  </li>
+);
+const keyOf = (i: FeedItem) => `${i.page.id}${i.id}${i.day}`;
+
+const Today = () => {
+  const t = today.value;
+  const late = datesBetween(addDays(t, -366), addDays(t, -1)).filter(i => i.mustDo && !i.done);
+  const items = byDay(datesBetween(addDays(t, -366), t).filter(i => (i.endDay ?? i.day) >= t), t, t).get(t) ?? [];
+  const done = items.filter(i => i.done).length;
+  const soon = datesBetween(addDays(t, 1), addDays(t, 7)).filter(i => !i.done).slice(0, 5);
+  return (
+    <section class="card today-card">
+      <h2>Today</h2>
+      {items.length > 0 && <div class="meter" role="img" aria-label={`${done} of ${items.length} done`}>{items.map((_, n) => <i key={n} class={n < done ? 'on' : ''} />)}</div>}
+      <ul class="lines">{late.map(i => <Line key={keyOf(i)} i={i} when={`Due ${relativeIn(i.day, t)}`} />)}{items.map(i => <Line key={keyOf(i)} i={i} />)}</ul>
+      {!items.length && !late.length && <p class="muted">Nothing planned. A clear day.</p>}
+      {soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => <Line key={keyOf(i)} i={i} when={relative(i.day, t)} />)}</ul></>}
+    </section>
+  );
+};
+
+/** For a page with no card of its own, or whose card has nothing in it: what is next there, or what was added last. */
+const PageCard = ({ p }: { p: PageDef }) => {
+  const t = today.value;
+  revision.value;
+  const next = (p.dates?.(t, addDays(t, 60)) ?? []).filter(d => !d.done).sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? '')).slice(0, 4);
+  const kinds = Object.entries(p.kinds ?? {}).filter(([, k]) => !k.hidden).map(([k]) => k);
+  const recent = next.length ? [] : allRecords().filter(r => !r.deletedAt && !r.purged && kinds.includes(r.kind)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
+  const add = p.quickAdd?.[0];
+  return (
+    <section class="card page-card">
+      <h2><button type="button" onClick={() => go(p.id)}><Tile page={p.id} icon={p.icon} />{p.title}</button></h2>
+      {next.length > 0 && <ul class="lines">{next.map(d => <li class="line" key={`${d.id}${d.day}`} data-rec={d.id}>{d.toggle && <input type="checkbox" class="tick" aria-label={`Done: ${d.title}`} checked={false} onChange={d.toggle} />}<button type="button" onClick={() => (d.open ? d.open() : go(p.id, d.id))}><span>{d.title}</span><small>{relative(d.day, t)}</small></button></li>)}</ul>}
+      {recent.length > 0 && <ul class="lines">{recent.map(r => <li class="line" key={r.id} data-rec={r.id}><button type="button" onClick={() => go(p.id, r.id)}><span>{titleOf(r)}</span></button></li>)}</ul>}
+      {!next.length && !recent.length && kinds.length > 0 && <p class="muted">Nothing here yet.</p>}
+      <div class="buttons"><button type="button" class="btn" onClick={() => go(p.id)}>Open</button>{add && <button type="button" class="btn" onClick={() => { adding.value = add; }}><Icon of="plus" size={14} />{add.label}</button>}</div>
+    </section>
+  );
+};
+/** A whole section of the sidebar as one card. */
+const GroupCard = ({ id, name }: { id: string; name: string }) => (
+  <section class="card group-card"><h2>{name}</h2>
+    <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home').map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
+      <button type="button" class="app-tile" key={t} onClick={() => go(t)}><Tile page={t} icon={p.icon} size={24} /><span>{p.title}</span>{n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>}</button>); })}</div>
+  </section>
+);
+
+export interface CardInfo { id: string; title: string; icon: string; page?: string; photo?: string; size?: number; draw: (mine: boolean) => ComponentChildren; remove?: () => void }
+const pins = () => allPages().flatMap(p => (p.homeCards?.() ?? []).map(c => ({ ...c, page: p })));
+export const cardInfo = (id: string): CardInfo | undefined => {
+  if (id === 'today') return { id, title: 'Today', icon: 'sun', draw: () => <Today /> };
+  const cut = id.indexOf(':'), type = id.slice(0, cut), key = id.slice(cut + 1);
+  if (type === 'page') {
+    const p = getPage(key);
+    if (!p || key === 'home') return undefined;
+    const W = p.widget;
+    // The plain card hides itself when the page's own card has something to show.
+    return { id, title: p.title, icon: p.icon, page: key, photo: photoOf(key), draw: mine => <>{W && <W />}{(mine || !W) && <PageCard p={p} />}</> };
+  }
+  if (type === 'group') {
+    const g = GROUPS.find(x => x.id === key);
+    return g && { id, title: `${g.name} section`, icon: 'layout-grid', draw: () => <GroupCard id={g.id} name={g.name} /> };
+  }
+  const own = type === 'own' && builtIn.find(c => c.id === key);
+  if (own) { const C = own.component; return { id, title: own.title, icon: own.icon ?? 'home', size: own.size, draw: () => <C /> }; }
+  const pin = type === 'pin' && pins().find(c => `pin:${c.page.id}:${c.id}` === id);
+  if (!pin) return undefined;
+  const C = pin.component;
+  return { id, title: pin.title, icon: pin.icon ?? pin.page.icon, page: pin.page.id, size: pin.size, draw: () => <C />, remove: pin.remove };
+};
+const standard = () => [...builtIn.map(c => `own:${c.id}`), 'today', ...pins().map(c => `pin:${c.page.id}:${c.id}`), ...allPages().filter(p => p.widget).map(p => `page:${p.id}`)];
+export const spots = (): HomeSpot[] => spotsNow(setting('homeCards'), setting('homeOff'), id => !!cardInfo(id), standard());
+
+export const sizeOf = (s: HomeSpot) => s.size ?? cardInfo(s.id)?.size ?? 1;
+/** Cards that are on the page but have nothing in them today, so they are not seen. */
+export const emptyCards = signal<readonly string[]>([]);
+export const isOn = (id: string) => spots().some(s => s.id === id) && !emptyCards.value.includes(id);
+export const arranging = signal(false);
+export const choosingCards = signal(false);
+
+const keep = () => {
+  const cards = setting('homeCards'), off = setting('homeOff');
+  return () => { setSetting('homeCards', cards); setSetting('homeOff', off); };
+};
+/** Saves the cards as given. `mine` was just added by hand. */
+export const saveSpots = (list: HomeSpot[], mine?: string) => {
+  setSetting('homeCards', list.map(s => (s.id === mine ? { ...s, mine: true } : s)));
+  if (mine && setting('homeOff').includes(mine)) setSetting('homeOff', setting('homeOff').filter(x => x !== mine));
+};
+export const addCard = (id: string) => {
+  const name = cardInfo(id)?.title, here = route.value.page === 'home', undo = keep();
+  if (!name) return;
+  saveSpots([...spots().filter(s => s.id !== id), { id }], id);
+  toast(`${name} is on your home page`, here ? { label: 'Undo', run: undo } : { label: 'Show me', run: () => go('home') });
+};
+export const removeCard = (id: string) => {
+  const info = cardInfo(id);
+  if (!info) return;
+  if (info.remove) return info.remove();
+  const undo = keep();
+  setSetting('homeCards', spots().filter(s => s.id !== id));
+  if (standard().includes(id)) setSetting('homeOff', [...setting('homeOff').filter(x => x !== id), id]);
+  toast(`${info.title} taken off Home`, { label: 'Undo', run: undo });
+};
+export const resizeCard = (id: string, size: number) => setSetting('homeCards', spots().map(s => (s.id === id ? { ...s, size } : s)));
+export const resetCards = () => {
+  const undo = keep();
+  setSetting('homeCards', []);
+  setSetting('homeOff', []);
+  toast('Home is back to how it came', { label: 'Undo', run: undo });
+};
+/** For menus anywhere in the app. */
+export const homeItem = (id: string) => (isOn(id) ? { label: 'Remove from Home', icon: 'minus', run: () => removeCard(id) } : { label: 'Add to Home', icon: 'home', run: () => addCard(id) });

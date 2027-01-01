@@ -5,7 +5,7 @@ import { patchMany, restore, type Rec } from '../../core/store';
 import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { confirmBox, Empty, openMenu, PageHead, Segmented, Tile, toast } from '../../core/ui';
+import { confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import { addQuick as addNote, quickNotes as notes, type QuickNote } from '../notes/data';
 
@@ -51,8 +51,14 @@ const Row = ({ e }: { e: Entry }) => {
     if (!e.read) setRead([e], true);
     if (e.type === 'reminder') (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
   };
+  const menu: MenuItem[] = [
+    ...(e.type === 'reminder' ? [{ label: 'Open', icon: 'arrow-up-right', run: open }] : []),
+    { label: e.read ? 'Mark unread' : 'Mark read', icon: 'check', run: () => setRead([e], !e.read) },
+    { label: 'Snooze', icon: 'clock', children: [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }] },
+    { label: 'Delete', icon: 'trash', danger: true, line: true, run: () => drop([e], e.type === 'note' ? 'Note' : 'Reminder') },
+  ];
   return (
-    <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`}>
+    <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`} onContextMenu={x => openMenu(x, menu, title)}>
       <Tile page={e.type === 'note' ? 'notes' : e.item.page.id} icon={e.type === 'note' ? 'note' : e.item.page.icon} />
       <button type="button" class="mail-main" onClick={open}>
         <span class="mail-title">{title}</span>

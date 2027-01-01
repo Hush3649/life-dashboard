@@ -3,12 +3,10 @@
 .line > .icon { color: var(--muted); } .line > .tile { width: 28px; height: 28px; } .line button { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; overflow-wrap: anywhere; } .line.done span { color: var(--muted); text-decoration: line-through; }
 .card h2 + *, .card h3 + * { margin-top: 10px; } .card h3 { margin-top: 20px; color: var(--muted); }
 
-.hello h1 { font-size: 2.75rem; } .hello p { color: var(--muted); font-size: 1.125rem; margin-top: 4px; }
+.hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; } .hello h1 { font-size: 2.75rem; } .hello p { color: var(--muted); font-size: 1.125rem; margin-top: 4px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; align-items: start; }
-.slot > .card::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: 150px; border-radius: inherit; background: var(--photo, none) center 40% / cover; -webkit-mask: linear-gradient(#000, rgb(0 0 0 / .45) 45%, transparent); mask: linear-gradient(#000, rgb(0 0 0 / .45) 45%, transparent); opacity: .62; pointer-events: none; } [data-contrast=high] .slot > .card::before { display: none; }
-.slot:has(> :not(.card)) { display: contents; }
 .meter { display: flex; gap: 3px; } .meter i { flex: 1; height: 7px; background: var(--raised); border-radius: min(var(--radius), 4px); } .meter i.on { background: var(--accent); }
-.mini li + li { border-top: 1px solid var(--line); } .mini button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; } .mini span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini li + li { border-top: 1px solid var(--line); } .mini button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; } .mini span:not(.tile) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .checkins { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .checkin { flex: 1 0 min(300px, 86%); scroll-snap-align: start; display: grid; gap: 10px; align-content: start; padding: 18px 20px 12px; background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--glass); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shine), var(--shadow); }
 .checkin h3 { font-size: 1.1875rem; overflow-wrap: anywhere; } .checkin form { display: flex; gap: 8px; } .checkin .link { justify-self: start; color: var(--muted); font-size: .875rem; }

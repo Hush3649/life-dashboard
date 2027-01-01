@@ -2,6 +2,8 @@
 const files = import.meta.glob<string>('../art/photo/*.webp', { eager: true, import: 'default' });
 /** The address of a photo in src/art/photo, by name. CREDITS.md there says who took each one. */
 export const photo = (name: string): string | undefined => files[`../art/photo/${name}.webp`];
+/** Every photo a card can use. */
+export const photoNames = Object.keys(files).map(f => f.slice(f.lastIndexOf('/') + 1, -5)).filter(n => !n.startsWith('back-'));
 
 export type Tint = 'blue' | 'green' | 'teal' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'grey';
 const LOOKS: Record<string, [Tint, string?]> = {
