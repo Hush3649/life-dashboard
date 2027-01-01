@@ -1,12 +1,13 @@
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
-import { DaysLeft } from '../../core/DaysLeft';
+import { DaysLeft, timeGone } from '../../core/DaysLeft';
 import { allPages, definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { useJump } from '../../core/focus';
-import { daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, today, type Day } from '../../core/dates';
+import { addDays, daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
+import { setSetting, setting } from '../../core/settings';
 import { saveFile, toCsv } from '../../core/download';
 import type { Rec } from '../../core/store';
 import { CardName, attempt, Tile, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
@@ -88,14 +89,17 @@ const removeCountdown = async (id: string) => {
 type Edit = { id?: string; start: Countdown };
 const when = (r: Rec<Countdown>, day: Day) => `${fmtLong(day)}${day.slice(0, 4) === today.value.slice(0, 4) ? '' : ` ${day.slice(0, 4)}`}${r.data.time ? ` at ${r.data.time}` : ''}`;
 const Page = () => {
-  const [view, setView] = useState<'grid' | 'list' | 'history'>('grid');
+  const [looking, setPast] = useState(false);
+  const view = looking ? 'history' : setting('countdownView');
+  /** Grid or list is remembered, here and on his other devices. */
+  const setView = (v: 'grid' | 'list' | 'history') => { setPast(v === 'history'); if (v !== 'history') setSetting('countdownView', v); };
   const [edit, setEdit] = useState<Edit | null>(null);
   const at = now.value;
   const list = upcoming(at);
   const past = history(at);
   const { flash } = useJump(id => {
     if (!countdowns.get(id)) return null;
-    if (upcoming(Date.now()).some(x => x.r.id === id)) { if (view === 'history') setView('grid'); } else setView('history');
+    if (upcoming(Date.now()).some(x => x.r.id === id)) setPast(false); else setPast(true);
     return id;
   });
   const menu = (r: Rec<Countdown>, again = false): MenuItem[] => [
@@ -115,7 +119,7 @@ const Page = () => {
         <button type="button" class="btn primary" onClick={fresh}><Icon of="plus" size={12} />New countdown</button>
       </PageHead>
       <Segmented label="View" value={view} set={setView} options={[{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }, { value: 'history', label: `History${past.length ? ` ${past.length}` : ''}` }]} />
-      {view !== 'history' && (
+      {view !== 'history' && list.length > 0 && (
         <ul class={view === 'grid' ? 'cd-grid' : 'cd-list'}>
           {list.map(({ r, s }) => (
             <li key={r.id} id={`rec-${r.id}`} class={`cd ${s.here ? 'here' : ''} ${flash === r.id ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu(r), r.data.title)}>
@@ -131,7 +135,19 @@ const Page = () => {
           ))}
         </ul>
       )}
-      {view !== 'history' && ends.length > 0 && <section class="card"><h2>Goals and plans</h2><ul class="cd-ends">{ends.map(e => <li key={e.id}><button type="button" onClick={() => go(e.page.id, e.id)}><Tile icon={e.page.icon} page={e.page.id} /><span>{e.title}<small>{fmtFull(e.to)}</small></span><DaysLeft to={e.to} from={e.from} /></button></li>)}</ul></section>}
+      {view === 'grid' && ends.length > 0 && (
+        <section class="cd-goals"><h2>Goals and plans</h2>
+          <ul class="cd-grid">{ends.map(e => (
+            <li key={e.id} class="cd">
+              <div class="cd-head"><button type="button" class="cd-title" onClick={() => go(e.page.id, e.id)}>{e.title}</button><Tile icon={e.page.icon} page={e.page.id} /></div>
+              {e.to < today.value ? <p class="cd-here cd-over"><DaysLeft to={e.to} small /></p> : <Timer s={{ day: e.to, target: startOf(addDays(e.to, 1), null), here: false, progress: 0 }} />}
+              <Bar value={timeGone(e.from, e.to, today.value)} />
+              <p class="cd-when">{fmtFull(e.to)}<span>{e.page.title}</span></p>
+            </li>
+          ))}</ul>
+        </section>
+      )}
+      {view === 'list' && ends.length > 0 && <section class="card"><h2>Goals and plans</h2><ul class="cd-ends">{ends.map(e => <li key={e.id}><button type="button" onClick={() => go(e.page.id, e.id)}><Tile icon={e.page.icon} page={e.page.id} /><span>{e.title}<small>{fmtFull(e.to)}</small></span><DaysLeft to={e.to} from={e.from} /></button></li>)}</ul></section>}
       {view !== 'history' && !list.length && !ends.length && <Empty title="Nothing to count down to"><p>A trip, a birthday, a race. Add a date and watch it get closer.</p><button type="button" class="btn primary" onClick={fresh}>New countdown</button></Empty>}
       {view === 'history' && (past.length ? (
         <ul class="cd-past">
