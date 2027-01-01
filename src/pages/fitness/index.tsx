@@ -17,6 +17,7 @@ import { blankSession, blankWorkout, DayForm, FoodForm, GoalForm, ImportForm, Pl
 import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints } from './goals';
 import { activePlans, allTips, applyTip, isEmpty, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
 import { nextLoad } from './plan';
+import { SyncLine } from '../connections/line';
 
 const ICON = `
 ............
@@ -363,6 +364,7 @@ const Page = () => {
           { label: 'Weight', run: () => setForm({ f: 'weight', day: t }) }, { label: 'Steps', run: () => setForm({ f: 'steps', day: t }) }, { label: 'Sleep', run: () => setForm({ f: 'sleep', day: t }) },
         ], 'Log')}><Icon of="plus" size={12} />Log</button>
       </PageHead>
+      <SyncLine service="garmin" />
       <nav class="chips fit-wrap" aria-label="Fitness sections">{TABS.map(([id, name]) => <button type="button" class="chip" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</nav>
       {isEmpty() && <div class="notice"><p>Nothing here yet. Log something, import your Hevy history, or look around with made-up data first.</p><button type="button" class="link" onClick={addExamples}>Show me examples</button></div>}
       {exampleRecords().length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { removeExamples(); toast('Examples removed'); }}>Remove the examples</button></p>}

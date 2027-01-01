@@ -17,6 +17,7 @@ import { AccountEditor, Overview } from './overview';
 import { Earnings, openIncome } from './earnings';
 import { Expenses, TxEditor } from './expenses';
 import { Savings } from './savings';
+import { SyncLine } from '../connections/line';
 import { Debts } from './debt';
 import { Plan } from './plan';
 import './finance.css';
@@ -47,6 +48,7 @@ const Page = () => {
         <button type="button" class="btn" onClick={() => setTx('new')}><Icon of="plus" size={12} />Payment</button>
         <button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import statement</button>
       </PageHead>
+      <SyncLine service="monzo" />
       {examples.length > 0 && <p class="notice">This is made-up example data. <button type="button" class="link" onClick={() => { purge(...examples.map(r => r.id)); toast('Examples removed'); }}>Remove it</button></p>}
       <div class="fin-tabs" role="tablist" aria-label="Finance" onKeyDown={e => {
         const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

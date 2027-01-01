@@ -147,7 +147,7 @@ describe('Monzo', () => {
     const { ctx, rows } = world(live, { step: 'approve', asked: NOW });
     web(() => 403);
     await monzo.sync(ctx);
-    expect(ctx.state.step).toBe('approve');
+    expect(ctx.state).toMatchObject({ step: 'approve', waiting: '403 no' });
     const today = tx(250, { created: '2027-07-10T08:00:00Z', amount: -700 });
     web(bank([...Array.from({ length: 250 }, (_, n) => tx(n)), today, tx(251, { decline_reason: 'OTHER' }), tx(252, { merchant: null, description: 'pot_1', metadata: { pot_id: 'pot_1' }, amount: -5000 })]));
     await monzo.sync(ctx);

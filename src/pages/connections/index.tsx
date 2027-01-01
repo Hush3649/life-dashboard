@@ -1,5 +1,5 @@
 import './style.css';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { definePage, type Notice } from '../../core/registry';
 import { addDays, daysBetween, fmtFull, fmtStamp, relativeIn, today } from '../../core/dates';
@@ -75,7 +75,7 @@ const SETUP: Record<Service, () => ComponentChildren> = {
     <ol class="link-steps">
       <li><Out to="https://developers.monzo.com/">Open Monzo for developers</Out> and sign in. Monzo emails you a link, then asks you to approve in the app.</li>
       <li>Under Clients, make a <b>New OAuth Client</b>. Call it Life dashboard, set Confidentiality to <b>Confidential</b>, and use this redirect URL. <Copy text={REDIRECT} /></li>
-      <li>Paste its client ID and secret here. Monzo emails you once more, and then you approve it in the Monzo app. Keep this page open until it says connected: your full history can only be read in the first five minutes. <KeyForm service="monzo" names={['Client ID', 'Client secret']} button="Sign in with Monzo" /></li>
+      <li>Paste its client ID and secret here. Monzo emails you once more, and then you approve it in the Monzo app. It is finished when this says Connected. <KeyForm service="monzo" names={['Client ID', 'Client secret']} button="Sign in with Monzo" /></li>
     </ol>
   ),
 };
@@ -116,15 +116,6 @@ const GoogleOptions = ({ st }: { st: LinkStatus }) => {
 const Link = ({ service }: { service: Service }) => {
   const st = status(service), busy = working.value.includes(service);
   const [again, setAgain] = useState(false);
-  const waiting = service === 'monzo' && !!st && st.step !== 'on';
-  // The five minutes for Monzo's full history start with the tap in its app, so this looks often.
-  useEffect(() => {
-    if (!waiting) return;
-    const look = () => { if (document.hidden) return; if (status('monzo')?.step === 'approve') void refresh('monzo').catch(() => {}); else void syncNow(); };
-    look();
-    const t = setInterval(look, 5000);
-    return () => clearInterval(t);
-  }, [waiting, st?.step]);
   const signIn = () => void attempt(async () => leave((await ask(service, 'signin')).url));
   const off = async () => {
     const body = service === 'google' ? 'Your Google events leave this calendar. Anything already sent to Google stays there.' : 'What it has already brought in stays here. Nothing new will arrive.';
@@ -133,7 +124,7 @@ const Link = ({ service }: { service: Service }) => {
       await syncNow(); toast(`${NAMES[service]} disconnected`);
     });
   };
-  const line = !st ? null : st.step === 'on' ? (busy ? 'Updating…' : st.at ? `Updated ${fmtStamp(st.at)}` : 'Connected') : st.step === 'approve' ? 'Open the Monzo app and approve the request. This page is watching for it.' : 'Waiting for you';
+  const line = !st ? null : st.step === 'on' ? (busy ? 'Updating…' : st.at ? `Updated ${fmtStamp(st.at)}` : 'Connected') : st.step === 'approve' ? 'Not connected yet. Open the Monzo app on your phone and approve the request there. This changes by itself when you have.' : 'Waiting for you';
   return (
     <section class="card settings link-card" data-link={service}>
       <h2>{NAMES[service]} {st && <span class={`link-state ${st.step}`}>{st.step === 'on' ? 'Connected' : st.step === 'approve' ? 'Nearly there' : 'Needs you'}</span>}</h2>
@@ -164,6 +155,7 @@ const Page = () => (
 );
 const notices = (): Notice[] => (['google', 'garmin', 'monzo'] as const).flatMap(s => {
   const st = status(s), t = today.value;
+  if (st?.step === 'approve') return [{ key: 'monzo:approve', title: 'Approve the dashboard in your Monzo app', body: 'Monzo is not connected until you do', since: t }];
   if (!st?.at) return [];
   if (st.step === 'signin') return [{ key: `${s}:signin:${st.at}`, title: `${NAMES[s]} needs you to sign in again`, body: st.error ?? undefined, since: t }];
   const left = st.expires ? daysBetween(t, st.expires) : 99, lead = s === 'garmin' ? 14 : 7;
