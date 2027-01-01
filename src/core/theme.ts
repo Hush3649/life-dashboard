@@ -34,6 +34,7 @@ export const startTheme = () => effect(() => {
   const root = document.documentElement;
   const d = isDark();
   root.dataset.theme = d ? 'dark' : 'light';
+  root.dataset.night = setting('night');
   root.dataset.font = setting('font');
   root.dataset.contrast = setting('highContrast') ? 'high' : 'normal';
   root.dataset.motion = motionReduced() ? 'reduced' : 'full';

@@ -65,6 +65,8 @@ export interface PageDef {
   /** Extra words that should find this page in search. */
   keywords?: string;
   component: ComponentType;
+  /** Drawn across the full width, above the page. */
+  banner?: ComponentType;
   kinds?: Record<string, KindInfo>;
   /** Called inside a redraw: read records with collection.all and it stays live. */
   dates?: (from: Day, to: Day) => DateItem[];

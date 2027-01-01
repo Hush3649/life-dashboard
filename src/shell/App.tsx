@@ -5,10 +5,12 @@ import { gate, syncState } from '../core/sync';
 import { storageProblem } from '../core/store';
 import { Dialog, Overlays } from '../core/ui';
 import { Icon } from '../core/icons';
+import { naming } from '../creature/state';
 import { BottomBar, Sidebar, Tabs } from './Sidebar';
 import { QuickLinks } from './QuickLinks';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
+import { NameDialog, Roaming } from '../creature/Creature';
 
 const SYNC_TEXT = { off: 'On this device only', 'signed-out': 'Not signed in', syncing: 'Syncing', ok: 'Synced', offline: 'Offline, will sync later', error: 'Sync problem' };
 
@@ -32,13 +34,15 @@ export const App = () => {
       </div>
       <main tabIndex={-1} data-scroll>
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
+        {page.banner && <page.banner />}
         <div class="page" key={page.id}><Page /></div>
       </main>
       <BottomBar more={() => setMore(true)} />
       {more && <Dialog title="All pages" onClose={() => setMore(false)}><Tabs done={() => setMore(false)} /></Dialog>}
       {searchOpen.value && <Search />}
-      {/* The creature lives here: a full-screen layer that lets clicks through. */}
-      <div id="creature-layer" aria-hidden="true" />
+      {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
+      <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      {naming.value && <NameDialog />}
       <Overlays />
     </div>
   );

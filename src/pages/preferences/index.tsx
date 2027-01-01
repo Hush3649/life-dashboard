@@ -7,7 +7,9 @@ import { saveFile } from '../../core/download';
 import { changePassword, deviceName, lastSync, listDevices, session, signOut, signOutDevice, syncAvailable, syncError, syncNow, syncState, unsentCount, type Device } from '../../core/sync';
 import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
-import { attempt, confirmBox, Dialog, Field, PageHead, Segmented, toast, Toggle } from '../../core/ui';
+import { addFile, files } from '../../core/files';
+import { ANIMAL } from '../../creature/state';
+import { attempt, confirmBox, Dialog, Field, FileImage, PageHead, Segmented, toast, Toggle } from '../../core/ui';
 
 const ACCENTS = ['#f2b066', '#ff9d5c', '#e8c547', '#6fcf7c', '#4fc4cf', '#6fa8ff', '#b08cff', '#f08ad8'];
 
@@ -82,6 +84,19 @@ const BackupBox = () => {
     </>
   );
 };
+const BannerPicture = () => {
+  const pick = useRef<HTMLInputElement>(null);
+  const id = setting('bannerPicture');
+  return (
+    <div class="set"><span>Your picture<small>Wide ones work best, such as 2580 by 552</small></span>
+      <div class="buttons">{id && <FileImage id={id} alt="Your banner" class="banner-thumb" />}
+        <button type="button" class="btn" onClick={() => pick.current?.click()}>{id ? 'Change' : 'Choose a picture'}</button></div>
+      <input ref={pick} type="file" accept="image/*" hidden aria-label="Banner picture" onChange={e => {
+        const f = e.currentTarget.files?.[0]; e.currentTarget.value = '';
+        if (f) void attempt(async () => { const next = await addFile(f); setSetting('bannerPicture', next); if (id) files.remove(id); });
+      }} /></div>
+  );
+};
 const notCounted = (kind: string) => ['setting', 'notice-state', 'checkin', 'file'].includes(kind);
 
 const Page = () => {
@@ -95,6 +110,9 @@ const Page = () => {
       <PageHead title="Settings" />
       <section class="card settings"><h2>Appearance</h2>
         <div class="set"><span>Theme</span><Segmented label="Theme" value={setting('mode')} set={v => setSetting('mode', v)} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]} /></div>
+        <div class="set"><span>Night</span><Segmented label="Night" value={setting('night')} set={v => setSetting('night', v)} options={[{ value: 'rain', label: 'Rain' }, { value: 'snow', label: 'Snow' }, { value: 'still', label: 'Still' }]} /></div>
+        <div class="set"><span>Home banner</span><Segmented label="Home banner" value={setting('banner')} set={v => setSetting('banner', v)} options={[{ value: 'map', label: 'Map' }, { value: 'street', label: 'Street' }, { value: 'own', label: 'My picture' }, { value: 'none', label: 'Off' }]} /></div>
+        {setting('banner') === 'own' && <BannerPicture />}
         <div class="set"><span>Accent colour</span><div class="swatches">
           <button type="button" class="swatch auto" aria-pressed={!accent} onClick={() => setSetting('accent', '')}>Default</button>
           {ACCENTS.map(a => <button type="button" key={a} class="swatch" style={{ background: a }} aria-label={`Accent ${a}`} aria-pressed={accent === a} onClick={() => setSetting('accent', a)} />)}
@@ -104,7 +122,11 @@ const Page = () => {
         <label class="set"><span>Corner roundness</span><span class="slide"><input type="range" min={0} max={20} step={2} value={setting('corners')} onChange={e => setSetting('corners', +e.currentTarget.value)} /><output>{setting('corners')}</output></span></label>
         <Toggle label="Reduce motion" on={setting('reduceMotion')} set={v => setSetting('reduceMotion', v)} />
         <Toggle label="High contrast" on={setting('highContrast')} set={v => setSetting('highContrast', v)} />
-        <button type="button" class="link" onClick={() => { for (const k of ['mode', 'accent', 'font', 'textSize', 'corners', 'reduceMotion', 'highContrast'] as const) setSetting(k, DEFAULTS[k]); }}>Put the appearance back to default</button>
+        <button type="button" class="link" onClick={() => { for (const k of ['mode', 'night', 'banner', 'accent', 'font', 'textSize', 'corners', 'reduceMotion', 'highContrast'] as const) setSetting(k, DEFAULTS[k]); }}>Put the appearance back to default</button>
+      </section>
+      <section class="card settings"><h2>Your {ANIMAL}</h2>
+        <Field label="Name"><input value={setting('creatureName')} maxLength={24} placeholder="Not named yet" onChange={e => setSetting('creatureName', e.currentTarget.value.trim())} /></Field>
+        <Toggle label="Give me room" hint="It sleeps at home and stays off your other pages" on={setting('creatureRoom')} set={v => setSetting('creatureRoom', v)} />
       </section>
       <section class="card settings"><h2>Layout</h2>
         <Field label="Your name"><input value={setting('name')} placeholder="Used in the greeting" onChange={e => setSetting('name', e.currentTarget.value.trim())} /></Field>

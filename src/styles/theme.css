@@ -19,8 +19,11 @@
   --bg: #0a0d18; --panel: #0a0d18; --raised: #151c31; --ink: #d9def0; --muted: #8f9aba; --line: #232c49;
   --accent: #f2b066; --good: #9fdccb; --warn: #f2b066; --bad: #f0707c;
 }
+/* Two more nights to choose from */
+:root[data-theme='dark'][data-night='snow'] { --bg: #0f1620; --panel: #0f1620; --raised: #1b2736; --ink: #dde6f0; --muted: #97a8bc; --line: #2a3a4e; --accent: #93b2ff; }
+:root[data-theme='dark'][data-night='still'] { --bg: #060909; --panel: #060909; --raised: #0f1716; --ink: #cfdad7; --muted: #84938f; --line: #1c2726; --accent: #f0707c; }
 /* Pixel headings are a choice in Settings. Everything else stays in the clean font. */
 :root[data-font='pixel'] { --font-display: 'Pixelify Sans', 'Geist Variable', system-ui, sans-serif; }
 :root[data-font='mono'] { --font-display: 'JetBrains Mono Variable', monospace; --font-body: 'JetBrains Mono Variable', monospace; }
 :root[data-contrast='high'] { --bg: #ffffff; --panel: #ffffff; --raised: #f0f0f0; --ink: #000000; --muted: #333333; --line: #000000; --edge: #000000; --good: #00512b; --warn: #5c3300; --bad: #8c0000; }
-:root[data-contrast='high'][data-theme='dark'] { --bg: #000000; --panel: #000000; --raised: #1c1c1c; --ink: #ffffff; --muted: #dddddd; --line: #ffffff; --edge: #ffffff; --good: #8dffbf; --warn: #ffd98f; --bad: #ffb3ad; }
+:root[data-contrast='high'][data-theme='dark'][data-night] { --bg: #000000; --panel: #000000; --raised: #1c1c1c; --ink: #ffffff; --muted: #dddddd; --line: #ffffff; --edge: #ffffff; --good: #8dffbf; --warn: #ffd98f; --bad: #ffb3ad; }

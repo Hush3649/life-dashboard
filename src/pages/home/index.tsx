@@ -7,6 +7,7 @@ import { allRecords, purge, revision } from '../../core/store';
 import { go } from '../../core/nav';
 import { Empty, toast } from '../../core/ui';
 import { CheckIns } from '../../shell/CheckIns';
+import { Banner } from './Banner';
 import { addExamples, EXAMPLE } from './examples';
 
 const Today = () => {
@@ -48,4 +49,4 @@ const Page = () => {
     </>
   );
 };
-export default definePage({ id: 'home', title: 'Home', icon: icons.home, group: 'today', position: 1, keywords: 'dashboard start today', component: Page });
+export default definePage({ id: 'home', title: 'Home', icon: icons.home, group: 'today', position: 1, keywords: 'dashboard start today', component: Page, banner: Banner });

@@ -1,0 +1,15 @@
+.banner { --z: 2; margin: -28px -24px 24px; overflow: hidden; border-bottom: 1px solid var(--line); }
+.banner-pane { position: relative; height: calc(184px * var(--z)); overflow: hidden; }
+.banner-scene { position: absolute; top: 0; left: calc(50% - 430px * var(--z)); width: calc(860px * var(--z)); height: 100%; }
+.banner.street .banner-scene { left: calc(-76px * var(--z)); } .banner.own .banner-scene { left: 0; width: 100%; }
+.banner-scene > i { position: absolute; inset: 0; background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
+.banner-scene > .weather { background-size: calc(128px * var(--z)) calc(184px * var(--z)); opacity: .8; } .weather.rain { animation: fall 1.5s steps(46) infinite; } .weather.snow { animation: fall 16s steps(184) infinite; }
+@keyframes fall { to { background-position: 0 calc(184px * var(--z)); } }
+.banner-own { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .banner-none { display: grid; place-items: center; height: 70%; }
+.banner-places button { position: absolute; z-index: 2; translate: -50% 0; display: grid; text-align: center; padding: 3px 9px 4px; background: var(--bg); border-radius: var(--radius); font-size: .875rem; line-height: 1.4; max-width: 150px; }
+.banner-places button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .banner-places button:hover span { text-decoration: underline; text-underline-offset: 3px; } .banner-places .lit { color: var(--accent-ink); }
+.banner.own .banner-places { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: space-evenly; gap: 8px; } .banner.own .banner-places button { position: static; translate: none; }
+.banner-thumb { width: 96px; height: 32px; object-fit: cover; }
+@media (min-width: 1817px), (min-width: 1400px) and (min-height: 1000px) { .banner { --z: 3; } }
+@media (max-width: 1044px) { .banner { overflow-x: auto; scrollbar-width: none; } .banner-pane { width: 796px; } }
+@media (max-width: 720px) { .banner { margin: -18px -14px 18px; } }
