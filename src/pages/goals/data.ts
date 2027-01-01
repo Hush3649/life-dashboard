@@ -3,20 +3,25 @@ import { byOrder, nextOrder, reorder, shuffled, type Ordered } from '../../core/
 import { addDays, today, toDay, weekStart, type Day } from '../../core/dates';
 import { emit } from '../../core/bus';
 import { toast } from '../../core/ui';
+import { addTodo, todos, type Todo } from '../todo/data';
+import { areas, type Area } from '../areas/data';
 
 export const QUEST_XP = 50;
 export const GOAL_XP = 100;
 
 export interface Goal extends Ordered { title: string; why: string; /** An area id, or null. */ area: string | null; start: Day; target: Day | null; done: boolean; doneAt: number | null }
 export interface Step { id: string; text: string; done: boolean }
-/** One stop on the path to a goal. */
-export interface Milestone extends Ordered { goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[] }
+/** One way to reach a goal. A goal always has its main path, which has no record; these are any others. */
+export interface Path extends Ordered { goal: string; name: string }
+/** One stop on a path. `parent` is the milestone it is part of; a stop with no parent sits on the path itself, or on the main one without `path`. */
+export interface Milestone extends Ordered { parent?: string | null; path?: string | null; goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[] }
 export interface Quest extends Ordered { title: string; every: 'once' | 'day' | 'week'; doneDay: Day | null; skippedDay: Day | null }
 /** One award. The id names what earned it, so the same thing finished on two devices counts once. */
 export interface Xp { points: number; day: Day; from: 'quest' | 'goal'; title: string }
 
 export const goals = collection<Goal>('goal');
 export const milestones = collection<Milestone>('milestone');
+export const paths = collection<Path>('goal-path');
 export const quests = collection<Quest>('quest');
 export const xp = collection<Xp>('xp');
 
@@ -91,26 +96,103 @@ export const setGoalDone = (id: string, done: boolean) => {
 
 /* ---------- The path ---------- */
 export const newStep = (text: string): Step => ({ id: newId(), text: text.trim(), done: false });
-export const pathOf = (goal: string) => milestones.all.filter(r => r.data.goal === goal).sort(byOrder);
-export const addMilestone = (goal: string, title: string, due: Day | null = null) =>
-  milestones.add({ goal, title: title.trim(), notes: '', due, done: false, doneAt: null, steps: [], order: nextOrder(pathOf(goal)) });
+const livePath = (id: string | null | undefined, goal: string) => (id ? paths.all.find(p => p.id === id && p.data.goal === goal) : undefined);
+export const pathsOf = (goal: string) => paths.all.filter(p => p.data.goal === goal).sort(byOrder);
+export const addPath = (goal: string, name: string) => paths.add({ goal, name: name.trim(), order: nextOrder(pathsOf(goal)) });
+/** The stops on a goal's paths, without the ones inside other milestones. */
+export const pathOf = (goal: string) => milestones.all.filter(r => r.data.goal === goal && !r.data.parent).sort(byOrder);
+/** The stops on one path. Those of a deleted path are shown on the main one, which is `null`. */
+export const stopsOn = (goal: string, path: string | null) => pathOf(goal).filter(m => (livePath(m.data.path, goal)?.id ?? null) === path);
+export const insideOf = (milestone: string) => milestones.all.filter(r => r.data.parent === milestone).sort(byOrder);
+/** Every milestone under a goal that can be seen, however deep. */
+export const allStops = (goal: string): Rec<Milestone>[] => {
+  const out: Rec<Milestone>[] = [], walk = (list: Rec<Milestone>[]) => list.forEach(m => { out.push(m); walk(insideOf(m.id)); });
+  walk(pathOf(goal));
+  return out;
+};
+export const addMilestone = (goal: string, title: string, due: Day | null = null, where: { parent?: string | null; path?: string | null } = {}) =>
+  milestones.add({ goal, title: title.trim(), notes: '', due, done: false, doneAt: null, steps: [], parent: null, path: null, ...where, order: nextOrder(where.parent ? insideOf(where.parent) : pathOf(goal)) });
 export const setMilestoneDone = (id: string, done: boolean) => {
   const r = milestones.get(id);
   if (!r || r.data.done === done) return;
   milestones.patch(id, { done, doneAt: done ? Date.now() : null });
   if (done) emit('activity', { type: 'milestone.done', label: r.data.title });
 };
-/** Ticking the last step finishes the milestone. Unticking one opens it again. */
+/** Ticking the last step finishes the milestone, if nothing else is left inside it. Unticking one opens it again. */
 export const setStep = (id: string, step: string, done: boolean) => {
   const r = milestones.get(id);
   if (!r) return;
-  const steps = r.data.steps.map(s => (s.id === step ? { ...s, done } : s));
-  milestones.patch(id, { steps });
-  setMilestoneDone(id, steps.every(s => s.done));
+  milestones.patch(id, { steps: r.data.steps.map(s => (s.id === step ? { ...s, done } : s)) });
+  setMilestoneDone(id, settled(milestones.get(id)!));
 };
-export const part = (m: Milestone) => (m.done ? 1 : m.steps.length ? m.steps.filter(s => s.done).length / m.steps.length : 0);
-/** 0 to 1. Every milestone counts the same, and its ticked steps count towards it. */
-export const progress = (g: Rec<Goal>, path = pathOf(g.id)) => (g.data.done ? 1 : path.length ? path.reduce((n, m) => n + part(m.data), 0) / path.length : 0);
+/** Steps are lines of text. As tasks they can have a date and be moved, and they show in To do. */
+export const stepsToTasks = (id: string, only?: string) => {
+  const r = milestones.get(id);
+  if (!r) return;
+  const go = r.data.steps.filter(s => !only || s.id === only);
+  for (const s of go) addTodo(s.text, { at: id, done: s.done, doneAt: s.done ? Date.now() : null });
+  milestones.patch(id, { steps: r.data.steps.filter(s => !go.includes(s)) });
+};
+
+/* ---------- Tasks on a path ---------- */
+/** Tasks live in To do. `at` is the goal, path, milestone or area they belong to. */
+export const tasksAt = (id: string) => todos.all.filter(r => r.data.at === id).sort(byOrder);
+export interface Place { area?: Rec<Area>; goal?: Rec<Goal>; path?: Rec<Path>; /** Outermost first. */ stops: Rec<Milestone>[] }
+/** Where an id points, or null once any part of the way there is deleted. */
+export const placeOf = (id: string | null | undefined): Place | null => {
+  if (!id) return null;
+  const find = <T,>(list: readonly Rec<T>[], x: string) => list.find(r => r.id === x);
+  const area = find(areas.all, id);
+  if (area) return { area, stops: [] };
+  const whole = find(goals.all, id);
+  if (whole) return { goal: whole, stops: [] };
+  const path = find(paths.all, id);
+  if (path) { const goal = find(goals.all, path.data.goal); return goal ? { goal, path, stops: [] } : null; }
+  const stops: Rec<Milestone>[] = [];
+  for (let at: string | null | undefined = id; at;) {
+    const m: Rec<Milestone> | undefined = find(milestones.all, at);
+    if (!m || stops.includes(m)) return null;
+    stops.unshift(m);
+    at = m.data.parent;
+  }
+  const goal = stops[0] && find(goals.all, stops[0].data.goal);
+  return goal ? { goal, path: livePath(stops[0].data.path, goal.id), stops } : null;
+};
+export const placeName = (p: Place) => p.stops.at(-1)?.data.title ?? p.path?.data.name ?? p.goal?.data.title ?? p.area?.data.name ?? '';
+export const placeNames = (p: Place) => [p.area?.data.name, p.goal?.data.title, p.path?.data.name, ...p.stops.map(m => m.data.title)].filter((x): x is string => !!x);
+/** Puts a task somewhere else, at a position in that place's tasks or at the end. `null` takes it off every path. */
+export const moveTask = (id: string, at: string | null, index?: number) => {
+  const r = todos.get(id);
+  if (!r) return;
+  if ((r.data.at ?? null) !== at) todos.patch(id, { at });
+  if (at && index !== undefined) moveWithin([...todos.all].sort(byOrder), tasksAt(at), id, index);
+};
+/** Moves a milestone, with everything inside it, to a goal, a path or another milestone. Says no to putting it inside itself. */
+export const moveStop = (id: string, to: string): boolean => {
+  const m = milestones.get(id), p = placeOf(to);
+  if (!m || !p?.goal || p.stops.some(s => s.id === id)) return false;
+  const goal = p.goal.id, parent = p.stops.at(-1)?.id ?? null;
+  const under = (x: string): string[] => insideOf(x).flatMap(c => [c.id, ...under(c.id)]);
+  const order = nextOrder((parent ? insideOf(parent) : pathOf(goal)).filter(x => x.id !== id));
+  patchMany([{ id, data: { goal, parent, path: parent ? null : p.path?.id ?? null, order } }, ...under(id).map(x => ({ id: x, data: { goal } }))]);
+  return true;
+};
+
+/* ---------- Progress ---------- */
+const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
+const ticked = (l: readonly { done: boolean }[]) => l.map(x => Number(x.done));
+/** Everything inside a milestone counts the same: each step, each task and each milestone in it. */
+const inside = (m: Rec<Milestone>) => [...ticked(m.data.steps), ...ticked(tasksAt(m.id).map(t => t.data)), ...insideOf(m.id).map(part)];
+export const part = (m: Rec<Milestone>): number => (m.data.done ? 1 : mean(inside(m)));
+/** There is something inside it, and all of it is done. */
+export const settled = (m: Rec<Milestone>) => { const l = inside(m); return l.length > 0 && l.every(n => n === 1); };
+const looseTasks = (goal: string): Rec<Todo>[] => [goal, ...pathsOf(goal).map(p => p.id)].flatMap(tasksAt);
+/** 0 to 1. Every milestone on the goal's paths counts the same. Tasks that are on no milestone count as one more between them. */
+export const progress = (g: Rec<Goal>) => {
+  if (g.data.done) return 1;
+  const loose = looseTasks(g.id);
+  return mean([...pathOf(g.id).map(part), ...(loose.length ? [mean(ticked(loose.map(t => t.data)))] : [])]);
+};
 export const doneDay = (at: number | null) => (at ? toDay(new Date(at)) : null);
 
 /** Positions are worked out in the full list, so anything hidden by a filter stays where it is. */
@@ -119,5 +201,11 @@ export const moveWithin = (all: readonly Rec<Ordered>[], shown: readonly Rec<Ord
   const next = rest[index], prev = rest[index - 1];
   patchMany(reorder(all, id, next ? others.indexOf(next) : prev ? others.indexOf(prev) + 1 : 0));
 };
-/** Milestones wait in place while their goal is in recently deleted. Once it is gone forever, so are they. */
-export const sweepGoals = () => purge(...allRecords().filter(r => r.kind === 'milestone' && !r.purged && getRec(r.data.goal)?.purged).map(r => r.id));
+/** Paths and milestones wait in place while what they belong to is in recently deleted. Once it is gone forever, so are they. */
+export const sweepGoals = () => {
+  for (;;) {
+    const gone = allRecords().filter(r => !r.purged && ((['milestone', 'goal-path'].includes(r.kind) && getRec(r.data.goal)?.purged) || (r.kind === 'milestone' && r.data.parent && getRec(r.data.parent)?.purged)));
+    if (!gone.length) return;
+    purge(...gone.map(r => r.id));
+  }
+};

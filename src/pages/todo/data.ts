@@ -13,6 +13,8 @@ export interface Todo extends Ordered {
   due: Day | null;
   /** A todo-list id, or null for the main list. */
   list: string | null;
+  /** The goal, path, milestone or life area it belongs to. Older tasks have none. */
+  at?: string | null;
   subtasks: Subtask[];
   /** When it last moved forward: added, or a step was ticked. */
   movedAt: number;

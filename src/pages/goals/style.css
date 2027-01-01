@@ -26,9 +26,6 @@
 .goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .goal-parts { flex: 1; display: flex; gap: 3px; max-width: 520px; } .goal-parts i { flex: 1; height: 8px; overflow: hidden; background: var(--raised); border-radius: min(var(--radius), 4px); } .goal-parts b { display: block; height: 100%; background: var(--orange); border-radius: inherit; }
 .path-flip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: .875rem; color: var(--muted); } .path-flip:hover { color: var(--ink); }
 .path-box { margin-top: 8px; padding: 12px 8px 0 0; border-top: 1px solid var(--raised); cursor: auto; } .path-box .add-bar { margin-top: 8px; }
-.stop { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; } .path { margin: 0; padding: 0; list-style: none; }
-.stop:not(:last-child)::before { content: ''; position: absolute; left: 11px; top: 9px; bottom: -9px; translate: -50%; width: 2px; background: var(--line); } .stop.done:not(:last-child)::before { background: var(--accent); }
-.stop .tick { position: relative; margin-top: 9px; } .stop.here .tick { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); } .stop-main { flex: 1; padding: 8px 0; } .stop.done .todo-text { color: var(--muted); }
 .ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 8px 0 0; }
 
 .gantt-scroll { overflow-x: auto; padding-bottom: 6px; } .gantt-scale { position: relative; height: 24px; font-size: .8125rem; color: var(--muted); } .gantt-scale span { position: absolute; padding-left: 4px; white-space: nowrap; }

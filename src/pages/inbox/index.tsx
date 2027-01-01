@@ -7,6 +7,8 @@ import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/
 import { clearFocus, go, route } from '../../core/nav';
 import { confirmBox, Empty, openMenu, PageHead, Segmented, Tile, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
+import { homePins } from '../../pins/Pins';
+import { addReminder, openSheet, reminders, setReminderDone, type Reminder } from '../../pins/data';
 import { addQuick as addNote, quickNotes as notes, type QuickNote } from '../notes/data';
 
 const liveNotes = () => notes.all.filter(r => !r.data.cleared).filter(r => !r.data.snoozedUntil || r.data.snoozedUntil <= today.value);
@@ -76,6 +78,7 @@ const Page = () => {
   useEffect(() => {
     if (!focus) return;
     clearFocus();
+    if (reminders.get(focus)) return openSheet({ do: 'edit', id: focus });
     setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 30);
   }, [focus]);
   return (
@@ -97,7 +100,12 @@ const Page = () => {
 };
 export default definePage({
   id: 'inbox', title: 'Inbox', icon: 'inbox', group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
-  kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
+  kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true }, reminder: { label: 'Reminder', title: (d: Reminder) => d.text }, pin: { label: 'Pin', title: () => '', hidden: true } },
+  dates: (from, to) => reminders.all.filter(r => r.data.day >= from && r.data.day <= to).map(r => ({
+    id: r.id, title: r.data.text, day: r.data.day, time: r.data.time ?? undefined, done: r.data.done, mustDo: true, remind: [0], toggle: () => setReminderDone(r.id, !r.data.done), open: () => openSheet({ do: 'edit', id: r.id }),
+  })),
+  homeCards: homePins,
+  addOnDay: { label: 'Reminder', run: (title, day) => { addReminder(title, day); } },
   quickAdd: [{ label: 'Save note', run: t => { addNote(t); } }],
   widget: () => {
     const list = entries().filter(e => !e.read).slice(0, 4);

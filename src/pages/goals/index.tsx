@@ -6,7 +6,7 @@ import { addDays, fmtShort, today } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
 import { Dialog, Field, openMenu, PageHead, toast, toastDeleted } from '../../core/ui';
-import { addGoal, addQuest, completeQuest, dealIdeas, deck, goals, levelFor, milestones, openGoals, openQuests, QUEST_XP, questDone, quests, setGoalDone, setMilestoneDone, skipQuest, sweepGoals, totalXp, weeklyXp, type Goal, type Milestone, type Quest } from './data';
+import { addGoal, addQuest, completeQuest, dealIdeas, deck, goals, levelFor, milestones, openGoals, openQuests, placeOf, QUEST_XP, questDone, quests, setGoalDone, setMilestoneDone, skipQuest, sweepGoals, totalXp, weeklyXp, type Goal, type Milestone, type Path, type Quest } from './data';
 import { GoalBoard } from './parts';
 
 const icon = 'target';
@@ -162,11 +162,10 @@ const Page = () => {
   useEffect(() => {
     if (!focus) return;
     clearFocus();
-    const stop = milestones.get(focus);
-    const id = stop ? stop.data.goal : focus;
+    const stop = milestones.get(focus), id = focus;
     setGoal(null);
     setQuest(null);
-    if (goals.get(id)) setTimeout(() => setGoal(id));
+    if (placeOf(id)?.goal) setTimeout(() => setGoal(id));
     else if (quests.get(id)) {
       setQuest(id);
       setTimeout(() => document.getElementById(`rec-${id}`)?.scrollIntoView({ block: 'center' }), 60);
@@ -198,6 +197,7 @@ export default definePage({
   endings: () => openGoals().filter(g => g.data.target).map(g => ({ id: g.id, title: g.data.title, from: g.data.start, to: g.data.target! })),
   kinds: {
     goal: { label: 'Goal', title: (d: Goal) => d.title, text: (d: Goal) => d.why },
+    'goal-path': { label: 'Path', title: (d: Path) => d.name },
     milestone: { label: 'Milestone', title: (d: Milestone) => d.title, text: (d: Milestone) => `${d.notes} ${d.steps.map(s => s.text).join(' ')}` },
     quest: { label: 'Side quest', title: (d: Quest) => d.title },
     xp: { label: 'XP', title: d => d.title, hidden: true },
@@ -208,7 +208,7 @@ export default definePage({
     return [
       ...goals.all.filter(g => inside(g.data.target)).map(g => ({ id: g.id, title: g.data.title, day: g.data.target!, note: 'Goal target', done: g.data.done, mustDo: true, remind: [0, 7], toggle: () => setGoalDone(g.id, !g.data.done) })),
       // An unfinished milestone of a finished goal is no longer wanted.
-      ...milestones.all.filter(m => inside(m.data.due) && live.has(m.data.goal) && (m.data.done || !live.get(m.data.goal)!.done)).map(m => ({
+      ...milestones.all.filter(m => { const p = inside(m.data.due) && placeOf(m.id); return p && (m.data.done || (!p.goal!.data.done && p.stops.every(s => !s.data.done))); }).map(m => ({
         id: m.id, title: m.data.title, day: m.data.due!, note: `Milestone for ${live.get(m.data.goal)!.title}`, done: m.data.done, mustDo: true, remind: [0, 3], toggle: () => setMilestoneDone(m.id, !m.data.done),
       })),
     ];
