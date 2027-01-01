@@ -6,7 +6,7 @@ import { addDays, daysBetween, fmtFull, fmtStamp, relativeIn, today } from '../.
 import { setSetting, setting } from '../../core/settings';
 import { syncNow } from '../../core/sync';
 import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/ui';
-import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, status, type LinkStatus, type Service } from './data';
+import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, SERVICES, status, type LinkStatus, type Service } from './data';
 import { refresh, senders, startLinks, working } from './live';
 
 const ICON = 'link';
@@ -16,7 +16,7 @@ const Copy = ({ text }: { text: string }) => (
   <span class="copy-line"><code>{text}</code><button type="button" class="btn" onClick={() => void attempt(async () => { await navigator.clipboard.writeText(text); toast('Copied'); })}>Copy</button></span>
 );
 
-const KeyForm = ({ service, names, button, months }: { service: Service; names: [string, string] | [string]; button: string; months?: boolean }) => {
+const KeyForm = ({ service, names, button, months, stay = !!months, done }: { service: Service; names: [string, string] | [string]; button: string; months?: boolean; /** There is no sign-in page to go to next. */ stay?: boolean; done?: () => void }) => {
   const [id, setId] = useState('');
   const [key, setKey] = useState('');
   const [days, setDays] = useState(365);
@@ -28,8 +28,9 @@ const KeyForm = ({ service, names, button, months }: { service: Service; names: 
       const r = await ask(service, 'keys', { id: id.trim(), key: key.trim(), ...(months && { expires: addDays(today.peek(), days) }) });
       if (r.busy) throw new Error('It is busy for a moment. Try again shortly.');
       setId(''); setKey('');
-      if (!months) return leave(r.url);
+      if (!stay) return leave(r.url);
       toast(`${NAMES[service]} is connected`);
+      done?.();
       void refresh(service).catch(() => {});
     });
     setBusy(false);
@@ -43,7 +44,7 @@ const KeyForm = ({ service, names, button, months }: { service: Service; names: 
     </form>
   );
 };
-const SETUP: Record<Service, () => ComponentChildren> = {
+const SETUP: Record<Service, (done: () => void) => ComponentChildren> = {
   google: () => (
     <ol class="link-steps">
       <li><Out to="https://console.cloud.google.com/auth/overview/personal">Open Google's personal app page</Out>, signed in as the account your calendar is in. Choose <b>Web application</b> and add this as an authorised redirect URI, then press Continue. <Copy text={REDIRECT} /></li>
@@ -65,16 +66,25 @@ const SETUP: Record<Service, () => ComponentChildren> = {
       <li>Paste its client ID and secret here. Monzo emails you once more, and then you approve it in the Monzo app. It is finished when this says Connected. <KeyForm service="monzo" names={['Client ID', 'Client secret']} button="Sign in with Monzo" /></li>
     </ol>
   ),
+  bright: done => (
+    <ol class="link-steps">
+      <li>Get the free Bright app, by Hildebrand, for <Out to="https://play.google.com/store/apps/details?id=uk.co.hildebrand.brightionic">Android</Out>. Make an account with a password you use nowhere else.</li>
+      <li>Add your meter in the app and wait until it shows some use. It can take a day or more.</li>
+      <li>Type the same email and password here. <KeyForm service="bright" names={['Bright email', 'Bright password']} button="Connect smart meter" stay done={done} /></li>
+    </ol>
+  ),
 };
 const WHAT: Record<Service, string> = {
   google: 'Shows your Google events in the calendar here, and sends the ones you choose the other way.',
   garmin: 'Brings in workouts, steps, sleep and weight. Planned workouts tick themselves off when you have done them.',
   monzo: 'Brings in payments, your balance and your pots. It can look, and the dashboard never asks it to move money.',
+  bright: 'Brings in the electricity and gas your smart meter measured, and about what it cost. It works with E.ON and every other supplier.',
 };
 const SAFE: Record<Service, string> = {
   google: 'What you send goes into its own calendar, called Life dashboard. It changes your other events only when you edit or delete them here.',
   garmin: 'The key can only read.',
   monzo: 'You can also keep importing statement files. The same payment is never counted twice.',
+  bright: 'It only reads. Bright has no separate key, so your Bright password is kept on the server, where no web page can read it.',
 };
 
 const GoogleOptions = ({ st }: { st: LinkStatus }) => {
@@ -107,6 +117,7 @@ const GoogleOptions = ({ st }: { st: LinkStatus }) => {
 const Link = ({ service }: { service: Service }) => {
   const st = status(service), busy = working.value.includes(service);
   const [again, setAgain] = useState(false);
+  const typed = service === 'garmin' || service === 'bright';
   const signIn = () => void attempt(async () => leave((await ask(service, 'signin')).url));
   const off = async () => {
     const body = service === 'google' ? 'Your Google events leave this calendar. Anything already sent to Google stays there.' : 'What it has already brought in stays here. Nothing new will arrive.';
@@ -118,19 +129,20 @@ const Link = ({ service }: { service: Service }) => {
   const line = !st ? null : st.step === 'on' ? (busy ? 'Updating…' : st.at ? `Updated ${fmtStamp(st.at)}` : 'Connected') : st.step === 'approve' ? 'Not connected yet. Open the Monzo app on your phone and approve the request there. This changes by itself when you have.' : 'Waiting for you';
   return (
     <section class="card settings link-card" data-link={service}>
-      <h2>{NAMES[service]} {st && <span class={`link-state ${st.step}`}>{st.step === 'on' ? 'Connected' : st.step === 'approve' ? 'Nearly there' : 'Needs you'}</span>}</h2>
+      <h2>{service === 'bright' ? 'Smart meter' : NAMES[service]} {st && <span class={`link-state ${st.step}`}>{st.step === 'on' ? 'Connected' : st.step === 'approve' ? 'Nearly there' : 'Needs you'}</span>}</h2>
       <p>{WHAT[service]} {SAFE[service]}</p>
       {line && <p class="muted" role="status">{line}{st?.step === 'on' && st.expires && `. Needs renewing by ${fmtFull(st.expires)}`}</p>}
       {st?.error && <p class="error">{st.error}</p>}
       {st?.step === 'on' && service === 'garmin' && !st.info.done && <p class="muted">Fetching two years of history{st.info.back ? `, back to ${fmtFull(st.info.back)} so far` : ''}.</p>}
       {st?.step === 'on' && service === 'garmin' && !!st.info.missed?.length && <p class="notice">Garmin sent {st.info.missed.join(' and ')} in a form the dashboard could not read. Ask Claude to look at it.</p>}
       {st?.step === 'on' && st.info.partial && <p class="notice">Monzo only allowed the last 90 days. Import a statement file for anything older.</p>}
-      {!st || again || (service === 'garmin' && st.step === 'signin')
-        ? SETUP[service]()
+      {st?.step === 'on' && service === 'bright' && !st.info.done && <p class="muted">Fetching 13 months of history{st.info.back ? `, back to ${fmtFull(st.info.back)} so far` : ''}.</p>}
+      {!st || again || (typed && st.step === 'signin')
+        ? SETUP[service](() => setAgain(false))
         : <div class="buttons">
           {st.step === 'signin' && <button type="button" class="btn primary" onClick={signIn}>Sign in to {NAMES[service]}</button>}
           {st.step === 'on' && <button type="button" class="btn" disabled={busy} onClick={() => void attempt(() => refresh(service))}>Update now</button>}
-          {(st.step === 'signin' || service === 'garmin') && <button type="button" class="btn" onClick={() => setAgain(true)}>{service === 'garmin' ? 'Use a new key' : 'Use different keys'}</button>}
+          {(st.step === 'signin' || typed) && <button type="button" class="btn" onClick={() => setAgain(true)}>{service === 'garmin' ? 'Use a new key' : service === 'bright' ? 'Change the sign-in' : 'Use different keys'}</button>}
         </div>}
       {st?.step === 'on' && service === 'google' && <GoogleOptions st={st} />}
       {st && <button type="button" class="link" onClick={() => void off()}>Disconnect</button>}
@@ -140,11 +152,11 @@ const Link = ({ service }: { service: Service }) => {
 const Page = () => (
   <>
     <PageHead title="Connections" />
-    {canLink() ? <>{(['google', 'garmin', 'monzo'] as const).map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}</>
+    {canLink() ? <>{SERVICES.map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}</>
       : <p class="muted">Connections need the online dashboard. Sign in, or reconnect to the internet, to set them up.</p>}
   </>
 );
-const notices = (): Notice[] => (['google', 'garmin', 'monzo'] as const).flatMap(s => {
+const notices = (): Notice[] => SERVICES.flatMap(s => {
   const st = status(s), t = today.value;
   if (st?.step === 'approve') return [{ key: 'monzo:approve', title: 'Approve the dashboard in your Monzo app', body: 'Monzo is not connected until you do', since: t }];
   if (!st?.at) return [];
@@ -156,6 +168,6 @@ const notices = (): Notice[] => (['google', 'garmin', 'monzo'] as const).flatMap
 startLinks();
 export default definePage({
   id: 'connections', title: 'Connections', icon: ICON, group: 'system', position: 1, component: Page, notices,
-  keywords: 'google calendar garmin monzo bank watch live link sync connect key api',
+  keywords: 'google calendar garmin monzo bright smart meter energy bank watch live link sync connect key api',
   kinds: { 'link-status': { label: 'Connection', title: (d: LinkStatus) => NAMES[d.service] ?? 'Connection', hidden: true } },
 });
