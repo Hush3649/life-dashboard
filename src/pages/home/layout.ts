@@ -3,7 +3,7 @@ import type { HomeSpot } from '../../core/settings';
 
 export const GAP = 14;
 /** The narrowest a card may be at full size. Smaller cards fit more columns. */
-export const MIN_WIDTH = 330;
+export const MIN_WIDTH = 315;
 export const SCALES = { small: 0.75, medium: 0.85, large: 1 } as const;
 export const columnsFor = (width: number, scale = 1) => Math.max(1, Math.min(6, Math.floor((width + GAP) / (MIN_WIDTH * scale + GAP))));
 
