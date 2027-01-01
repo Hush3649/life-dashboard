@@ -1,0 +1,97 @@
+import { useState } from 'preact/hooks';
+import { addDays, fmtFull, fmtMonth, fmtShort, today } from '../../core/dates';
+import { Empty, Field, openMenu, toast, toastDeleted } from '../../core/ui';
+import { Icon } from '../../core/icons';
+import type { Rec } from '../../core/store';
+import { emit } from '../../core/bus';
+import { entries, goalEntries, goals, goalSaved, mainPay, payPlan, putBy, type Goal } from './data';
+import { goalPlan } from './sums';
+import { money, pounds, type Pence } from './money';
+import { nextExtra } from './pay';
+import { Blocks, Card, FormDialog, MoneyField, Stat } from './parts';
+import { LineChart } from './charts';
+
+const GoalEditor = ({ rec, close }: { rec?: Rec<Goal>; close: () => void }) => {
+  const [d, setD] = useState<Goal>(rec?.data ?? { name: '', target: 0, start: 0, startDay: today.peek(), by: null, regular: 0, pot: null });
+  const [target, setTarget] = useState<Pence | null>(d.target || null), [start, setStart] = useState<Pence | null>(d.start || null), [regular, setRegular] = useState<Pence | null>(d.regular || null);
+  const set = (x: Partial<Goal>) => setD({ ...d, ...x });
+  const pots = [...new Map(entries.value.filter(e => e.kind === 'move').map(e => [e.key, e.shown])).entries()];
+  const plan = target ? goalPlan({ target, by: d.by, regular: regular ?? 0 }, rec ? goalSaved(rec) - rec.data.start + (start ?? 0) : start ?? 0, today.value) : null;
+  const unit = payPlan() ? 'pay day' : 'month';
+  const save = () => {
+    if (!d.name.trim() || !target) return;
+    const data = { ...d, name: d.name.trim(), target, start: start ?? 0, regular: regular ?? 0 };
+    if (rec) goals.patch(rec.id, data); else goals.add(data);
+    close();
+  };
+  return (
+    <FormDialog title={rec ? 'Edit goal' : 'New savings goal'} close={close} save={save} remove={rec && (() => { goals.remove(rec.id); toastDeleted('Goal', rec.id); })}>
+      <Field label="What for?"><input required autofocus={!rec} value={d.name} placeholder="A week in the Lakes" onInput={e => set({ name: e.currentTarget.value })} /></Field>
+      <div class="row"><MoneyField label="Target" required value={target} set={setTarget} /><MoneyField label={rec ? 'Saved at the start' : 'Saved so far'} value={start} set={setStart} /></div>
+      <div class="row">
+        <Field label="Ready by (optional)"><input type="date" value={d.by ?? ''} onInput={e => set({ by: e.currentTarget.value || null })} /></Field>
+        <MoneyField label={`Put aside each ${unit}`} value={regular} set={setRegular} hint={plan?.need ? `${money(plan.need)} each ${unit} gets you there in time.` : plan?.done ? `Done around ${fmtMonth(plan.done)}.` : undefined} />
+      </div>
+      {pots.length > 0 && <Field label="Count transfers to" hint="Money moved to this pot or account on your statements is added by itself."><select value={d.pot ?? ''} onChange={e => set({ pot: e.currentTarget.value || null, ...(rec ? {} : { startDay: today.peek() }) })}><option value="">Nothing, I will add it myself</option>{pots.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Field>}
+    </FormDialog>
+  );
+};
+const AddTo = ({ rec, close }: { rec: Rec<Goal>; close: () => void }) => {
+  const [amount, setAmount] = useState<Pence | null>(rec.data.regular || null);
+  const [day, setDay] = useState(today.peek());
+  const [out, setOut] = useState(false);
+  const save = () => {
+    if (!amount) return;
+    const before = goalSaved(rec);
+    goalEntries.add({ goal: rec.id, day, amount: out ? -amount : amount, note: '' });
+    const after = goalSaved(rec);
+    const reached = before < rec.data.target && after >= rec.data.target;
+    emit('activity', { type: reached ? 'saving.reached' : out ? 'saving.taken' : 'saving.added', label: rec.data.name });
+    if (reached) toast(`${rec.data.name} is fully saved. Well done.`);
+    close();
+  };
+  return (
+    <FormDialog title={rec.data.name} close={close} save={save} yes={out ? 'Take out' : 'Add'}>
+      <div class="row"><MoneyField label="Amount" required value={amount} set={setAmount} /><Field label="Date"><input type="date" required value={day} onInput={e => setDay(e.currentTarget.value)} /></Field></div>
+      <label class="toggle"><span>I am taking money out</span><input type="checkbox" role="switch" checked={out} onChange={e => setOut(e.currentTarget.checked)} /></label>
+    </FormDialog>
+  );
+};
+export const Savings = () => {
+  const t = today.value;
+  const [edit, setEdit] = useState<string | 'new' | null>(null), [adding, setAdding] = useState<string | null>(null);
+  const list = [...goals.all].sort((a, b) => a.createdAt - b.createdAt);
+  const plan = payPlan(), extra = plan && nextExtra(plan, t), pay = mainPay();
+  const open = list.filter(g => goalSaved(g) < g.data.target);
+  // Savings over the last year, month by month, from the goals and everything added to them.
+  const moves = list.flatMap(g => [{ day: g.data.startDay, amount: g.data.start }, ...goalEntries.all.filter(e => e.data.goal === g.id).map(e => e.data), ...(g.data.pot ? entries.value.filter(x => x.key === g.data.pot && x.day > g.data.startDay).map(x => ({ day: x.day, amount: -x.amount })) : [])]);
+  const weeks = [...Array(53).keys()].map(i => addDays(t, (i - 52) * 7));
+  const first = moves.reduce((m, x) => (x.day < m ? x.day : m), t), shown = weeks.filter(w => w >= addDays(first, -7));
+  const editRec = edit && edit !== 'new' ? goals.get(edit) : undefined, addRec = adding ? goals.get(adding) : undefined;
+  return (
+    <>
+      {list.length > 0 && <div class="stats">
+        <Stat label="Saved towards goals" value={money(list.reduce((n, g) => n + goalSaved(g), 0))} note={`of ${pounds(list.reduce((n, g) => n + g.data.target, 0))}`} />
+        {putBy() !== 0 && <Stat label="In savings accounts" value={money(putBy())} />}
+        {open.some(g => g.data.regular) && <Stat label={`Set aside each ${plan ? 'pay day' : 'month'}`} value={money(open.reduce((n, g) => n + g.data.regular, 0))} />}
+      </div>}
+      {extra && pay && open[0] && <p class="notice">Your extra pay in {fmtMonth(extra.month)} is about {money(pay.data.amount)}. On its own it would {pay.data.amount >= open[0].data.target - goalSaved(open[0]) ? 'finish' : 'move on'} {open[0].data.name}{pay.data.amount < open[0].data.target - goalSaved(open[0]) && ` by ${Math.round((pay.data.amount / open[0].data.target) * 100)}%`}.</p>}
+      <div class="cards">{list.map(g => {
+        const saved = goalSaved(g), p = goalPlan(g.data, saved, t), part = saved / g.data.target, full = saved >= g.data.target;
+        return (
+          <section class={`card goal ${full ? 'full' : ''}`} key={g.id} id={`rec-${g.id}`}>
+            <header><h2>{g.data.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${g.data.name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: () => setEdit(g.id) }, { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } }], g.data.name)}><Icon of="dots" size={16} /></button></header>
+            <p class="goal-sum"><b>{money(saved)}</b> <span class="muted">of {money(g.data.target)}</span></p>
+            <Blocks part={part} label={`${Math.floor(part * 100)}% saved`} />
+            <p class="muted small">{full ? 'Fully saved.' : <>{Math.floor(part * 100)}%. {p.done ? `On course for ${fmtMonth(p.done)}` : 'Set a regular amount to see when it will be ready'}{g.data.by ? `, wanted by ${fmtFull(g.data.by)}` : ''}.{p.need && (p.late || !p.done) ? <b class="late"> Needs {money(p.need)} each {p.unit}.</b> : ''}</>}</p>
+            {!full && <button type="button" class="btn" onClick={() => setAdding(g.id)}><Icon of="plus" size={12} />Add money</button>}
+          </section>
+        );
+      })}</div>
+      {list.length ? <button type="button" class="btn self-start" onClick={() => setEdit('new')}><Icon of="plus" size={12} />New goal</button> : <Empty title="Nothing to save for yet"><p>Set a target and a date, and see what each pay day needs to put in.</p><button type="button" class="btn primary" onClick={() => setEdit('new')}>New savings goal</button></Empty>}
+      {shown.length > 3 && <Card title="Saved over time"><LineChart label="Total saved, week by week" lines={[{ name: 'Saved', points: shown.map(w => moves.filter(m => m.day <= w).reduce((n, m) => n + m.amount, 0)) }]} x={i => fmtShort(shown[i])} xFull={i => fmtFull(shown[i])} /></Card>}
+      {(edit === 'new' || editRec) && <GoalEditor rec={editRec} close={() => setEdit(null)} />}
+      {addRec && <AddTo rec={addRec} close={() => setAdding(null)} />}
+    </>
+  );
+};
