@@ -13,7 +13,9 @@ export interface Account {
   balance: Pence;
   balanceDay: Day;
   /** Savings are counted in what the person has, but not in what is there to spend. */
-  type: 'everyday' | 'savings';
+  type: 'everyday' | 'savings' | 'bills';
+  /** The person said this pot is savings, so it is not taken for a bills pot by itself. */
+  keepApart?: boolean;
 }
 export interface Tx {
   day: Day;
@@ -209,7 +211,33 @@ export const balanceOf = (a: Rec<Account>): Pence => a.data.balance + (sinceAnch
 /** The last day the balance is known for. */
 export const knownTo = (a: Rec<Account>): Day => sinceAnchor.value.get(a.id)?.last ?? a.data.balanceDay;
 export const spendable = (): Pence => accounts.all.filter(a => a.data.type === 'everyday').reduce((n, a) => n + balanceOf(a), 0);
-export const putBy = (): Pence => accounts.all.filter(a => a.data.type === 'savings').reduce((n, a) => n + balanceOf(a), 0);
+/**
+ * Payments covered by a pot, each with the pot's name. Monzo moves the exact amount into the main account just before the
+ * bill is taken, the same day or the day before.
+ */
+const potPaid = computed(() => {
+  const out = new Map<string, string>(), used = new Set<string>();
+  const names = new Map(accounts.all.filter(a => a.data.type !== 'everyday').map(a => [shopKey(a.data.name), a.id]));
+  if (!names.size) return out;
+  const moves = entries.value.filter(t => t.amount > 0 && t.cat === 'savings' && names.has(t.key));
+  for (const t of entries.value) {
+    if (t.amount >= 0 || t.kind !== 'spend') continue;
+    const from = moves.find(m => !used.has(m.id) && m.account === t.account && m.amount === -t.amount && daysBetween(m.day, t.day) >= 0 && daysBetween(m.day, t.day) <= 1);
+    if (from) { used.add(from.id); out.set(t.id, from.key); }
+  }
+  return out;
+});
+/** Pots that pay bills: those marked so, and savings pots that have covered three or more payments exactly. */
+const billsPotIds = computed(() => {
+  const times = new Map<string, number>();
+  for (const key of potPaid.value.values()) times.set(key, (times.get(key) ?? 0) + 1);
+  return new Set(accounts.all.filter(a => a.data.type === 'bills' || (a.data.type === 'savings' && !a.data.keepApart && (times.get(shopKey(a.data.name)) ?? 0) >= 3)).map(a => a.id));
+});
+export const isBillsPot = (a: Rec<Account>) => billsPotIds.value.has(a.id);
+export const billsPots = () => accounts.all.filter(isBillsPot);
+export const inBillsPots = (): Pence => billsPots().reduce((n, a) => n + balanceOf(a), 0);
+export const fromBillsPot = (txId: string) => { const key = potPaid.value.get(txId); return key !== undefined && billsPots().some(a => shopKey(a.data.name) === key); };
+export const putBy = (): Pence => accounts.all.filter(a => a.data.type !== 'everyday' && !isBillsPot(a)).reduce((n, a) => n + balanceOf(a), 0);
 export const setBalance = (id: string, balance: Pence, day = today.peek()) => accounts.patch(id, { balance, balanceDay: day });
 export const everydayAccounts = () => accounts.all.filter(a => a.data.type === 'everyday');
 export const mainAccount = () => [...everydayAccounts()].sort((a, b) => a.createdAt - b.createdAt)[0] ?? accounts.all[0];

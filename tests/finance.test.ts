@@ -5,7 +5,7 @@ import { remove, wipeDevice } from '../src/core/store';
 import { lastBalance, parseDate, readLines, readStatement } from '../src/pages/finance/csv';
 import { money, parseMoney } from '../src/pages/finance/money';
 import { bankHolidays, easter, nextExtra, payDates, payMonths, periodAt } from '../src/pages/finance/pay';
-import { accounts, addTx, balanceOf, categoryOf, debts, entries, goals, guess, incomes, payDebt, debtLeft, goalSaved, planImport, remember, runImport, setCategory, shopKey, totals, txs } from '../src/pages/finance/data';
+import { accounts, addTx, balanceOf, inBillsPots, isBillsPot, putBy, categoryOf, debts, entries, goals, guess, incomes, payDebt, debtLeft, goalSaved, planImport, remember, runImport, setCategory, shopKey, totals, txs } from '../src/pages/finance/data';
 import { afterNextMonth, byCategory, everyday, flows, forecast, foundPay, foundSubs, goalPlan, NOTHING, payoff, priceChanges, safeToSpend } from '../src/pages/finance/sums';
 import { addSub, answerUse, blankSub, endSub, guessSite, monthly, nextRenewal, setPaid, subs, subDates, toAsk, unpaid, yearly } from '../src/pages/subscriptions/data';
 
@@ -242,4 +242,23 @@ test('bills seen on statements are taken off before they are added to Subscripti
   expect(everyday()!.perDay * everyday()!.days).toBeCloseTo(2000);
   addSub({ name: 'Rent', type: 'bill', price: 90000, day: '2027-02-01', shop: 'acme lettings' });
   expect(afterNextMonth('2027-01-01').left).toBe(r.left);
+});
+
+test('bills paid from a pot come out of the pot, not the money to spend', () => {
+  today.value = '2027-01-02';
+  const a = account(5000, '2027-01-02');
+  addPay();
+  const pot = accounts.add({ name: 'Bills', balance: 12000, balanceDay: '2027-01-02', type: 'savings' });
+  const save = accounts.add({ name: 'Holiday', balance: 30000, balanceDay: '2027-01-02', type: 'savings' });
+  const line = (name: string, amount: number, day: string, bankCategory: string) => addTx({ name, amount, day, bankCategory, account: a.id, source: 'bank' });
+  for (const [moved, taken] of [['2026-10-04', '2026-10-05'], ['2026-11-05', '2026-11-05'], ['2026-12-04', '2026-12-05']]) { line('Bills', 11000, moved, 'savings'); line('Town Council', -11000, taken, 'bills'); }
+  line('Holiday', 2000, '2026-12-05', 'savings'); line('Cafe', -2000, '2026-12-05', 'eating_out');
+  expect([isBillsPot(pot), isBillsPot(save), inBillsPots(), putBy()]).toEqual([true, false, 12000, 30000]);
+  expect(flows('2027-01-02', '2027-01-07')).toMatchObject([{ name: 'Town Council', day: '2027-01-05', pot: true }]);
+  expect(safeToSpend('2027-01-02')!.total).toBe(5000);
+  accounts.patch(pot.id, { balance: 10000 });
+  expect(safeToSpend('2027-01-02')!.total).toBe(4000);
+  expect(afterNextMonth('2027-01-02')).toMatchObject({ now: 5000, pot: 10000, left: 15000 + 320000 - 22000 });
+  accounts.patch(pot.id, { keepApart: true });
+  expect(safeToSpend('2027-01-02')!.total).toBe(-6000);
 });

@@ -4,7 +4,7 @@ import { go } from '../../core/nav';
 import { confirmBox, Field, Segmented, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
-import { accounts, balanceOf, between, entries, fin, importsDone, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
+import { accounts, balanceOf, between, entries, fin, importsDone, inBillsPots, isBillsPot, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
 import { afterNextMonth, everyday, forecast, history, nextSubRenewals, safeToSpend, tips } from './sums';
 import { money, pounds, type Pence } from './money';
 import { payDates, periodAt } from './pay';
@@ -21,13 +21,13 @@ const removeAccount = async (rec: Rec<Account>) => {
 };
 export const AccountEditor = ({ rec, close }: { rec?: Rec<Account>; close: () => void }) => {
   const [name, setName] = useState(rec?.data.name ?? '');
-  const [type, setType] = useState<Account['type']>(rec?.data.type ?? 'everyday');
+  const [type, setType] = useState<Account['type']>(rec ? (isBillsPot(rec) ? 'bills' : rec.data.type) : 'everyday');
   const start = rec ? balanceOf(rec) : null;
   const [balance, setBalance] = useState<Pence | null>(start);
   const save = () => {
     if (!name.trim() || balance === null) return;
     const now = { balance, balanceDay: today.peek() };
-    if (rec) accounts.patch(rec.id, { name: name.trim(), type, ...(balance !== start ? now : {}) });
+    if (rec) accounts.patch(rec.id, { name: name.trim(), type, keepApart: type === 'savings', ...(balance !== start ? now : {}) });
     else accounts.add({ name: name.trim(), type, ...now });
     close();
   };
@@ -35,7 +35,7 @@ export const AccountEditor = ({ rec, close }: { rec?: Rec<Account>; close: () =>
     <FormDialog title={rec ? 'Edit account' : 'New account'} close={close} save={save} remove={rec && (() => void removeAccount(rec))}>
       <Field label="Name"><input required autofocus value={name} placeholder="Monzo" onInput={e => setName(e.currentTarget.value)} /></Field>
       <MoneyField label="Balance right now" required value={balance} set={setBalance} hint="Payments after today are added to or taken from this." />
-      <Field label="Used for"><select value={type} onChange={e => setType(e.currentTarget.value as Account['type'])}><option value="everyday">Everyday spending</option><option value="savings">Savings, kept apart</option></select></Field>
+      <Field label="Used for"><select value={type} onChange={e => setType(e.currentTarget.value as Account['type'])}><option value="everyday">Everyday spending</option><option value="bills">Bills are paid from it</option><option value="savings">Savings, kept apart</option></select></Field>
     </FormDialog>
   );
 };
@@ -45,12 +45,12 @@ const LeftAfter = () => {
   if (!accounts.all.length) return <Card title="Left after next month's bills"><p class="muted">Connect Monzo, import a statement or add your balance, and this works out what will be left.</p></Card>;
   // Each pay day gets its own line: two pays added together read as if the pay itself were wrong.
   const e = everyday(), left = r.leftAfterUsual, next = fmtMonth(r.next).split(' ')[0];
-  const rows: [string, Pence][] = [['In your account now', r.now], ...r.pays.map((f): [string, Pence] => [`${f.name}, ${fmtShort(f.day)}`, f.amount]), ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${next}`, r.billsNext], ['Debts, savings and plans', r.other], [`Everyday spending, about ${pounds((e?.perDay ?? 0) * 7)} a week`, r.usual]];
+  const rows: [string, Pence][] = [['In your account now', r.now], ['In your bills pot', r.pot], ...r.pays.map((f): [string, Pence] => [`${f.name}, ${fmtShort(f.day)}`, f.amount]), ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${next}`, r.billsNext], ['Debts, savings and plans', r.other], [`Everyday spending, about ${pounds((e?.perDay ?? 0) * 7)} a week`, r.usual]];
   return (
     <Card title="Left after next month's bills" class="left-after">
       <p class={`hero ${left < 0 ? 'bad' : ''}`}>{money(left)}</p>
       <dl class="sum">{rows.filter(([, v], i) => v !== 0 || i === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{money(v)}</dd></div>)}<div class="total"><dt>Left on {fmtShort(r.end)}</dt><dd>{money(left)}</dd></div></dl>
-      {r.bills.length > 0 ? <details><summary>Bills counted ({r.bills.length})</summary><dl class="sum">{r.bills.map(f => <div key={f.id + f.day}><dt>{f.name}, {fmtShort(f.day)}</dt><dd>{money(f.amount)}</dd></div>)}</dl></details> : <p class="notice">No bills are known yet, so none are taken off. <button type="button" class="link" onClick={() => go('subscriptions')}>Add them</button></p>}
+      {r.bills.length > 0 ? <details><summary>Bills counted ({r.bills.length})</summary><dl class="sum">{r.bills.map(f => <div key={f.id + f.day}><dt>{f.name}, {fmtShort(f.day)}{f.pot ? ', from your bills pot' : ''}</dt><dd>{money(f.amount)}</dd></div>)}</dl></details> : <p class="notice">No bills are known yet, so none are taken off. <button type="button" class="link" onClick={() => go('subscriptions')}>Add them</button></p>}
       <p class="muted small">{e ? 'Everyday spending is a guess from your recent payments. ' : 'Everyday spending is not taken off until there are two weeks of statements. '}Regular bills are found from your payments. <button type="button" class="link" onClick={() => go('subscriptions')}>Check them</button></p>
     </Card>
   );
@@ -68,7 +68,7 @@ export const Overview = () => {
   return (
     <>
       <div class="stats">
-        {!accounts.all.length ? <div class="stat"><span>In your account</span><button type="button" class="btn" onClick={() => setEditing('new')}>Add my balance</button></div> : <Stat label="In your account" value={money(spendable())} note={putBy() ? `and ${money(putBy())} in savings` : undefined} tone={spendable() < 0 ? 'bad' : undefined} />}
+        {!accounts.all.length ? <div class="stat"><span>In your account</span><button type="button" class="btn" onClick={() => setEditing('new')}>Add my balance</button></div> : <Stat label="In your account" value={money(spendable())} note={[inBillsPots() ? `${money(inBillsPots())} in your bills pot` : '', putBy() ? `${money(putBy())} in savings` : ''].filter(Boolean).join(', ').replace(/^/, 'and ').replace(/^and $/, '') || undefined} tone={spendable() < 0 ? 'bad' : undefined} />}
         {safe && !accounts.all.length ? <div class="stat"><span>Safe to spend</span><small>Needs your balance first</small></div> : safe ? <Stat label={`Safe to spend until ${fmtShort(safe.pay)}`} value={money(safe.total)} note={safe.total === 0 ? 'Nothing spare before pay day' : safe.total > 0 ? `about ${pounds(safe.perDay)} a day for ${safe.days} ${safe.days === 1 ? 'day' : 'days'}` : 'Bills before pay day need more than you have'} tone={safe.total < 0 ? 'bad' : undefined} />
           : <div class="stat"><span>Safe to spend</span><button type="button" class="btn" onClick={() => { tab.value = 'earnings'; }}>Set my pay day</button></div>}
         {safe && <Stat label="Next pay day" value={fmtShort(safe.pay)} note={<>{safe.days === 1 ? 'Tomorrow' : `in ${safe.days} days`}, {money(mainPay()!.data.amount)} <button type="button" class="link" onClick={() => { openIncome.value = mainPay()!.id; tab.value = 'earnings'; }}>Change</button></>} />}
@@ -79,7 +79,7 @@ export const Overview = () => {
         <LeftAfter />
         <Card title="Next 60 days" action={<button type="button" class="link" onClick={() => { tab.value = 'plan'; }}>Plan ahead</button>}>
           <BalanceChart label="Expected balance for the next 60 days" from={t} lines={[{ name: 'Balance', points: f.points.map(p => p.balance) }]} marks={pays.map(d => ({ at: daysBetween(t, d), name: 'Pay day' })).filter(m => m.at <= SPAN)} />
-          <p class="muted small">Squares are pay days. Lowest point: {money(f.low.balance)} on {fmtShort(f.low.day)}. {e ? `Includes everyday spending of about ${pounds(e.perDay * 7)} a week${e.set ? ', as you set it' : ''}.` : 'Everyday spending is not included until there are two weeks of statements.'}</p>
+          <p class="muted small">Squares are pay days. {inBillsPots() ? 'Your bills pot is counted in. ' : ''}Lowest point: {money(f.low.balance)} on {fmtShort(f.low.day)}. {e ? `Includes everyday spending of about ${pounds(e.perDay * 7)} a week${e.set ? ', as you set it' : ''}.` : 'Everyday spending is not included until there are two weeks of statements.'}</p>
         </Card>
       </div>
       <div class="cards">
@@ -88,7 +88,7 @@ export const Overview = () => {
           <button type="button" class="link" onClick={() => { tab.value = 'expenses'; }}>See where it went</button>
         </Card>
         <Card title="Accounts" action={<button type="button" class="link" onClick={() => setEditing('new')}>Add</button>}>
-          <ul class="lines">{accounts.all.map(a => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>)}</ul>
+          <ul class="lines">{accounts.all.map(a => <li class="line" key={a.id}><button type="button" onClick={() => setEditing(a)}><span>{a.data.name}<small class="block">{isBillsPot(a) ? 'Pays your bills, ' : a.data.type === 'savings' ? 'Savings, ' : ''}up to {fmtShort(knownTo(a))}</small></span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>)}</ul>
           {!accounts.all.length && <p class="muted">Add an account, or import a statement and one is made for you.</p>}
         </Card>
         {soon.length > 0 && <Card title="Going out soon" action={<button type="button" class="link" onClick={() => go('subscriptions')}>All</button>}>

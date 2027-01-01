@@ -7,7 +7,7 @@ import { clearFocus, go, route } from '../../core/nav';
 import { Empty, PageHead, toast } from '../../core/ui';
 import { EXAMPLE } from '../home/examples';
 import { nextSubRenewals, debtDue, everyday, forecast, safeToSpend } from './sums';
-import { accounts, addTx, anything, balanceOf, between, debtLeft, debts, goals, goalSaved, incomes, mainAccount, mainPay, payDebt, payPlan, planned, setBalance, spendable, staleDays, type Account, type Category, type Debt, type Goal, type Income, type Planned, type Scenario, type Shop, type Tx } from './data';
+import { accounts, addTx, anything, balanceOf, between, debtLeft, debts, goals, goalSaved, incomes, mainAccount, mainPay, payDebt, payPlan, planned, putBy, setBalance, spendable, staleDays, type Account, type Category, type Debt, type Goal, type Income, type Planned, type Scenario, type Shop, type Tx } from './data';
 import { midSentence, money, parseMoney, pounds } from './money';
 import { nextExtra, payDates } from './pay';
 import { addFinanceExamples } from './examples';
@@ -140,7 +140,7 @@ export default definePage({
   notices: () => {
     if (!accounts.all.length) return [];
     const t = today.value, plan = payPlan(), extra = plan && nextExtra(plan, t), stale = staleDays();
-    const f = forecast(t, 30), low = spendable() >= 0 && f.low.balance < 0 ? f.points.find(p => p.balance < 0)! : null;
+    const f = forecast(t, 30), low = spendable() >= 0 && f.low.balance + putBy() < 0 ? f.points.find(p => p.balance < 0)! : null;
     const lead = extra && addDays(extra.month, -14);
     return [
       // One line a month: the day it is expected moves a little with every payment.

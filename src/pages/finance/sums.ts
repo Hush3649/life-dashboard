@@ -3,7 +3,7 @@ import { computed } from '@preact/signals';
 import { addDays, addMonths, daysBetween, fmtShort, fromDay, monthStart, type Day, type Repeat } from '../../core/dates';
 import type { Rec } from '../../core/store';
 import { active, nextRenewal, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
-import { between, cat, debtLeft, debts, entries, fin, goals, goalSaved, incomes, isDismissed, mainPay, payPlan, planned, shopKey, spendable, totals, type Entry, type Income, type Scenario } from './data';
+import { between, cat, debtLeft, debts, entries, fin, fromBillsPot, goals, goalSaved, inBillsPots, incomes, isDismissed, mainPay, payPlan, planned, putBy, shopKey, spendable, totals, type Entry, type Income, type Scenario } from './data';
 import { money, pounds, type Pence } from './money';
 import { nextExtra, nextPay, payDates, periodAt, series, type PeriodMode } from './pay';
 
@@ -39,7 +39,7 @@ export const everyday = (): Everyday | null => {
 
 /* ---------- Forecast ---------- */
 export type FlowKind = 'pay' | 'income' | 'bill' | 'debt' | 'plan' | 'saving';
-export interface Flow { day: Day; amount: Pence; name: string; kind: FlowKind; id: string }
+export interface Flow { day: Day; amount: Pence; name: string; kind: FlowKind; id: string; /** Paid out of a bills pot, not the main account. */ pot?: boolean }
 export const debtDue = (d: { due: Day; paidTo: Day | null }, from: Day, to: Day): Day[] => series(d.due, { every: 1, unit: 'month' }, d.paidTo && d.paidTo >= from ? addDays(d.paidTo, 1) : from, to);
 type WhatIf = Omit<Scenario, 'name'>;
 export const NOTHING: WhatIf = { payPct: 0, everydayPct: 0, monthly: 0, once: 0, onceDay: null, cancel: [] };
@@ -58,11 +58,12 @@ export const flows = (from: Day, to: Day, w: WhatIf = NOTHING): Flow[] => {
     const s = r.data;
     const late = unpaid(s, addDays(from, -1)).map(() => from);
     const due = renewals(s, from, to).filter(d => (s.auto ? !(daysBetween(from, d) <= 4 && seen(d, t => isForSub(t, s))) : !(s.paidTo && d <= s.paidTo)));
-    for (const day of [...late, ...due]) out.push({ day, amount: -s.price, name: s.name, kind: 'bill', id: r.id });
+    const pot = entries.value.some(t => isForSub(t, s) && fromBillsPot(t.id));
+    for (const day of [...late, ...due]) out.push({ day, amount: -s.price, name: s.name, kind: 'bill', id: r.id, pot });
   }
   // Regular payments seen on statements count even before they are added to Subscriptions, or rent would be missing from every forecast.
   for (const f of foundSubs()) for (const day of series(f.day, f.repeat, from > f.day ? from : addDays(f.day, 1), to))
-    if (!(daysBetween(from, day) <= 4 && seen(day, t => f.ids.includes(t.id)))) out.push({ day, amount: f.amount, name: f.name, kind: 'bill', id: f.id });
+    if (!(daysBetween(from, day) <= 4 && seen(day, t => f.ids.includes(t.id)))) out.push({ day, amount: f.amount, name: f.name, kind: 'bill', id: f.id, pot: f.ids.some(fromBillsPot) });
   for (const d of debts.all) {
     let left = debtLeft(d);
     for (const day of debtDue(d.data, from, to)) {
@@ -89,14 +90,14 @@ export const flows = (from: Day, to: Day, w: WhatIf = NOTHING): Flow[] => {
 };
 export interface Point { day: Day; balance: Pence }
 export interface Forecast { points: Point[]; flows: Flow[]; low: Point; end: Pence }
-/** The balance at the end of each day. Everyday spending is spread evenly from tomorrow. */
+/** The balance at the end of each day, with bills pots, since the bills below come out of them. Everyday spending is spread evenly from tomorrow. */
 export const forecast = (from: Day, days: number, w: WhatIf = NOTHING): Forecast => {
   const to = addDays(from, days);
   const list = flows(from, to, w);
   const byDay = new Map<Day, Pence>();
   for (const f of list) byDay.set(f.day, (byDay.get(f.day) ?? 0) + f.amount);
   const daily = (everyday()?.perDay ?? 0) * (1 + w.everydayPct / 100);
-  let fixed = spendable();
+  let fixed = spendable() + inBillsPots();
   const points: Point[] = [];
   for (let i = 0, d = from; i <= days; i++, d = addDays(d, 1)) {
     fixed += byDay.get(d) ?? 0;
@@ -114,15 +115,17 @@ export const afterNextMonth = (t: Day) => {
   const pays = list.filter(f => f.amount > 0 && f.kind !== 'plan');
   const other = add(f => f.kind === 'debt' || f.kind === 'saving' || f.kind === 'plan');
   const usual = -Math.round((everyday()?.perDay ?? 0) * daysBetween(t, end));
-  const now = spendable();
-  return { next, end, now, pays, bills: list.filter(f => f.kind === 'bill'), coming, billsNow, billsNext, other, usual, left: now + coming + billsNow + billsNext + other, leftAfterUsual: now + coming + billsNow + billsNext + other + usual };
+  const now = spendable(), pot = inBillsPots(), left = now + pot + coming + billsNow + billsNext + other;
+  return { next, end, now, pot, pays, bills: list.filter(f => f.kind === 'bill'), coming, billsNow, billsNext, other, usual, left, leftAfterUsual: left + usual };
 };
 /** What can be spent before the next pay day without touching bills, savings or the cushion. */
 export const safeToSpend = (t: Day) => {
   const plan = payPlan();
   const pay = plan && nextPay(plan, addDays(t, 1));
   if (!pay) return null;
-  const going = flows(t, addDays(pay, -1)).filter(f => f.amount < 0).reduce((n, f) => n + f.amount, 0);
+  const due = flows(t, addDays(pay, -1)).filter(f => f.amount < 0), add = (l: Flow[]) => l.reduce((n, f) => n + f.amount, 0);
+  // Bills that a pot pays only touch the main account once the pot is empty.
+  const going = add(due.filter(f => !f.pot)) + Math.min(0, inBillsPots() + add(due.filter(f => f.pot)));
   const total = spendable() + going - fin('cushion');
   const days = Math.max(1, daysBetween(t, pay));
   return { pay, days, total, perDay: Math.floor(Math.max(0, total) / days) };
@@ -226,7 +229,7 @@ export interface Tip { id: string; text: string; page?: 'subscriptions'; tab?: s
 export const tips = (t: Day): Tip[] => {
   const out: Tip[] = [];
   const f = forecast(t, 60);
-  if (spendable() >= 0 && f.low.balance < 0) out.push({ id: 'low', text: `At this rate your balance drops to ${pounds(f.low.balance)} around ${fmtShort(f.low.day)}.`, tab: 'plan' });
+  if (spendable() >= 0 && f.low.balance < 0) out.push({ id: 'low', text: f.low.balance + putBy() >= 0 ? `At your usual spending you may need about ${pounds(-f.low.balance)} of your ${pounds(putBy())} savings by ${fmtShort(f.low.day)}.` : `At this rate your balance drops to ${pounds(f.low.balance)} around ${fmtShort(f.low.day)}.`, tab: 'plan' });
   for (const r of byCategory(t, fin('period'))) if (r.usual !== null && r.spent - r.usual > 1500 && r.spent > r.usual * 1.2) out.push({ id: `up:${r.id}`, text: `${r.name} is ${pounds(r.spent - r.usual)} more than usual by this point.`, tab: 'expenses' });
   for (const c of priceChanges()) out.push({ id: `price:${c.rec.id}`, text: `${c.rec.data.name} changed from ${money(c.rec.data.price)} to ${money(c.price)}.`, page: 'subscriptions' });
   const drop = active().filter(r => r.data.toCancel);
