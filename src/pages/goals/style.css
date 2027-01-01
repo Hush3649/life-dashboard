@@ -6,7 +6,7 @@
 
 .level-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .level { font: 600 2.5rem/1 var(--font-display); } .level-head + .meter { margin-top: 14px; }
 .level-meter i { height: 16px; } .level-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 6px; font-size: .875rem; color: var(--muted); }
-.bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; height: 104px; padding-top: 22px; border-bottom: 2px solid var(--line); } .bar { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; height: 104px; padding-top: 22px; border-bottom: 1px solid var(--line); } .bar { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
 .bar b { position: relative; width: min(100%, 24px); min-height: 2px; background: var(--accent); } .bar b.none { background: var(--line); } .bar em { position: absolute; bottom: 100%; left: 50%; translate: -50%; font: 600 .8125rem/1.5 var(--font-body); } .bar-ends { display: flex; justify-content: space-between; margin-top: 4px; }
 
 .deck { position: relative; display: grid; gap: 14px; margin: 14px 0; } .quest-deck { overflow: clip; }
@@ -16,15 +16,15 @@
 .stamp { position: absolute; top: 14px; padding: 2px 12px; border: 3px solid; border-radius: var(--radius); background: var(--panel); font: 600 1.25rem/1.4 var(--font-display); } .stamp.yes { left: 16px; color: var(--good); opacity: var(--yes, 0); } .stamp.no { right: 16px; color: var(--muted); opacity: var(--no, 0); }
 .quest-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .quest-buttons .btn { min-height: 46px; }
 .quest-add select { width: auto; flex: none; } .line .line-end { flex: none; } .line .line-end button { display: grid; flex: none; padding: 0; }
-.widget-quest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 2px solid var(--raised); } .widget-quest span { overflow-wrap: anywhere; } .widget-quest .btn { flex: none; }
+.widget-quest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--raised); } .widget-quest span { overflow-wrap: anywhere; } .widget-quest .btn { flex: none; }
 
 .goals { display: grid; gap: 10px; } .goals[hidden] { display: none; }
-.goal { padding: 8px 8px 12px 14px; background: var(--panel); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: var(--radius); }
+.goal { padding: 8px 8px 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .goal-head { display: flex; align-items: flex-start; gap: 10px; } .goal-head .tick { margin-top: 11px; } .goal-title { font-size: 1.125rem; font-weight: 600; } .goal.done .goal-title { color: var(--muted); }
 .link-quiet { font-weight: 600; color: var(--accent-ink); } .link-quiet:hover { text-decoration: underline; }
-.goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .track { flex: 1; display: flex; gap: 3px; max-width: 520px; } .track i { flex: 1; height: 12px; background: var(--raised); border: 2px solid var(--line); } .track b { display: block; height: 100%; background: var(--accent); }
+.goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .track { flex: 1; display: flex; gap: 3px; max-width: 520px; } .track i { flex: 1; height: 12px; background: var(--raised); border: 1px solid var(--line); } .track b { display: block; height: 100%; background: var(--accent); }
 .path-flip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: .875rem; color: var(--muted); } .path-flip:hover { color: var(--ink); }
-.path-box { margin-top: 8px; padding: 12px 8px 0 0; border-top: 2px solid var(--raised); cursor: auto; } .path-box .add-bar { margin-top: 8px; }
+.path-box { margin-top: 8px; padding: 12px 8px 0 0; border-top: 1px solid var(--raised); cursor: auto; } .path-box .add-bar { margin-top: 8px; }
 .stop { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; } .path { margin: 0; padding: 0; list-style: none; }
 .stop:not(:last-child)::before { content: ''; position: absolute; left: 11px; top: 9px; bottom: -9px; translate: -50%; width: 4px; background: repeating-linear-gradient(var(--line) 0 4px, transparent 4px 8px); } .stop.done:not(:last-child)::before { background: var(--accent); }
 .stop .tick { position: relative; margin-top: 9px; } .stop.here .tick { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); } .stop-main { flex: 1; padding: 8px 0; } .stop.done .todo-text { color: var(--muted); }

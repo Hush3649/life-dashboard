@@ -21,7 +21,7 @@ export interface Settings {
   calendarHidden: string[];
 }
 export const DEFAULTS: Settings = {
-  mode: 'system', accent: '', font: 'pixel', textSize: 100, corners: 4, reduceMotion: false, highContrast: false,
+  mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [],
 };

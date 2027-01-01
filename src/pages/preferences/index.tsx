@@ -9,7 +9,7 @@ import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { attempt, confirmBox, Dialog, Field, PageHead, Segmented, toast, Toggle } from '../../core/ui';
 
-const ACCENTS = ['#ff7a90', '#ff9d5c', '#e8c547', '#6fcf7c', '#4fc4cf', '#6fa8ff', '#b08cff', '#f08ad8'];
+const ACCENTS = ['#f2b066', '#ff9d5c', '#e8c547', '#6fcf7c', '#4fc4cf', '#6fa8ff', '#b08cff', '#f08ad8'];
 
 const Devices = () => {
   const [list, setList] = useState<Device[] | null>(null);
@@ -98,8 +98,8 @@ const Page = () => {
         <div class="set"><span>Accent colour</span><div class="swatches">
           <button type="button" class="swatch auto" aria-pressed={!accent} onClick={() => setSetting('accent', '')}>Default</button>
           {ACCENTS.map(a => <button type="button" key={a} class="swatch" style={{ background: a }} aria-label={`Accent ${a}`} aria-pressed={accent === a} onClick={() => setSetting('accent', a)} />)}
-          <input type="color" aria-label="Your own accent colour" value={accent || '#ff7a90'} onChange={e => setSetting('accent', e.currentTarget.value)} /></div></div>
-        <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'pixel', label: 'Pixel' }, { value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }]} /></div>
+          <input type="color" aria-label="Your own accent colour" value={accent || '#f2b066'} onChange={e => setSetting('accent', e.currentTarget.value)} /></div></div>
+        <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }, { value: 'pixel', label: 'Pixel headings' }]} /></div>
         <label class="set"><span>Text size</span><span class="slide"><input type="range" min={85} max={140} step={5} value={setting('textSize')} onChange={e => setSetting('textSize', +e.currentTarget.value)} /><output>{setting('textSize')}%</output></span></label>
         <label class="set"><span>Corner roundness</span><span class="slide"><input type="range" min={0} max={20} step={2} value={setting('corners')} onChange={e => setSetting('corners', +e.currentTarget.value)} /><output>{setting('corners')}</output></span></label>
         <Toggle label="Reduce motion" on={setting('reduceMotion')} set={v => setSetting('reduceMotion', v)} />

@@ -1,15 +1,14 @@
-/* Numbers use the body font: in the stand-in pixel font 2, 5 and 8 look alike. */
 .cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
-.cd { display: grid; gap: 12px; align-content: start; padding: 12px 10px 16px 18px; background: var(--panel); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: var(--radius); }
+.cd { display: grid; gap: 12px; align-content: start; padding: 12px 10px 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .cd.here { border-color: var(--accent); }
 .cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.cd-title { flex: 1; padding: 8px 0 0; font: 600 1.25rem/1.25 var(--font-display); overflow-wrap: anywhere; }
+.cd-title { flex: 1; padding: 8px 0 0; font: 500 1.25rem/1.25 var(--font-display); overflow-wrap: anywhere; }
 .cd-timer { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 6px; margin-right: 8px; }
-.cd-timer span { display: grid; justify-items: center; padding: 10px 2px 6px; background: var(--raised); border: 2px solid var(--line); border-radius: var(--radius); }
+.cd-timer span { display: grid; justify-items: center; padding: 10px 2px 6px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 .cd-timer b { font: 700 1.625rem/1.1 var(--font-body); font-variant-numeric: tabular-nums; } .cd-timer span:first-child b { color: var(--accent-ink); }
-.cd-here { font: 600 1.75rem/1.2 var(--font-display); color: var(--accent-ink); padding: 14px 0; }
+.cd-here { font: 500 1.75rem/1.2 var(--font-display); color: var(--accent-ink); padding: 14px 0; }
 /* Blocks, like an old loading bar. */
-.cd-bar { height: 14px; margin-right: 8px; border: 2px solid var(--line); background: var(--raised); padding: 2px; }
+.cd-bar { height: 14px; margin-right: 8px; border: 1px solid var(--line); background: var(--raised); padding: 2px; }
 .cd-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px); }
 .cd-when { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .875rem; } .cd-when span { color: var(--muted); }
 .cd-notes { font-size: .875rem; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; margin-right: 8px; }
@@ -21,5 +20,5 @@
 .cd-past { border-left: 4px solid var(--line); margin-left: 6px; padding-left: 20px; display: grid; gap: 4px; }
 .cd-past li { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; } .cd-past li > div { flex: 1; overflow-wrap: anywhere; } .cd-past small { display: block; }
 .cd-past li::before { content: ''; position: absolute; left: -30px; top: 13px; width: 16px; height: 16px; background: var(--bg); border: 4px solid var(--muted); }
-.mini .cd-chip { min-width: 52px; padding: 2px 6px; text-align: center; font: 700 1rem/1.5 var(--font-body); color: var(--accent-ink); background: var(--raised); border: 2px solid var(--line); border-radius: var(--radius); }
+.mini .cd-chip { min-width: 52px; padding: 2px 6px; text-align: center; font: 700 1rem/1.5 var(--font-body); color: var(--accent-ink); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (max-width: 720px) { .cd-list .cd { grid-template-columns: minmax(0, 1fr); } .cd-list .cd-timer, .cd-list .cd-here { grid-column: 1; grid-row: auto; } }

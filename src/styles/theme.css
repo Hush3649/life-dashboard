@@ -1,23 +1,26 @@
 /* The look lives here. To restyle the app, change these values; other files only read them. */
 @import '@fontsource/pixelify-sans/400.css';
-@import '@fontsource/pixelify-sans/600.css';
-@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/pixelify-sans/500.css';
+@import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
+/* Dawn */
 :root {
   color-scheme: light;
-  --bg: #ece6f2; --panel: #ffffff; --raised: #f5f1f9; --ink: #211a2e; --muted: #625775; --line: #cfc4dd; --edge: #b6a8c8;
-  --accent: #e0527a; --good: #1f7a4d; --warn: #96580a; --bad: #b3261e;
-  --font-display: 'Pixelify Sans', 'Inter Variable', system-ui, sans-serif;
-  --font-body: 'Inter Variable', system-ui, sans-serif;
-  --step: 4px; --radius: 4px; --text-scale: 1;
+  --bg: #d5d8dc; --panel: #d5d8dc; --raised: #c4c9d0; --ink: #1b222e; --muted: #47515f; --line: #abb2bc; --edge: var(--line);
+  --accent: #82440c; --good: #17604f; --warn: #82440c; --bad: #9c2733;
+  --font-display: 'Geist Variable', system-ui, sans-serif;
+  --font-body: 'Geist Variable', system-ui, sans-serif;
+  --step: 4px; --radius: 2px; --text-scale: 1;
 }
+/* Rain */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #15111d; --panel: #1f192b; --raised: #2a2239; --ink: #f2edf8; --muted: #aea2c2; --line: #3b3150; --edge: #0d0a13;
-  --accent: #ff7a90; --good: #74d99f; --warn: #ffc266; --bad: #ff8f85;
+  --bg: #0a0d18; --panel: #0a0d18; --raised: #151c31; --ink: #d9def0; --muted: #8f9aba; --line: #232c49;
+  --accent: #f2b066; --good: #9fdccb; --warn: #f2b066; --bad: #f0707c;
 }
-:root[data-font='clean'] { --font-display: 'Inter Variable', system-ui, sans-serif; }
+/* Pixel headings are a choice in Settings. Everything else stays in the clean font. */
+:root[data-font='pixel'] { --font-display: 'Pixelify Sans', 'Geist Variable', system-ui, sans-serif; }
 :root[data-font='mono'] { --font-display: 'JetBrains Mono Variable', monospace; --font-body: 'JetBrains Mono Variable', monospace; }
 :root[data-contrast='high'] { --bg: #ffffff; --panel: #ffffff; --raised: #f0f0f0; --ink: #000000; --muted: #333333; --line: #000000; --edge: #000000; --good: #00512b; --warn: #5c3300; --bad: #8c0000; }
 :root[data-contrast='high'][data-theme='dark'] { --bg: #000000; --panel: #000000; --raised: #1c1c1c; --ink: #ffffff; --muted: #dddddd; --line: #ffffff; --edge: #ffffff; --good: #8dffbf; --warn: #ffd98f; --bad: #ffb3ad; }

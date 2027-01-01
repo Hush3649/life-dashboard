@@ -14,6 +14,7 @@ npm run dev          # local only, no account needed
 npm test             # logic
 node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
+node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
@@ -47,4 +48,4 @@ Rules that keep it working:
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
-Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`.
+Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`.
