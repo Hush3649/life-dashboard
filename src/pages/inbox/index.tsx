@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { definePage, getPage } from '../../core/registry';
-import { icons, Icon } from '../../core/icons';
+import { Icon } from '../../core/icons';
 import { patchMany, restore, type Rec } from '../../core/store';
 import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { confirmBox, Empty, openMenu, PageHead, Segmented, toast } from '../../core/ui';
+import { confirmBox, Empty, openMenu, PageHead, Segmented, Tile, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import { addQuick as addNote, quickNotes as notes, type QuickNote } from '../notes/data';
 
@@ -53,7 +53,7 @@ const Row = ({ e }: { e: Entry }) => {
   };
   return (
     <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`}>
-      <Icon of={e.type === 'note' ? icons.note : e.item.page.icon} />
+      <Tile page={e.type === 'note' ? 'notes' : e.item.page.id} icon={e.type === 'note' ? 'note' : e.item.page.icon} />
       <button type="button" class="mail-main" onClick={open}>
         <span class="mail-title">{title}</span>
         <small>{e.type === 'note' ? `Note, ${fmtStamp(e.rec.createdAt)}` : `${e.item.page.title}${e.item.body ? `, ${e.item.body[0].toLowerCase()}${e.item.body.slice(1)}` : ''}`}</small>
@@ -103,7 +103,7 @@ export default definePage({
     const list = entries().filter(e => !e.read).slice(0, 4);
     return (
       <section class="card"><h2>Inbox</h2>
-        {list.length ? <ul class="mini">{list.map(e => <li key={e.key}><button type="button" onClick={() => (e.type === 'note' ? go('inbox', e.key) : go(e.item.page.id, e.item.recordId))}><Icon of={e.type === 'note' ? icons.note : getPage(e.item.page.id)!.icon} size={14} /><span>{e.type === 'note' ? e.rec.data.text : e.item.title}</span><small>{e.type === 'note' ? '' : e.item.body}</small></button></li>)}</ul> : <p class="muted">Nothing unread.</p>}
+        {list.length ? <ul class="mini">{list.map(e => <li key={e.key}><button type="button" onClick={() => (e.type === 'note' ? go('inbox', e.key) : go(e.item.page.id, e.item.recordId))}><Tile page={e.type === 'note' ? 'notes' : e.item.page.id} icon={e.type === 'note' ? 'note' : getPage(e.item.page.id)!.icon} size={16} /><span>{e.type === 'note' ? e.rec.data.text : e.item.title}</span><small>{e.type === 'note' ? '' : e.item.body}</small></button></li>)}</ul> : <p class="muted">Nothing unread.</p>}
       </section>
     );
   },

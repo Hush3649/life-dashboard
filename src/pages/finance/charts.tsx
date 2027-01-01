@@ -59,9 +59,11 @@ export const LineChart = ({ lines, label, x, xFull, marks = [], stepped = true }
           <svg width={w} height={H} aria-hidden="true">
             {ys.map(v => <g key={v}><line class={v === 0 ? 'axis' : 'grid'} x1={LEFT} x2={w - 10} y1={Math.round(py(v)) + 0.5} y2={Math.round(py(v)) + 0.5} /><text x={LEFT - 8} y={py(v) + 4} text-anchor="end">{pounds(v)}</text></g>)}
             {[...Array(n).keys()].filter(i => i % every === 0 && px(i) < w - 24).map(i => <text key={i} x={px(i)} y={H - 6} text-anchor={i ? 'middle' : 'start'}>{x(i)}</text>)}
+            <defs><linearGradient id="fin-fade" x1="0" x2="0" y1="0" y2="1"><stop class="fin-stop" stop-opacity=".3" /><stop class="fin-stop" offset="1" stop-opacity="0" /></linearGradient></defs>
+            {lines[0]?.points.length > 1 && <path class="area-1" d={`${path(lines[0].points)}L${px(lines[0].points.length - 1)} ${py(0)}L${px(0)} ${py(0)}Z`} />}
             {[...lines].reverse().map((l, i) => <path key={l.name} class={i === lines.length - 1 ? 'line-1' : 'line-2'} d={path(l.points)} />)}
-            {marks.map(m => <rect key={`${m.at}${m.name}`} class="mark" x={px(m.at) - 4} y={py(lines[0].points[m.at] ?? 0) - 4} width={8} height={8} />)}
-            {at !== null && <><line class="cross" x1={px(at)} x2={px(at)} y1={TOP} y2={H - BOTTOM} />{lines.map((l, i) => l.points[at] !== undefined && <rect key={l.name} class={`dot ${i ? 'two' : ''}`} x={px(at) - 5} y={py(l.points[at]) - 5} width={10} height={10} />)}</>}
+            {marks.map(m => <circle key={`${m.at}${m.name}`} class="mark" cx={px(m.at)} cy={py(lines[0].points[m.at] ?? 0)} r={4.5} />)}
+            {at !== null && <><line class="cross" x1={px(at)} x2={px(at)} y1={TOP} y2={H - BOTTOM} />{lines.map((l, i) => l.points[at] !== undefined && <circle key={l.name} class={`dot ${i ? 'two' : ''}`} cx={px(at)} cy={py(l.points[at])} r={5.5} />)}</>}
           </svg>
         )}
         {at !== null && (
@@ -89,7 +91,7 @@ export const InOutChart = ({ bars, pick }: { bars: Bar[]; pick?: (i: number) => 
   const ys = ticks(Math.min(...bars.flatMap(b => [b.in, b.out])), Math.max(...bars.flatMap(b => [b.in, b.out])));
   const lo = ys[0], hi = ys.at(-1)!, band = (w - LEFT) / bars.length, size = Math.max(4, Math.min(24, band * 0.34));
   const py = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM);
-  const col = (v: Pence, x: number, cls: string) => <rect class={cls} x={x} width={size} y={Math.min(py(0), py(v))} height={Math.max(v ? 2 : 0, Math.abs(py(0) - py(v)))} />;
+  const col = (v: Pence, x: number, cls: string) => <rect class={cls} x={x} width={size} rx={Math.min(5, size / 3)} y={Math.min(py(0), py(v))} height={Math.max(v ? 2 : 0, Math.abs(py(0) - py(v)))} />;
   const skip = Math.ceil(54 / band);
   return (
     <figure class="chart">

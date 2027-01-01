@@ -85,7 +85,7 @@ export const Overview = () => {
         <LeftAfter />
         <Card title="Next 60 days" action={<button type="button" class="link" onClick={() => { tab.value = 'plan'; }}>Plan ahead</button>}>
           <BalanceChart label="Expected balance for the next 60 days" from={t} lines={[{ name: 'Balance', points: f.points.map(p => p.balance) }]} marks={pays.map(d => ({ at: daysBetween(t, d), name: 'Pay day' })).filter(m => m.at <= SPAN)} />
-          <p class="muted small">Squares are pay days. {inBillsPots() ? 'Your bills pot is counted in. ' : ''}Lowest point: {money(f.low.balance)} on {fmtShort(f.low.day)}. {e ? `Includes everyday spending of about ${pounds(e.perDay * 7)} a week${e.set ? ', as you set it' : ''}.` : 'Everyday spending is not included until there are two weeks of statements.'}</p>
+          <p class="muted small">Circles are pay days. {inBillsPots() ? 'Your bills pot is counted in. ' : ''}Lowest point: {money(f.low.balance)} on {fmtShort(f.low.day)}. {e ? `Includes everyday spending of about ${pounds(e.perDay * 7)} a week${e.set ? ', as you set it' : ''}.` : 'Everyday spending is not included until there are two weeks of statements.'}</p>
         </Card>
       </div>
       <div class="cards">
