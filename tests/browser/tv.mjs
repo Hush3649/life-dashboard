@@ -182,7 +182,7 @@ try {
   await click(box, 'All apps');
   await box.waitForSelector('.tv-apps');
   assert.equal(await box.$$eval('.tv-apps .tv-app', l => l.length), 9);
-  assert(await box.evaluate(() => !!document.activeElement.closest('.tv-apps')), 'the highlight moves into the list');
+  await until(box, () => !!document.activeElement.closest('.tv-apps')); // the highlight moves into the list
   assert.equal(await box.$eval('.tv-apps .tv-app', e => e.ariaLabel), name, 'what he opens most comes first');
   await shot(box, 'tv-all-apps');
   assert.equal(await box.evaluate(() => window.lifeBack()), true); await box.waitForSelector('.tv-now');
