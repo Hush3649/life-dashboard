@@ -3,6 +3,7 @@
  * Garmin's reference is not public in full, so the readers below look for the named values wherever they sit in an answer.
  * If an answer has something in it but nothing could be read, its shape (never its values) is kept in state.odd.
  */
+import { messages, toTrack, unzip } from './fit.ts';
 import { addDays, bearer, call, local, Refused, SignIn, writeAll, type Ctx, type Json, type Row } from './shared.ts';
 
 const API = 'https://personal.connectapi.garmin.com';
@@ -24,9 +25,9 @@ export const exchange = async (ctx: Ctx) => {
     throw e;
   }
 };
-const api = async (ctx: Ctx, path: string): Promise<Json> => {
+const api = async (ctx: Ctx, path: string, get: (url: string, init: RequestInit) => Promise<Json> = call): Promise<Json> => {
   if (!ctx.secret.access || ctx.secret.exp < ctx.now() + 300_000) await exchange(ctx);
-  const go = () => call(API + path, { headers: bearer(ctx.secret.access) });
+  const go = () => get(API + path, { headers: bearer(ctx.secret.access) });
   try { return await go(); } catch (e) {
     if (!(e instanceof Refused) || e.status !== 401) throw e;
     await exchange(ctx);
@@ -71,6 +72,11 @@ export const weightRows = (j: Json): Row[] => perDay([...objects(j)].flatMap(o =
   const kg = Math.round((w > 1000 ? w / 1000 : w) * 10) / 10; // sent in grams
   return kg >= 25 && kg <= 350 ? [{ id: `weight:${d}`, kind: 'fit-weight', data: { day: d, kg, source: 'garmin' } }] : [];
 }));
+/** What the watch thinks was burnt: just by living, by moving, and both. Today's numbers are so far. */
+export const burnRows = (j: Json): Row[] => perDay([...objects(j)].flatMap(o => {
+  const d = day(o.calendarDate), c = o.calories, total = num(c?.burnedTotal);
+  return d && total ? [{ id: `burn:${d}`, kind: 'fit-burn', data: { day: d, total: Math.round(total), resting: Math.round(num(c.burnedResting) ?? 0), active: Math.round(num(c.burnedActive) ?? 0), source: 'garmin' } }] : [];
+}));
 const SPORTS: [RegExp, string][] = [
   [/strength|weight_?training|crossfit/, 'strength'], [/run|treadmill/, 'run'], [/swim/, 'swim'], [/cycl|bik|ride|bmx/, 'cycle'], [/walk|hik|rucking|steps/, 'walk'],
   [/soccer|football|tennis|badminton|squash|padel|pickleball|golf|rugby|cricket|basketball|volleyball|hockey|boxing|martial|climb|bouldering|ski|snowboard|skat|surf|row|paddl|sport/, 'sport'],
@@ -107,14 +113,18 @@ const SOURCES: [string, (ctx: Ctx, a: string, b: string) => Promise<Json>, (j: J
   ['steps', (c, a, b) => api(c, `/usersummary-service/stats/steps/daily/${a}/${b}`), stepRows],
   ['sleep', (c, a, b) => api(c, `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${a}&endDate=${b}`), sleepRows],
   ['weight', (c, a, b) => api(c, `/weight-service/weight/range/${a}/${b}?includeAll=true`), weightRows],
+  ['calories', (c, a, b) => api(c, `/usersummary-service/v2/dailysummaries?startDate=${a}&endDate=${b}`), burnRows],
 ];
-const bring = async (ctx: Ctx, a: string, b: string) => {
+const bring = async (ctx: Ctx, a: string, b: string, only?: string) => {
+  const sources = SOURCES.filter(x => !only || x[0] === only);
   const s = ctx.state, rows: Row[] = [];
   let failed = 0, last: unknown;
-  for (const [name, get, read] of SOURCES) {
+  for (const [name, get, read] of sources) {
     try {
       const j = await get(ctx, a, b), got = read(j);
       rows.push(...got);
+      // Each exercise has a file of its own to fetch, when there is time.
+      if (name === 'workouts') for (const r of got) { const id = r.id.slice(7); if (!(id in (s.tracks ?? {}))) s.tracks = { ...s.tracks, [id]: 0 }; }
       s.found = { ...s.found, [name]: (s.found?.[name] ?? 0) + got.length };
       if (got.length) { if (s.odd) delete s.odd[name]; } else if (hasAny(j) && !s.found[name]) s.odd = { ...s.odd, [name]: shape(j) };
       if (s.missed) delete s.missed[name];
@@ -125,8 +135,46 @@ const bring = async (ctx: Ctx, a: string, b: string) => {
       s.missed = { ...s.missed, [name]: e.status };
     }
   }
-  if (failed === SOURCES.length) throw last;
+  if (failed === sources.length && !only) throw last;
   await writeAll(ctx, rows);
+};
+
+/* ---------- The file for each exercise ---------- */
+const file = async (url: string, init: RequestInit): Promise<Uint8Array> => {
+  const res = await fetch(url, { ...init, headers: { ...init.headers, accept: '*/*' }, signal: AbortSignal.timeout(25_000) });
+  if (!res.ok) throw new Refused(res.status, new URL(url).hostname, '');
+  return new Uint8Array(await res.arrayBuffer());
+};
+const TRIES = 3, GOT = 9;
+/** state.tracks holds, for each exercise, how many times its file was asked for, or GOT once there is nothing more to do. */
+const tracks = async (ctx: Ctx): Promise<boolean> => {
+  const s = ctx.state;
+  // Exercises brought in before routes were read.
+  if (!s.tracksFrom) {
+    const old = (await ctx.read(['fit-workout'])).filter(r => r.id.startsWith('garmin:')).map(r => [r.id.slice(7), 0]);
+    s.tracks = { ...Object.fromEntries(old), ...s.tracks };
+    s.tracksFrom = true;
+  }
+  const left = () => Object.keys(s.tracks).filter(id => s.tracks[id] < TRIES).sort((a, b) => s.tracks[a] - s.tracks[b] || +b - +a);
+  const todo = left();
+  for (const id of todo) {
+    if (ctx.now() >= ctx.until) break;
+    s.tracks[id]++;
+    try {
+      const fit = await unzip(await api(ctx, `/download-service/files/activity/${id}`, file));
+      const track = fit && toTrack(messages(fit));
+      if (track) await ctx.write([{ id: `track:${id}`, kind: 'fit-track', data: track }]);
+      s.tracks[id] = GOT;
+    } catch (e) {
+      // Typed in by hand, so there is no file.
+      if (e instanceof Refused && [400, 404].includes(e.status)) { s.tracks[id] = GOT; continue; }
+      if (e instanceof Refused || e instanceof SignIn) { s.tracks[id]--; throw e; }
+      // A file this cannot read. Its name is all that is kept.
+      console.error('garmin track', e instanceof Error ? e.name : 'unknown');
+    }
+    await ctx.keep();
+  }
+  return left().length > 0 && ctx.now() >= ctx.until;
 };
 /** The last few days every time, since a watch can sync late, and then two years of history, a month at a time. */
 export const sync = async (ctx: Ctx): Promise<{ more: boolean }> => {
@@ -141,5 +189,13 @@ export const sync = async (ctx: Ctx): Promise<{ more: boolean }> => {
     s.back = addDays(s.back, -CHUNK);
     await ctx.keep();
   }
-  return { more: s.back > s.goal };
+  if (s.back > s.goal) return { more: true };
+  // Calories came later than the rest, so links made before then fetch their own history once.
+  s.burnBack ??= addDays(today, -1);
+  while (s.burnBack > s.goal && ctx.now() < ctx.until) {
+    await bring(ctx, addDays(s.burnBack, -89), s.burnBack, 'calories');
+    s.burnBack = addDays(s.burnBack, -90);
+    await ctx.keep();
+  }
+  return { more: s.burnBack > s.goal || await tracks(ctx) };
 };

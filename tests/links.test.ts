@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as garmin from '../supabase/functions/links/garmin.ts';
+import { climb, encodeLine, messages, toTrack, unzip } from '../supabase/functions/links/fit.ts';
 import * as google from '../supabase/functions/links/google.ts';
 import * as monzo from '../supabase/functions/links/monzo.ts';
 import { SignIn, type Ctx, type Row } from '../supabase/functions/links/shared.ts';
@@ -92,6 +93,52 @@ describe('Google Calendar', () => {
   });
 });
 
+/** A watch file for a straight run north: 3 m every second with a minute's pause half way, then zipped. */
+const runFile = (secs: number) => {
+  const b: number[] = [];
+  const u = (n: number, size: number) => { for (let i = 0; i < size; i++) b.push(Math.floor(n / 256 ** i) & 255); };
+  const define = (id: number, type: number, fields: number[][]) => { b.push(0x40 | id, 0, 0); u(type, 2); b.push(fields.length, ...fields.flat()); };
+  define(0, 20, [[253, 4, 0x86], [0, 4, 0x85], [1, 4, 0x85], [5, 4, 0x86], [2, 2, 0x84], [3, 1, 2], [4, 1, 2]]);
+  define(1, 21, [[253, 4, 0x86], [0, 1, 0], [1, 1, 0]]);
+  define(2, 18, [[253, 4, 0x86], [5, 1, 0], [22, 2, 0x84]]);
+  const half = secs / 2, T = 1_000_000_000, semi = (d: number) => Math.round((d * 2 ** 31) / 180);
+  for (let i = 0; i <= secs; i++) {
+    const t = T + i + (i > half ? 60 : 0);
+    if (i === half + 1) { b.push(1); u(T + half, 4); b.push(0, 4, 1); u(t - 1, 4); b.push(0, 0); }
+    b.push(0); u(t, 4); u(semi(10 + (i * 3) / 111195), 4); u(semi(20), 4); u(i * 300, 4); u((100 + i / 60 + 500) * 5, 2); b.push(i < 5 ? 255 : 150, 85);
+  }
+  b.push(2); u(T + secs + 60, 4); b.push(1); u(0xffff, 2);
+  return Uint8Array.from([14, 16, 0, 0, ...[0, 8, 16, 24].map(n => (b.length >> n) & 255), 0x2e, 0x46, 0x49, 0x54, 0, 0, ...b, 0, 0]);
+};
+const zipped = async (fit: Uint8Array<ArrayBuffer>) => {
+  const body = new Uint8Array(await new Response(new Blob([fit]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const out = new Uint8Array(108 + body.length), v = new DataView(out.buffer), dir = 35 + body.length, end = dir + 51, name = new TextEncoder().encode('a.fit');
+  v.setUint32(0, 0x04034b50, true); v.setUint16(26, 5, true); out.set(name, 30); out.set(body, 35);
+  v.setUint32(dir, 0x02014b50, true); v.setUint16(dir + 10, 8, true); v.setUint32(dir + 20, body.length, true); v.setUint16(dir + 28, 5, true); out.set(name, dir + 46);
+  v.setUint32(end, 0x06054b50, true); v.setUint16(end + 10, 1, true); v.setUint32(end + 16, dir, true);
+  return out;
+};
+
+describe('The file for an exercise', () => {
+  it('reads the route, splits and best times, leaving pauses out', async () => {
+    const t = toTrack(messages((await unzip(await zipped(runFile(1200))))!))!;
+    expect(t.moving).toBe(1200);
+    expect(t.splits.map(s => [s.km, s.secs, s.up, s.hr])).toEqual([[1, 333, 5, 150], [1, 333, 5, 150], [1, 333, 6, 150], [0.6, 200, 4, 150]].map(x => [x[0], expect.closeTo(x[1], -1), expect.closeTo(x[2], -1), x[3]]));
+    expect(t.best['1000']).toBeCloseTo(333, -1);
+    expect(t.best['5000']).toBeUndefined();
+    expect([t.t.length <= 500, t.t.at(-1), t.d!.at(-1), t.hr![0], t.cadence, t.hrMax]).toEqual([true, 1200, 3600, 150, 170, 150]);
+    expect(t.up).toBeGreaterThan(15);
+  });
+  it('writes a line as maps read it, and ignores small wobbles in height', () => {
+    expect(encodeLine([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]])).toBe('_p~iF~ps|U_ulLnnqC_mqNvxq`@'); // the worked example in Google's own description
+    expect(climb([10, 11, 10, null, 20, 19, 20, 12])).toEqual([10, 8]);
+  });
+  it('gives up quietly on a file that is not one', async () => {
+    expect(await unzip(new Uint8Array(40))).toBe(null);
+    expect(toTrack(messages(runFile(4)))).toBe(null);
+  });
+});
+
 describe('Garmin', () => {
   it('reads each kind, whether or not values are nested', () => {
     expect(garmin.stepRows([{ calendarDate: '2027-07-09', totalSteps: 8123 }])[0]).toMatchObject({ id: 'steps:2027-07-09', data: { steps: 8123, source: 'garmin' } });
@@ -127,6 +174,25 @@ describe('Garmin', () => {
     web(u => (u.pathname.includes('sleep') ? { nights: [{ date: '2027-07-09', secret: 27000 }] } : []));
     await garmin.sync(ctx);
     expect(ctx.state.odd).toEqual({ sleep: { nights: [{ date: 'string', secret: 'number' }] } });
+  });
+  it('brings calories and routes for a link that finished its history before they existed', async () => {
+    const { ctx, rows } = world({ key: 'k', access: 'a', exp: NOW + 9e9 }, { goal: '2026-07-10', back: '2026-07-01', upTo: '2027-07-10' });
+    rows.set('garmin:7', { id: 'garmin:7', kind: 'fit-workout', data: {} });
+    rows.set('garmin:8', { id: 'garmin:8', kind: 'fit-workout', data: {} });
+    const fit = await zipped(runFile(600));
+    let files = 0;
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (u.includes('/files/activity/')) { files++; return u.endsWith('8') ? new Response('', { status: 404 }) : new Response(fit); }
+      const day = new URL(u).searchParams.get('endDate');
+      return new Response(JSON.stringify(u.includes('dailysummaries') ? { data: [{ calendarDate: day, calories: { burnedResting: 1800, burnedActive: 400, burnedTotal: 2200 } }] } : []));
+    });
+    expect(await garmin.sync(ctx)).toEqual({ more: false });
+    expect(rows.get('burn:2027-07-10').data).toMatchObject({ total: 2200, resting: 1800, active: 400 });
+    expect([...rows.keys()].filter(k => k.startsWith('burn:')).length).toBe(6);
+    expect(rows.get('track:7').data.moving).toBe(600);
+    expect(rows.has('track:8')).toBe(false);
+    await garmin.sync(ctx);
+    expect(files).toBe(2);
   });
   it('says when the key is refused', async () => {
     web(() => 401);
