@@ -1,0 +1,191 @@
+/** Keeps this device and the server in step. The app always works from the local copy, online or not. */
+import { signal } from '@preact/signals';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { idb } from './idb';
+import { applyRemote, dirtyRecords, getRec, incomingWins, markAllDirty, markSent, patchMany, purgeExpired, recordsOf, saved, wipeDevice, type Rec } from './store';
+import { on } from './bus';
+import { remoteFiles, type FileInfo } from './files';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
+export const syncAvailable = !!(url && key) && import.meta.env.MODE !== 'preview';
+
+export type SyncState = 'off' | 'signed-out' | 'syncing' | 'ok' | 'offline' | 'error';
+export const syncState = signal<SyncState>(syncAvailable ? 'signed-out' : 'off');
+export const syncError = signal('');
+export const lastSync = signal<number | null>(null);
+export const session = signal<Session | null>(null);
+/** Why the sign-in screen is showing, when it was not the person's own choice. */
+export const signedOutNote = signal('');
+
+let client: SupabaseClient | null = null;
+const api = () => client!;
+
+interface Row { id: string; kind: string; data: any; created_at: number; updated_at: number; deleted_at: number | null; purged: boolean; seq: number }
+export const toRow = (r: Rec) => ({ id: r.id, kind: r.kind, data: r.data, created_at: r.createdAt, updated_at: r.updatedAt, deleted_at: r.deletedAt, purged: !!r.purged });
+export const fromRow = (r: Row): Rec => ({ id: r.id, kind: r.kind, data: r.data, createdAt: +r.created_at, updatedAt: +r.updated_at, deletedAt: r.deleted_at === null ? null : +r.deleted_at, purged: r.purged, dirty: 0 });
+
+const check = <T>(r: { data: T; error: { message: string } | null }): T => {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+};
+
+const push = async () => {
+  const list = dirtyRecords();
+  for (let i = 0; i < list.length; i += 200) {
+    const part = list.slice(i, i + 200);
+    check(await api().rpc('push_records', { rows: part.map(toRow) }));
+    markSent(part);
+  }
+};
+const pull = async () => {
+  for (;;) {
+    const cursor = (await idb.getMeta<number>('cursor')) ?? 0;
+    const rows = check(await api().from('records').select('id,kind,data,created_at,updated_at,deleted_at,purged,seq').gt('seq', cursor).order('seq').limit(500)) as Row[];
+    if (!rows.length) return;
+    const wins = rows.map(fromRow).filter(r => incomingWins(getRec(r.id), r));
+    for (const r of wins) if (r.purged && r.kind === 'file') void idb.deleteFile(r.id).catch(() => {});
+    applyRemote(wins);
+    await saved();
+    await idb.setMeta('cursor', rows.at(-1)!.seq);
+  }
+};
+const path = (id: string) => `${session.peek()!.user.id}/${id}`;
+const pushFiles = async () => {
+  for (const r of recordsOf<FileInfo>('file').filter(r => !r.data.uploaded)) {
+    const blob = await idb.getFile(r.id);
+    if (!blob) continue;
+    const { error } = await api().storage.from('files').upload(path(r.id), blob, { upsert: true, contentType: r.data.type || 'application/octet-stream' });
+    if (error) throw new Error(`${r.data.name} did not upload: ${error.message}`);
+    patchMany([{ id: r.id, data: { uploaded: true } }]);
+  }
+};
+
+let running: Promise<void> | null = null;
+let again = false;
+const round = async () => {
+  syncState.value = 'syncing';
+  try {
+    if (!check(await api().rpc('am_i_signed_in'))) return await forcedOut();
+    await push();
+    await pull();
+    // Only now is this device up to date, so clearing out 30-day-old items is safe.
+    purgeExpired();
+    await pushFiles();
+    await push();
+    lastSync.value = Date.now();
+    syncError.value = '';
+    syncState.value = 'ok';
+  } catch (e: any) {
+    syncState.value = navigator.onLine ? 'error' : 'offline';
+    syncError.value = e?.message ?? 'Something went wrong';
+  }
+};
+export const syncNow = (): Promise<void> => {
+  if (!client || !session.peek()) return Promise.resolve();
+  if (running) { again = true; return running; }
+  running = round().finally(() => {
+    running = null;
+    if (again) { again = false; void syncNow(); }
+  });
+  return running;
+};
+
+/** What the app shows: everything, or only the sign-in screen. */
+export const gate = signal<'open' | 'sign-in'>('open');
+export const useWithoutAccount = async () => { await idb.setMeta('localOnly', true); gate.value = 'open'; };
+/**
+ * The server would not renew this device. Usually it was signed out elsewhere, so its copy goes.
+ * If changes are still waiting to be sent they are kept, hidden, until the person signs in again.
+ */
+const lostSession = async () => {
+  if (!dirtyRecords().length) return forcedOut();
+  signedOutNote.value = 'Please sign in again. Changes made on this device are still waiting to be sent.';
+  session.value = null;
+  syncState.value = 'signed-out';
+  gate.value = 'sign-in';
+};
+/** Another device signed this one out: its copy of everything goes too. */
+const forcedOut = async () => {
+  session.value = null;
+  gate.value = 'sign-in';
+  signedOutNote.value = 'This device was signed out from another one, so its copy of your data was removed.';
+  await wipeDevice();
+  await api().auth.signOut({ scope: 'local' });
+  syncState.value = 'signed-out';
+};
+
+const begin = async (s: Session) => {
+  const owner = await idb.getMeta<string>('owner');
+  if (owner && owner !== s.user.id) await wipeDevice();
+  if (owner !== s.user.id) {
+    await idb.setMeta('owner', s.user.id);
+    markAllDirty(); // whatever was made here before signing in joins the account
+  }
+  session.value = s;
+  gate.value = 'open';
+  await syncNow();
+};
+
+export const startSync = async () => {
+  if (!syncAvailable) { purgeExpired(); return; }
+
+  client = createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  remoteFiles.fetch = async id => {
+    if (!session.peek()) return null;
+    const { data, error } = await api().storage.from('files').download(path(id));
+    return error ? null : data;
+  };
+  client.auth.onAuthStateChange((event, s) => {
+    // Supabase asks for no awaiting inside this callback.
+    if (event === 'TOKEN_REFRESHED' && s) session.value = s;
+    if (event === 'SIGNED_OUT' && session.peek()) setTimeout(() => void lostSession(), 0);
+  });
+  const resume = async () => {
+    const { data, error } = await client!.auth.getSession();
+    if (data.session) return begin(data.session);
+    if (!(await idb.getMeta<string>('owner'))) {
+      if (!(await idb.getMeta('localOnly'))) gate.value = 'sign-in';
+    } else if (error?.name === 'AuthRetryableFetchError' || !navigator.onLine) {
+      syncState.value = 'offline'; // no connection: carry on with the copy on this device
+    } else await lostSession();
+  };
+  await resume();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  on('changed', () => { clearTimeout(timer); timer = setTimeout(syncNow, 1200); });
+  addEventListener('online', () => void (session.peek() || syncState.peek() !== 'offline' ? syncNow() : resume()));
+  addEventListener('offline', () => { if (session.peek()) syncState.value = 'offline'; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void syncNow(); });
+  setInterval(() => { if (!document.hidden) void syncNow(); }, 60_000);
+};
+
+export const signIn = async (email: string, password: string) => {
+  const { data, error } = await api().auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password do not match.' : error.message);
+  signedOutNote.value = '';
+  await begin(data.session);
+};
+export const unsentCount = () => dirtyRecords().length;
+/** Signs this device out and removes its copy of the data. Call after warning about unsent changes. */
+export const signOut = async () => {
+  await syncNow();
+  const s = session.peek();
+  session.value = null;
+  if (s) await api().auth.signOut({ scope: 'local' });
+  await wipeDevice();
+  syncState.value = 'signed-out';
+  gate.value = 'sign-in';
+};
+export const changePassword = async (password: string) => { check(await api().auth.updateUser({ password }) as any); };
+
+export interface Device { id: string; signed_in: string; last_seen: string; user_agent: string | null; this_one: boolean }
+export const listDevices = async () => check(await api().rpc('list_devices')) as Device[];
+export const signOutDevice = async (id: string) => {
+  if (!check(await api().rpc('sign_out_device', { device: id }))) throw new Error('That device was already signed out.');
+};
+export const deviceName = (ua: string | null) => {
+  if (!ua) return 'Unknown device';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system';
+  const app = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser';
+  return `${app} on ${os}`;
+};

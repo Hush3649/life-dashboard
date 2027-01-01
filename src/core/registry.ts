@@ -1,0 +1,110 @@
+/**
+ * How a page joins the app. Make src/pages/<id>/index.tsx and default-export definePage({...}).
+ * Nothing else needs editing: the sidebar, search, calendar, inbox, check-in cards,
+ * recently deleted and home page all read from this registry.
+ */
+import type { ComponentType } from 'preact';
+import type { Day } from './dates';
+import type { Rec } from './store';
+
+/** Something with a date. Shown on the calendar, and in the inbox when `remind` is set. */
+export interface DateItem {
+  /** Stable for this item, usually the record id. */
+  id: string;
+  title: string;
+  day: Day;
+  endDay?: Day;
+  /** HH:MM */
+  time?: string;
+  endTime?: string;
+  note?: string;
+  done?: boolean;
+  /** It stays in the inbox as overdue until done. Use for tasks and bills, not for events. */
+  mustDo?: boolean;
+  /** Days before to remind, such as [0, 3]. */
+  remind?: number[];
+  /** Lets the calendar tick it off. */
+  toggle?: () => void;
+  /** What opens on tap. Left out, the app opens the page with this record focused. */
+  open?: () => void;
+}
+/** A custom inbox line, for reminders that are not simply "a date is near". */
+export interface Notice { key: string; title: string; body?: string; since: Day; recordId?: string }
+
+export type Answer = string | number;
+export interface CheckIn {
+  /** Stable for the day, such as `sleep` or `bill:<id>`. */
+  id: string;
+  question: string;
+  input:
+    | { type: 'choice'; options: { label: string; value: string }[] }
+    | { type: 'rating'; low: string; high: string }
+    | { type: 'number'; unit: string; placeholder?: string }
+    | { type: 'text'; placeholder?: string };
+  /** Save the answer to the page's own records. */
+  save: (answer: Answer) => void;
+  /** Higher is shown earlier. */
+  weight?: number;
+}
+/** How records of one kind are named in search and recently deleted. */
+export interface KindInfo {
+  label: string;
+  title: (data: any) => string;
+  /** More text that search should match. */
+  text?: (data: any) => string;
+  hidden?: boolean;
+}
+export interface PageDef {
+  id: string;
+  title: string;
+  /** A 12x12 pixel icon, see icons.tsx */
+  icon: string;
+  group: GroupId;
+  /** Position inside its group before the person drags anything. */
+  position?: number;
+  /** Extra words that should find this page in search. */
+  keywords?: string;
+  component: ComponentType;
+  kinds?: Record<string, KindInfo>;
+  /** Called inside a redraw: read records with collection.all and it stays live. */
+  dates?: (from: Day, to: Day) => DateItem[];
+  notices?: () => Notice[];
+  checkins?: () => CheckIn[];
+  /** A card on the home page. */
+  widget?: ComponentType;
+  badge?: () => number;
+  /** "Add ..." choices in search, given what was typed. */
+  quickAdd?: { label: string; run: (text: string) => void }[];
+  /** Lets the calendar add something on a day. */
+  addOnDay?: { label: string; run: (title: string, day: Day) => void };
+}
+
+export const GROUPS = [
+  { id: 'today', name: 'Today' },
+  { id: 'plan', name: 'Plan' },
+  { id: 'grow', name: 'Grow' },
+  { id: 'money', name: 'Money' },
+  { id: 'body', name: 'Body' },
+  { id: 'home', name: 'Home' },
+  { id: 'mind', name: 'Mind' },
+  { id: 'system', name: 'System' },
+] as const;
+export type GroupId = (typeof GROUPS)[number]['id'];
+
+const pages = new Map<string, PageDef>();
+const kinds = new Map<string, KindInfo & { page: string }>();
+
+export const definePage = (p: PageDef) => p;
+export const register = (p: PageDef) => {
+  if (pages.has(p.id)) throw new Error(`Two pages are both called "${p.id}"`);
+  pages.set(p.id, p);
+  for (const [k, info] of Object.entries(p.kinds ?? {})) {
+    const other = kinds.get(k);
+    if (other) throw new Error(`Pages "${other.page}" and "${p.id}" both define the record kind "${k}"`);
+    kinds.set(k, { ...info, page: p.id });
+  }
+};
+export const allPages = () => [...pages.values()].sort((a, b) => (a.position ?? 50) - (b.position ?? 50) || a.title.localeCompare(b.title));
+export const getPage = (id: string) => pages.get(id);
+export const kindInfo = (kind: string) => kinds.get(kind);
+export const titleOf = (r: Rec) => kinds.get(r.kind)?.title(r.data)?.trim() || 'Untitled';

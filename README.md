@@ -1,0 +1,48 @@
+# Life dashboard
+
+An installable web app that keeps working offline and syncs between devices. This repository holds code only: no personal data, and no secrets.
+
+- **App:** Preact and TypeScript, hosted on GitHub Pages (pushed to `main`, published by `.github/workflows/deploy.yml`).
+- **Data:** every device keeps a full copy in IndexedDB. Supabase holds the synced copy, behind sign-in and row-level security (`supabase/migrations`). Only one account can exist.
+- **Live connections** (bank, calendar, fitness) belong in Supabase server functions, which write rows to `records`. Their keys never go in this repository or the web page.
+
+## Run it
+
+```
+npm install
+npm run dev          # local only, no account needed
+npm test             # logic
+npm run build && node tests/browser/smoke.mjs   # the whole app in Chrome, desktop and phone
+node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
+supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
+```
+
+## Add a page
+
+Make `src/pages/<id>/index.tsx` that default-exports `definePage({...})`. Nothing else needs editing, so pages can be built side by side. `src/core/registry.ts` documents every option and `src/pages/todo` is a full example.
+
+| You give | You get |
+| --- | --- |
+| `id`, `title`, `icon` (12x12 pixels), `group`, `component` | A tab that can be starred, dragged, pinned and searched |
+| `kinds` | Your records in search and recently deleted |
+| `dates(from, to)` | Entries on the calendar and home page, and inbox reminders when `remind` is set |
+| `notices()` | Inbox lines that are not simply "a date is near" |
+| `checkins()` | Daily question cards on the home page; `save` writes the answer to your records |
+| `widget` | A card on the home page |
+| `quickAdd`, `addOnDay` | "Add ..." in search and in the calendar's day panel |
+
+Rules that keep it working:
+
+1. Save with `collection<T>('my-kind')` from `core/store.ts`: `all`, `get`, `add`, `patch`, `remove`. Saving, sync, undo and backup come with it. One record per thing, never one big list in a record: the later edit of a record wins.
+2. Read `collection.all` or a signal while drawing and the page redraws itself.
+3. Delete with `remove` and offer undo with `toastDeleted`. Use `purge` only for "delete forever".
+4. Dates are `YYYY-MM-DD` strings through `core/dates.ts`. Never use `toISOString` for a day. Repeats use `Repeat` and `occurrences`.
+5. Draggable lists keep an `order` number: `useSortable`, `reorder`, `nextOrder`.
+6. Pictures and attachments: `addFile` returns an id to keep; show it with `<FileImage>`.
+7. Say what happened with `emit('activity', { type: 'page.thing' })`. The creature and XP listen.
+8. Handle `route.value.focus`: it is the record to show when someone arrives from search or the inbox.
+9. Use the parts in `core/ui.tsx` (`Dialog`, `confirmBox`, `openMenu`, `toast`, `Field`) and colours from `styles/theme.css` only. Browser `alert` and `confirm` are not used.
+10. Open addresses people typed through `safeUrl`.
+11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
+
+Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`.

@@ -1,0 +1,57 @@
+/** Each setting is its own record, so changing the accent on one device never undoes a tab order set on another. */
+import { getRec, put, recordsOf } from './store';
+import { allPages, GROUPS } from './registry';
+
+export interface LayoutGroup { id: string; tabs: string[] }
+export interface Settings {
+  mode: 'light' | 'dark' | 'system';
+  accent: string;
+  font: 'pixel' | 'clean' | 'mono';
+  textSize: number;
+  corners: number;
+  reduceMotion: boolean;
+  highContrast: boolean;
+  startPage: string;
+  pins: string[];
+  starred: string[];
+  layout: LayoutGroup[];
+  closedGroups: string[];
+  sidebar: 'full' | 'slim';
+  name: string;
+  calendarHidden: string[];
+}
+export const DEFAULTS: Settings = {
+  mode: 'system', accent: '', font: 'pixel', textSize: 100, corners: 4, reduceMotion: false, highContrast: false,
+  startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
+  sidebar: 'full', name: '', calendarHidden: [],
+};
+const KIND = 'setting';
+/** Reading this inside a component keeps it up to date. */
+export const setting = <K extends keyof Settings>(key: K): Settings[K] => {
+  recordsOf(KIND);
+  const r = getRec(`setting:${key}`);
+  return r && !r.deletedAt && !r.purged ? (r.data.value as Settings[K]) : DEFAULTS[key];
+};
+export const setSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => { put(KIND, `setting:${key}`, { value }); };
+
+/** The saved tab order, with pages added since then put in their own group and removed ones left out. */
+export const normaliseLayout = (savedLayout: LayoutGroup[], pages: { id: string; group: string }[]): LayoutGroup[] => {
+  const known = new Set(pages.map(p => p.id));
+  const placed = new Set<string>();
+  const groups = GROUPS.map(g => ({
+    id: g.id as string,
+    tabs: (savedLayout.find(s => s.id === g.id)?.tabs ?? []).filter(t => known.has(t) && !placed.has(t) && placed.add(t)),
+  }));
+  for (const p of pages) if (!placed.has(p.id)) groups.find(g => g.id === p.group)!.tabs.push(p.id);
+  return groups;
+};
+export const currentLayout = () => normaliseLayout(setting('layout'), allPages());
+export const moveTab = (id: string, group: string, index: number) => {
+  const next = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== id) }));
+  next.find(g => g.id === group)?.tabs.splice(index, 0, id);
+  setSetting('layout', next);
+};
+export const currentPins = () => {
+  const ids = allPages().map(p => p.id);
+  return [...new Set([...setting('pins'), ...DEFAULTS.pins])].filter(id => ids.includes(id)).slice(0, 4);
+};

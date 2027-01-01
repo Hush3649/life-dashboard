@@ -1,0 +1,104 @@
+import { useEffect, useState } from 'preact/hooks';
+import { definePage, getPage } from '../../core/registry';
+import { icons, Icon } from '../../core/icons';
+import { collection, restore, type Rec } from '../../core/store';
+import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
+import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
+import { clearFocus, go, route } from '../../core/nav';
+import { confirmBox, Empty, openMenu, PageHead, Segmented, toast } from '../../core/ui';
+import { addTodo } from '../todo/data';
+
+interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null }
+const notes = collection<QuickNote>('quick-note');
+const addNote = (text: string) => notes.add({ text: text.trim(), read: false, snoozedUntil: null });
+const liveNotes = () => notes.all.filter(r => !r.data.snoozedUntil || r.data.snoozedUntil <= today.value);
+
+type Entry = { type: 'note'; rec: Rec<QuickNote>; read: boolean; since: Day; key: string; at: number } | { type: 'reminder'; item: InboxItem; read: boolean; since: Day; key: string; at: number };
+const entries = (): Entry[] => [
+  ...inboxReminders().map(item => ({ type: 'reminder' as const, item, read: item.read, since: item.since, key: item.key, at: 0 })),
+  ...liveNotes().map(rec => ({ type: 'note' as const, rec, read: rec.data.read, since: toDay(new Date(rec.createdAt)), key: rec.id, at: rec.createdAt })),
+].sort((a, b) => b.since.localeCompare(a.since) || b.at - a.at);
+const unread = () => entries().filter(e => !e.read).length;
+
+const split = (list: Entry[]) => ({ keys: list.filter(e => e.type === 'reminder').map(e => e.key), ids: list.filter(e => e.type === 'note').map(e => e.key) });
+const setRead = (list: Entry[], read: boolean) => {
+  const { keys, ids } = split(list);
+  setNotice(keys, { read });
+  ids.forEach(id => notes.patch(id, { read }));
+};
+const snooze = (e: Entry, days: number) => {
+  const until = addDays(today.peek(), days);
+  const set = (v: Day | null) => (e.type === 'note' ? notes.patch(e.key, { snoozedUntil: v }) : setNotice([e.key], { snoozedUntil: v }));
+  set(until);
+  toast(`Back ${relative(until, today.peek()).toLowerCase().replace(/^(mon|tues|wednes|thurs|fri|satur|sun)day$/, d => `on ${d[0].toUpperCase()}${d.slice(1)}`)}`, { label: 'Undo', run: () => set(null) });
+};
+const drop = (list: Entry[], label: string) => {
+  const { keys, ids } = split(list);
+  setNotice(keys, { dismissed: true });
+  notes.remove(...ids);
+  toast(`${label} deleted`, { label: 'Undo', run: () => { setNotice(keys, { dismissed: false }); restore(...ids); } });
+};
+
+const Row = ({ e }: { e: Entry }) => {
+  const title = e.type === 'note' ? e.rec.data.text : e.item.title;
+  const open = () => {
+    if (!e.read) setRead([e], true);
+    if (e.type === 'reminder') (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
+  };
+  return (
+    <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`}>
+      <Icon of={e.type === 'note' ? icons.note : e.item.page.icon} />
+      <button type="button" class="mail-main" onClick={open}>
+        <span class="mail-title">{title}</span>
+        <small>{e.type === 'note' ? `Note, ${fmtStamp(e.rec.createdAt)}` : `${e.item.page.title}${e.item.body ? `, ${e.item.body[0].toLowerCase()}${e.item.body.slice(1)}` : ''}`}</small>
+      </button>
+      <div class="mail-actions">
+        <button type="button" class="icon-btn" aria-label={e.read ? `Mark unread: ${title}` : `Mark read: ${title}`} title={e.read ? 'Mark unread' : 'Mark read'} onClick={() => setRead([e], !e.read)}><Icon of={e.read ? 'inbox' : 'check'} size={16} /></button>
+        <button type="button" class="icon-btn" aria-label={`Snooze: ${title}`} title="Snooze" onClick={x => openMenu(x, [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }], 'Snooze for')}><Icon of="clock" size={16} /></button>
+        {e.type === 'note' && <button type="button" class="icon-btn" aria-label={`Turn into a task: ${title}`} title="Turn into a task" onClick={() => { addTodo(title); notes.remove(e.key); toast('Moved to your to-do list'); }}><Icon of="todo" size={16} /></button>}
+        <button type="button" class="icon-btn" aria-label={`Delete: ${title}`} title="Delete" onClick={() => drop([e], e.type === 'note' ? 'Note' : 'Reminder')}><Icon of="trash" size={16} /></button>
+      </div>
+    </li>
+  );
+};
+const Page = () => {
+  const [text, setText] = useState('');
+  const [show, setShow] = useState<'all' | 'unread'>('all');
+  const all = entries();
+  const shown = show === 'unread' ? all.filter(e => !e.read) : all;
+  const focus = route.value.focus;
+  useEffect(() => {
+    if (!focus) return;
+    clearFocus();
+    setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 30);
+  }, [focus]);
+  return (
+    <>
+      <PageHead title="Inbox">
+        <button type="button" class="btn" disabled={!all.some(e => !e.read)} onClick={() => setRead(all.filter(e => !e.read), true)}><Icon of="check" size={14} />Mark all read</button>
+        <button type="button" class="btn" disabled={!all.length} onClick={async () => {
+          if (await confirmBox({ title: `Clear all ${all.length}?`, body: 'Notes go to recently deleted. The tasks and events behind your reminders are not touched.', yes: 'Clear all', danger: true })) drop(all, 'Everything');
+        }}><Icon of="trash" size={14} />Clear all</button>
+      </PageHead>
+      <form class="add-bar" onSubmit={e => { e.preventDefault(); if (text.trim()) { addNote(text); setText(''); } }}>
+        <input aria-label="Quick note" placeholder="Jot something down" value={text} onInput={e => setText(e.currentTarget.value)} /><button class="btn primary">Save note</button>
+      </form>
+      <Segmented label="Show" value={show} set={setShow} options={[{ value: 'all', label: `All ${all.length}` }, { value: 'unread', label: `Unread ${all.filter(e => !e.read).length}` }]} />
+      <ul class="mails">{shown.map(e => <Row key={e.key} e={e} />)}</ul>
+      {!shown.length && <Empty title="You are all caught up"><p>Reminders from every page land here, next to your quick notes.</p></Empty>}
+    </>
+  );
+};
+export default definePage({
+  id: 'inbox', title: 'Inbox', icon: icons.inbox, group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
+  kinds: { 'quick-note': { label: 'Quick note', title: (d: QuickNote) => d.text }, 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
+  quickAdd: [{ label: 'Save note', run: t => { addNote(t); } }],
+  widget: () => {
+    const list = entries().filter(e => !e.read).slice(0, 4);
+    return (
+      <section class="card"><h2>Inbox</h2>
+        {list.length ? <ul class="mini">{list.map(e => <li key={e.key}><button type="button" onClick={() => (e.type === 'note' ? go('inbox', e.key) : go(e.item.page.id, e.item.recordId))}><Icon of={e.type === 'note' ? icons.note : getPage(e.item.page.id)!.icon} size={14} /><span>{e.type === 'note' ? e.rec.data.text : e.item.title}</span><small>{e.type === 'note' ? '' : e.item.body}</small></button></li>)}</ul> : <p class="muted">Nothing unread.</p>}
+      </section>
+    );
+  },
+});

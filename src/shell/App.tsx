@@ -1,0 +1,45 @@
+import { useEffect, useState } from 'preact/hooks';
+import { getPage } from '../core/registry';
+import { go, route } from '../core/nav';
+import { gate, syncState } from '../core/sync';
+import { storageProblem } from '../core/store';
+import { Dialog, Overlays } from '../core/ui';
+import { Icon } from '../core/icons';
+import { BottomBar, Sidebar, Tabs } from './Sidebar';
+import { QuickLinks } from './QuickLinks';
+import { Search, searchOpen } from './Search';
+import { SignIn } from './SignIn';
+
+const SYNC_TEXT = { off: 'On this device only', 'signed-out': 'Not signed in', syncing: 'Syncing', ok: 'Synced', offline: 'Offline, will sync later', error: 'Sync problem' };
+
+export const App = () => {
+  const [more, setMore] = useState(false);
+  const page = getPage(route.value.page) ?? getPage('home')!;
+  useEffect(() => {
+    document.title = `${page.title} · Life`;
+    document.querySelector('main')?.scrollTo(0, 0);
+  }, [page.id]);
+  if (gate.value === 'sign-in') return <><SignIn /><Overlays /></>;
+  const Page = page.component;
+  return (
+    <div class="app">
+      <a class="skip" href="#main" onClick={e => { e.preventDefault(); document.querySelector('main')?.focus(); }}>Skip to the page</a>
+      <Sidebar />
+      <div class="top-bar">
+        <QuickLinks />
+        <button type="button" class={`sync ${syncState.value}`} title={SYNC_TEXT[syncState.value]} aria-label={SYNC_TEXT[syncState.value]} onClick={() => go('preferences', 'sync')}><i /></button>
+        <button type="button" class="btn search-btn" onClick={() => { searchOpen.value = true; }}><Icon of="search" /><span>Search</span><kbd>Ctrl F</kbd></button>
+      </div>
+      <main tabIndex={-1} data-scroll>
+        {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
+        <div class="page" key={page.id}><Page /></div>
+      </main>
+      <BottomBar more={() => setMore(true)} />
+      {more && <Dialog title="All pages" onClose={() => setMore(false)}><Tabs done={() => setMore(false)} /></Dialog>}
+      {searchOpen.value && <Search />}
+      {/* The creature lives here: a full-screen layer that lets clicks through. */}
+      <div id="creature-layer" aria-hidden="true" />
+      <Overlays />
+    </div>
+  );
+};
