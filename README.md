@@ -22,6 +22,7 @@ node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/links.mjs                    # connections, and what they bring in
+node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/review.mjs                   # the weekly review
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
@@ -33,6 +34,10 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
 
 TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
+
+## Quick capture
+
+`src/capture`: one box for a thought, opened by the button at the top, Alt+N, the app icon's menu or Android's share menu (`share_target` in the manifest, which opens `./?title=&text=&url=`). `guess.ts` suggests where it belongs, `file.ts` saves it with that page's own `add` function. Open it from anywhere with `openCapture(text)`. Nothing is saved until Save is pressed, because any web page can link to that address.
 
 ## The cat
 
