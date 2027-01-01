@@ -52,3 +52,27 @@ do $$ begin
   perform count(*) from records;
   raise exception 'FAILED: anon could read';
 exception when insufficient_privilege then raise notice 'ok: nobody can read without signing in'; end $$;
+
+-- Keys for outside services: only server functions can touch them.
+reset role; set role service_role;
+select set_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya', 'one');
+select set_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya', 'two');
+select pg_temp.want(get_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya') = 'two', 'a server function can save, replace and read a key');
+select pg_temp.want(get_connection_key('00000000-0000-0000-0000-00000000000b', 'tuya') is null, 'and only for its owner');
+reset role; set role authenticated;
+select pg_temp.be('0a', 'a2');
+do $$ begin
+  perform get_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya');
+  raise exception 'FAILED: a browser could read a key';
+exception when insufficient_privilege then raise notice 'ok: a signed-in browser cannot read a key'; end $$;
+do $$ begin
+  perform set_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya', 'x');
+  raise exception 'FAILED: a browser could write a key directly';
+exception when insufficient_privilege then raise notice 'ok: nor write one directly'; end $$;
+do $$ begin
+  perform count(*) from private.connection_keys;
+  raise exception 'FAILED: a browser could read the keys table';
+exception when insufficient_privilege then raise notice 'ok: nor read the table'; end $$;
+reset role; set role service_role;
+select set_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya', null);
+select pg_temp.want(get_connection_key('00000000-0000-0000-0000-00000000000a', 'tuya') is null, 'a key can be forgotten');

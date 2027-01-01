@@ -1,0 +1,163 @@
+/** The devices, scenes and routines the page remembers, and what each device's raw settings mean. */
+import { signal } from '@preact/signals';
+import { collection, newId, put, purge, type Rec } from '../../core/store';
+import { demoDevices, demoScenes } from './demo';
+
+export type Value = boolean | number | string;
+/** One thing a device can do or report, as the device itself describes it. */
+export interface Control { code: string; name: string; type: 'bool' | 'enum' | 'value' | 'string'; write: boolean; min?: number; max?: number; step?: number; scale?: number; unit?: string; range?: string[] }
+/** What is kept: names and abilities. Whether something is on is always asked for afresh, never kept. */
+export interface Device { device: string; name: string; room: string; home: string; category: string; type: string; controls: Control[] | null; star: boolean; hidden: boolean; gone: boolean }
+export interface Step { device: string; values: Record<string, Value> }
+export interface Scene { name: string; steps: Step[] }
+export interface Routine { name: string; routine: string }
+/** Which services have been connected. The keys themselves are only on the server. */
+export interface Link { tuya: boolean; alexa: boolean }
+
+export const savedDevices = collection<Device>('house-device');
+export const savedScenes = collection<Scene>('house-scene');
+export const routines = collection<Routine>('house-routine');
+const links = collection<Link>('house-link');
+export const link = (): Link => { links.all; return links.get('house-link')?.data ?? { tuya: false, alexa: false }; };
+export const setLink = (p: Partial<Link>) => {
+  const old = link(), next = { ...old, ...p };
+  if (old.tuya !== next.tuya || old.alexa !== next.alexa || !links.get('house-link')) put('house-link', 'house-link', next);
+};
+
+/** A pretend house to look round before connecting. Nothing in it is ever saved. */
+export const demo = signal(false);
+
+export const devices = (): Device[] => (demo.value ? demoDevices.value : savedDevices.all.map(r => r.data)).filter(d => !d.gone);
+export const deviceOf = (id: string) => devices().find(d => d.device === id);
+export const recordId = (id: string) => `house:${id}`;
+export const patchDevice = (id: string, p: Partial<Device>) => {
+  if (demo.peek()) demoDevices.value = demoDevices.peek().map(d => (d.device === id ? { ...d, ...p } : d));
+  else savedDevices.patch(recordId(id), p);
+};
+export interface SceneRow { id: string; data: Scene }
+export const scenes = (): SceneRow[] => (demo.value ? demoScenes.value : [...savedScenes.all].sort((a, b) => a.createdAt - b.createdAt));
+export const saveScene = (id: string | null, data: Scene) => {
+  if (demo.peek()) demoScenes.value = id ? demoScenes.peek().map(s => (s.id === id ? { id, data } : s)) : [...demoScenes.peek(), { id: newId(), data }];
+  else if (id) savedScenes.patch(id, data);
+  else savedScenes.add(data);
+};
+export const removeScene = (id: string) => {
+  if (demo.peek()) demoScenes.value = demoScenes.peek().filter(s => s.id !== id);
+  else savedScenes.remove(id);
+};
+
+export type Found = Pick<Device, 'name' | 'room' | 'home' | 'category' | 'type'> & { id: string };
+/** Takes in the list from Smart Life, writing only what changed. Stars and hiding are the person's own and stay. */
+export const takeDevices = (found: readonly Found[]) => {
+  const seen = new Set(found.map(f => f.id));
+  for (const f of found) {
+    const old = savedDevices.get(recordId(f.id))?.data;
+    const fresh = { name: f.name, room: f.room, home: f.home, category: f.category, type: f.type, gone: false };
+    if (!old) put<Device>('house-device', recordId(f.id), { device: f.id, controls: null, star: false, hidden: false, ...fresh });
+    else if (Object.entries(fresh).some(([k, v]) => old[k as keyof Device] !== v)) savedDevices.patch(recordId(f.id), fresh);
+  }
+  for (const r of savedDevices.all) if (!seen.has(r.data.device) && !r.data.gone) savedDevices.patch(r.id, { gone: true });
+};
+export const takeRoutines = (found: readonly { id: string; name: string }[]) => {
+  const old = new Map(routines.all.map(r => [r.data.routine, r] as [string, Rec<Routine>]));
+  for (const f of found) {
+    if (old.get(f.id)?.data.name !== f.name) put<Routine>('house-routine', `routine:${f.id}`, { name: f.name, routine: f.id });
+    old.delete(f.id);
+  }
+  purge(...[...old.values()].map(r => r.id));
+};
+
+/* ---------- What the settings mean ---------- */
+export type Look = 'light' | 'plug' | 'cover' | 'climate' | 'sensor' | 'lock' | 'alarm' | 'garage' | 'other';
+const LOOKS: Record<Exclude<Look, 'other'>, string> = {
+  light: 'dj dd fwd xdd dc gyd tyndj tgq tgkg hxd', plug: 'cz pc kg wkcz tdq dlq', cover: 'cl clkg', climate: 'wk wkf kt ktkzq qn rs cs jsq kj fs fsd',
+  sensor: 'wsdcg mcs pir hps sj ywbj rqbj cobj co2bj pm2.5 ldcg zd znhjq qxj dgnbj', lock: 'ms jtmspro jtmsbh bxx videolock photolock', alarm: 'mal wg2', garage: 'ckmkzq',
+};
+const byCategory = new Map(Object.entries(LOOKS).flatMap(([look, list]) => list.split(' ').map(c => [c, look as Look])));
+export const lookOf = (d: Device): Look => byCategory.get(d.category) ?? (d.controls?.some(c => c.code === 'switch_led') ? 'light' : 'other');
+/** A lock is never worked from here, and things that open or guard the house ask first. */
+export const readOnly = (d: Device) => lookOf(d) === 'lock';
+export const asksFirst = (d: Device) => lookOf(d) === 'garage' || lookOf(d) === 'alarm';
+
+const writable = (d: Device) => (readOnly(d) ? [] : (d.controls ?? []).filter(c => c.write));
+/** The on and off switches: one for most things, several for a multi-way switch or strip. */
+export const switchesOf = (d: Device): Control[] => {
+  const bools = writable(d).filter(c => c.type === 'bool');
+  const main = bools.find(c => c.code === 'switch_led') ?? bools.find(c => /^(switch|power|switch_on|fan_switch|start)$/i.test(c.code));
+  return main ? [main] : bools.filter(c => /^switch(_led)?_(usb)?\d+$/.test(c.code));
+};
+export const coverOf = (d: Device) => writable(d).find(c => c.type === 'enum' && /^control(_\d)?$/.test(c.code) && !!c.range?.includes('open') && c.range.includes('close')) ?? null;
+/** The one number worth having on the front: brightness, warmth wanted, or how far open. */
+export const levelOf = (d: Device): Control | null => {
+  const numbers = writable(d).filter(c => c.type === 'value' && c.max! > c.min!);
+  for (const re of [/^bright_value(_v2|_1)?$/, /^temp_set$/, /^percent_control$/, /^fan_speed(_percent)?$/]) { const c = numbers.find(x => re.test(x.code)); if (c) return c; }
+  return null;
+};
+/** Only when the device itself reports a colour in the one format this knows: hue, saturation, brightness as 4 hex digits each. */
+export const colourOf = (d: Device, v: Record<string, Value>): Control | null =>
+  writable(d).find(c => c.type === 'string' && /^colour_data(_v2)?$/.test(c.code) && /^[\da-f]{12}$/i.test(String(v[c.code] ?? ''))) ?? null;
+export const colourValue = (hue: number, sat = 1000, bright = 1000) => [hue, sat, bright].map(n => Math.round(n).toString(16).padStart(4, '0')).join('');
+export const hueIn = (v: Value | undefined) => parseInt(String(v).slice(0, 4), 16) || 0;
+export const isOn = (d: Device, v: Record<string, Value>) => switchesOf(d).some(c => v[c.code] === true);
+export const allSwitches = (d: Device, on: boolean) => Object.fromEntries(switchesOf(d).map(c => [c.code, on])) as Record<string, Value>;
+
+const unitOf = (u = '') => u.replace('℃', '°C').replace('℉', '°F').trim();
+const real = (c: Control, n: number) => n / 10 ** (c.scale ?? 0);
+/** Brightness is shown as a share of full, because its raw numbers mean nothing to anyone. */
+export const say = (c: Control, v: Value | undefined): string => {
+  if (v === undefined) return 'Unknown';
+  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  if (c.type === 'enum') return words(String(v));
+  if (typeof v !== 'number') return String(v);
+  if (/^(bright|temp_value)/.test(c.code)) return `${Math.max(1, Math.round((v / c.max!) * 100))}%`;
+  const u = unitOf(c.unit);
+  return `${+real(c, v).toFixed(c.scale ?? 0)}${/^[a-z]/i.test(u) ? ' ' : ''}${u}`;
+};
+export const words = (s: string) => { const t = s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+const READINGS: [RegExp, string, ((v: Value) => string)?][] = [
+  [/^doorcontact_state$/, 'Contact', v => (v ? 'Open' : 'Closed')],
+  [/^(watersensor_state)$/, 'Water', v => (v === 'alarm' || v === '1' || v === true ? 'Water found' : 'Dry')],
+  [/^(smoke_sensor_state|smoke_sensor_status)$/, 'Smoke', v => (v === 'alarm' || v === '1' || v === true ? 'Smoke found' : 'Clear')],
+  [/^(pir|presence_state)$/, 'Movement', v => (v === 'pir' || v === 'presence' || v === true ? 'Movement' : 'Quiet')],
+  [/^(temp_current|va_temperature)$/, 'Temperature'],
+  [/^(humidity_value|va_humidity|humidity_current)$/, 'Humidity'],
+  [/^cur_power$/, 'Using'],
+  [/^(battery_percentage|va_battery)$/, 'Battery'],
+  [/^battery_state$/, 'Battery'],
+];
+export const readingsOf = (d: Device, v: Record<string, Value>) =>
+  READINGS.flatMap(([re, label, tell]) => {
+    const c = d.controls?.find(x => re.test(x.code));
+    return c && v[c.code] !== undefined ? [{ code: c.code, label, text: tell ? tell(v[c.code]) : say(c, v[c.code]) }] : [];
+  });
+export const warns = (text: string) => text === 'Water found' || text === 'Smoke found';
+
+/** Settings that only make sense inside the Smart Life app. */
+const NOISE = /countdown|do_not_disturb|control_data|scene_data|music_data|_time$|inching|test_bit|_coe$|factory|rhythm|wakeup|fault|debug|calibrat/i;
+/** Everything else the device lets you change, useful things first. */
+export const settingsOf = (d: Device) => {
+  const front = new Set([...switchesOf(d), coverOf(d), levelOf(d)].map(c => c?.code));
+  const rest = writable(d).filter(c => c.type !== 'string' && !front.has(c.code) && (c.type !== 'value' || c.max! > c.min!) && (c.type !== 'enum' || c.range!.length > 1));
+  return { usual: rest.filter(c => !NOISE.test(c.code)), more: rest.filter(c => NOISE.test(c.code)) };
+};
+export interface Live { online: boolean; values: Record<string, Value> }
+export const statusOf = (d: Device, s: Live | undefined): string => {
+  if (!s) return 'Checking';
+  if (!s.online) return 'Offline';
+  const sw = switchesOf(d), on = sw.filter(c => s.values[c.code] === true).length, level = levelOf(d), cover = coverOf(d);
+  const facts = readingsOf(d, s.values).slice(0, 2).map(r => (r.label === 'Battery' ? `Battery ${r.text}` : r.text));
+  if (cover) return [level && s.values[level.code] !== undefined ? `${say(level, s.values[level.code])} open` : words(String(s.values[cover.code] ?? 'Ready')), ...facts].join(', ');
+  if (!sw.length) return facts.join(', ') || (readOnly(d) ? 'Use the Smart Life app' : 'Online');
+  const first = sw.length > 1 ? (on ? `${on} of ${sw.length} on` : 'All off') : on ? 'On' : 'Off';
+  return [first, ...(on && level && s.values[level.code] !== undefined ? [say(level, s.values[level.code])] : []), ...facts].join(', ');
+};
+export const isLight = (d: Device) => lookOf(d) === 'light' && switchesOf(d).length > 0;
+export const inScenes = (d: Device) => !d.hidden && !asksFirst(d) && (switchesOf(d).length > 0 || !!coverOf(d));
+/** Rooms in order, things with no room last, starred things first. */
+export const byRoom = (list: readonly Device[]) => {
+  const rooms = new Map<string, Device[]>();
+  for (const d of list) { const r = [d.home, d.room || 'No room'].filter(Boolean).join(', '); rooms.set(r, [...(rooms.get(r) ?? []), d]); }
+  return [...rooms].map(([name, l]) => ({ name, list: l.sort((a, b) => +b.star - +a.star || a.name.localeCompare(b.name)) }))
+    .sort((a, b) => +!a.list[0].room - +!b.list[0].room || a.name.localeCompare(b.name));
+};
