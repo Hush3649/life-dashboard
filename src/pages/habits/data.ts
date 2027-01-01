@@ -5,6 +5,7 @@
  * Habits page is the same record. Automatic ticks are never stored: they are worked out from the workouts, notes
  * and tasks themselves, and a mark made by hand always wins over them.
  */
+import { notesAbout } from '../notes/tags';
 import { computed } from '@preact/signals';
 import { allRecords, collection, getRec, purge, recordsOf, trash, type Rec } from '../../core/store';
 import { byOrder, nextOrder, type Ordered } from '../../core/order';
@@ -92,7 +93,7 @@ const budgets = computed(() => {
   return recordsOf('fin-day').map(r => r.id.slice(8)).filter(d => d < t && d <= known).flatMap(day => { const m = dayMoney(day); return m ? [{ day, ok: m.spent <= m.budget }] : []; });
 });
 export const budgetDays = (): { day: Day; ok: boolean }[] => budgets.value;
-const taggedDays = (id: string): Day[] => notes.all.filter(r => (r.data as { tags?: string[] }).tags?.includes(id)).map(r => r.data.day);
+const taggedDays = (id: string): Day[] => notesAbout(id).map(n => n.day);
 
 /* ---------- Days ---------- */
 export interface History { auto: Map<Day, string>; done: Set<Day>; skip: Set<Day> }

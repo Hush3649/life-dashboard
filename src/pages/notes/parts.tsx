@@ -5,6 +5,8 @@ import { newId } from '../../core/store';
 import { FEELINGS, isBlank, isPicks, isSong, notes, partsFor, SECTIONS, type Check, type NoteType, type Part, type Parts, type Picks, type Value } from './data';
 import { embedUrl, isShortSpotify, parseSong, songName, songUrl, type Song } from './song';
 import type { Day } from '../../core/dates';
+import { HabitTicks } from '../habits/Ticks';
+import { habitsOn } from '../habits/data';
 import { linkInfo } from '../bookmarks/check';
 
 /** `data-keep-clear`: nothing may be drawn over these players, the creature included (a YouTube rule). */
@@ -136,10 +138,10 @@ export const PartFields = ({ type, saved, waiting, change, day }: { type: NoteTy
   // A removed section stays on screen while it is being emptied, so it does not vanish mid-word.
   const parts = partsFor(type, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, isBlank(v) && !isBlank(saved[k]) ? saved[k] : v])), also);
   // Offered for this note only. "Change format" adds them to every note.
-  const more = type === 'quick' ? [] : SECTIONS.filter(s => !parts.some(p => p.id === s.id) && s.type !== 'habits');
+  const more = type === 'quick' ? [] : SECTIONS.filter(s => !parts.some(p => p.id === s.id) && (s.type !== 'habits' || (!!day && habitsOn(day).length > 0)));
   return (
     <>
-      {parts.map(p => (p.type === 'habits' ? null : <PartField key={p.id} p={p} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />))}
+      {parts.map(p => (p.type === 'habits' ? day && habitsOn(day).length > 0 && <section class="note-part" key={p.id}><h3>{p.label}</h3><HabitTicks day={day} /></section> : <PartField key={p.id} p={p} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />))}
       {more.length > 0 && <section class="note-more"><h3>Add a section</h3><div class="choices">{more.map(s => <button type="button" class="chip new" key={s.id} onClick={() => setAlso([...also, s.id])}><Icon of="plus" size={11} />{s.label}</button>)}</div></section>}
     </>
   );

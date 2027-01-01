@@ -61,6 +61,12 @@ try {
   assert.equal(await page.$eval('textarea[aria-label=Thoughts]', e => e.value), 'I like mornings.');
   await page.click('.note-sheet .tag-bar .chip.new'); await wait(80); await shot('brain-pick'); await page.keyboard.press('Escape');
 
+  // Habits tick from the note, and the tick is the same one the Habits page shows.
+  await tab('habits'); await click('Habit'); await page.type('dialog input', 'Stretch'); await click('Save'); await gone();
+  await tab('notes'); await click('Stretch');
+  assert.equal(await page.$eval('.note-part .hab-tick', e => e.getAttribute('aria-pressed')), 'true');
+  await page.$eval('main', e => e.scrollTo(0, 200)); await shot('brain-habits');
+
   // It shows under the area and the goal, and another can be written from there.
   await tab('areas'); await page.evaluate(() => [...document.querySelectorAll('.area-name')].find(b => b.textContent.trim() === 'Health').click()); await wait(150);
   await page.evaluate(() => [...document.querySelectorAll('.segmented button')].find(b => b.textContent.startsWith('Notes')).click()); await wait(120);

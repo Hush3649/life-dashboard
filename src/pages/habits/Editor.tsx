@@ -20,8 +20,6 @@ const START: Record<Auto['by'], Auto> = {
   workout: { by: 'workout', sport: 'run', minutes: null, km: null }, steps: { by: 'steps', least: null }, sleep: { by: 'sleep', hours: null }, note: { by: 'note', type: 'diary' }, tag: { by: 'tag' },
   task: { by: 'task', at: null }, quest: { by: 'quest', id: null }, budget: { by: 'budget' }, food: { by: 'food' }, weight: { by: 'weight' },
 };
-/** Switch on together with picking tags on a note. */
-const TAGS = false;
 const num = (s: string) => (+s > 0 ? +s : null);
 
 const AutoFields = ({ a, set }: { a: Auto; set: (a: Auto) => void }) => {
@@ -71,7 +69,7 @@ export const Editor = ({ rec, first, close }: { rec?: Rec<Habit>; first?: Partia
             : <div class="hab-days" role="group" aria-label="Times a week">{[1, 2, 3, 4, 5, 6].map(n => <button type="button" key={n} aria-pressed={plan.times === n} aria-label={`${n} a week`} onClick={() => set({ plan: { on: 'week', times: n } })}>{n}</button>)}</div>}
         </div>
         <Field label="Ticks itself when" hint={d.auto ? `Ticked ${autoText(d.auto)}. You can still tick or untick any day.` : undefined}>
-          <select value={d.auto?.by ?? ''} onChange={e => { const by = e.currentTarget.value as Auto['by'] | ''; set({ auto: by ? START[by] : null }); }}><option value="">Never, I tick it</option>{Object.entries(AUTOS).filter(([v]) => v !== 'tag' || TAGS).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+          <select value={d.auto?.by ?? ''} onChange={e => { const by = e.currentTarget.value as Auto['by'] | ''; set({ auto: by ? START[by] : null }); }}><option value="">Never, I tick it</option>{Object.entries(AUTOS).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
         </Field>
         {d.auto && <AutoFields a={d.auto} set={auto => set({ auto })} />}
         <div class="row">
