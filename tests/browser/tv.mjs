@@ -127,6 +127,7 @@ try {
   await tv.waitForSelector('.tv-lists');
   assert.match(await text(tv, '.tv-lists'), /Renew library books Today .*Coffee beans.*days Mum’s birthday/);
   assert(await tv.$eval('.tv-lists .late', e => e.getBoundingClientRect().bottom <= e.closest('li').getBoundingClientRect().bottom && !!document.elementsFromPoint(e.getBoundingClientRect().x + 5, e.getBoundingClientRect().y + 5).includes(e)), 'the due day can be seen');
+  assert.deepEqual(await tv.$$eval('.tv-lists li span', l => l.filter(e => e.scrollHeight > e.clientHeight + 2 && getComputedStyle(e).overflowY !== 'hidden').map(e => e.textContent)), [], 'long tasks do not run into the next');
   await fits(tv, 'lists'); await shot(tv, 'tv-lists');
 
   // Hiding leaves the time and weather, and lasts through a reload. Nothing personal is kept on the television.
