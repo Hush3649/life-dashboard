@@ -99,6 +99,8 @@ try {
   await click('3 days');
   assert.equal((await texts('.mail')).length, mails - 1, 'snoozed item leaves the inbox');
   await click('Undo');
+  await page.click('.mail:has(button[title="Turn into a task"]) [title=Delete]'); // the quick note goes to recently deleted
+  await wait(80);
   await click('Clear all');
   await page.click('dialog .btn.danger');
   await wait(100);
