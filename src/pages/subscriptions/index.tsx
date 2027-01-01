@@ -10,7 +10,7 @@ import { dismiss, fin, setFin } from '../finance/data';
 import { foundSubs, priceChanges } from '../finance/sums';
 import { Card, CategorySelect, FormDialog, MoneyField, Offer, Stat } from '../finance/parts';
 import { midSentence, money, type Pence } from '../finance/money';
-import { active, addSub, answerUse, blankSub, cycleName, endSub, guessSite, monthly, nextRenewal, renewals, savedSince, setPaid, subDates, subs, toAsk, total, unpaid, yearly, type Sub } from './data';
+import { active, addSub, answerUse, blankSub, cycleName, endSub, guessSite, monthly, nextRenewal, onTrial, renewals, savedSince, setPaid, subDates, subs, toAsk, total, unpaid, yearly, type Sub } from './data';
 import { Logo } from './logo';
 import './subscriptions.css';
 
@@ -23,6 +23,7 @@ const Editor = ({ rec, from, close }: { rec?: Rec<Sub>; from?: Partial<Sub>; clo
   const [d, setD] = useState<Sub>({ ...(rec?.data ?? { ...blankSub(), ...from }), day: shownDay });
   const [price, setPrice] = useState<Pence | null>(d.price || null);
   const [custom, setCustom] = useState(!CYCLES.some(([, r]) => same(r, d.repeat)));
+  const [trial, setTrial] = useState(rec ? onTrial(rec.data, today.peek()) : !!from?.trialEnds);
   const pick = useRef<HTMLInputElement>(null);
   const set = (x: Partial<Sub>) => setD({ ...d, ...x });
   const methods = [...new Set(['Direct debit', 'Debit card', 'Credit card', 'PayPal', ...subs.all.map(r => r.data.method)])].filter(Boolean);
@@ -34,7 +35,7 @@ const Editor = ({ rec, from, close }: { rec?: Rec<Sub>; from?: Partial<Sub>; clo
   });
   const save = () => {
     if (!d.name.trim() || price === null || !d.day) return;
-    const data = { ...d, name: d.name.trim(), price, site: d.site.trim() };
+    const data = { ...d, name: d.name.trim(), price, site: d.site.trim(), ...(trial ? { trialEnds: d.day } : { trialEnds: null }) };
     if (rec) {
       // Left alone, the original date stays, so a series from the 31st does not slip to the 28th.
       if (d.day === shownDay && same(d.repeat, rec.data.repeat)) data.day = rec.data.day;
@@ -45,18 +46,19 @@ const Editor = ({ rec, from, close }: { rec?: Rec<Sub>; from?: Partial<Sub>; clo
     close();
   };
   return (
-    <FormDialog title={rec ? 'Edit' : d.type === 'bill' ? 'New bill' : 'New subscription'} close={close} save={save} remove={rec && (() => { subs.remove(rec.id); toastDeleted(rec.data.name, rec.id); })}>
+    <FormDialog title={rec ? 'Edit' : trial ? 'New free trial' : d.type === 'bill' ? 'New bill' : 'New subscription'} close={close} save={save} remove={rec && (() => { subs.remove(rec.id); toastDeleted(rec.data.name, rec.id); })}>
       <div class="sub-top">
         <button type="button" class="logo-pick" aria-label="Upload a logo" title="Upload a logo" onClick={() => pick.current?.click()}><Logo s={d} size={64} /></button>
         <input ref={pick} type="file" accept="image/*" hidden onChange={e => upload(e.currentTarget.files?.[0])} />
         <div><Segmented label="Kind" value={d.type} options={[{ value: 'sub', label: 'Subscription' }, { value: 'bill', label: 'Bill' }]} set={type => set({ type, ...(!rec ? { category: type === 'bill' ? 'bills' : 'entertainment' } : {}) })} />
           <small>{d.logo ? <button type="button" class="link" onClick={() => set({ logo: null })}>Remove my picture</button> : 'The logo is found from the name or website. Tap it to use your own.'}</small></div>
       </div>
-      <div class="row"><Field label="Name"><input required autofocus={!rec} value={d.name} placeholder="Netflix" onInput={e => set({ name: e.currentTarget.value })} /></Field><MoneyField label="Price" required value={price} set={setPrice} /></div>
+      <div class="row"><Field label="Name"><input required autofocus={!rec} value={d.name} placeholder="Netflix" onInput={e => set({ name: e.currentTarget.value })} /></Field><MoneyField label={trial ? 'Price after the trial' : 'Price'} required value={price} set={setPrice} /></div>
       <div class="row">
         <Field label="Billed"><select value={custom ? 'x' : CYCLES.findIndex(([, r]) => same(r, d.repeat))} onChange={e => { const v = e.currentTarget.value; setCustom(v === 'x'); if (v !== 'x') set({ repeat: CYCLES[+v][1] }); }}>{CYCLES.map(([n], i) => <option key={n} value={i}>{n}</option>)}<option value="x">Something else</option></select></Field>
-        <Field label={d.type === 'bill' ? 'Next due' : 'Next renewal'}><input type="date" required value={d.day} onInput={e => set({ day: e.currentTarget.value })} /></Field>
+        <Field label={trial ? 'Trial ends' : d.type === 'bill' ? 'Next due' : 'Next renewal'}><input type="date" required value={d.day} onInput={e => set({ day: e.currentTarget.value })} /></Field>
       </div>
+      {d.type === 'sub' && <Toggle label="This is a free trial" hint="You are warned 3 days before, the day before and on the day it ends." on={trial} set={setTrial} />}
       {custom && <div class="row"><Field label="Every"><input type="number" min={1} max={99} value={d.repeat.every} onInput={e => set({ repeat: { ...d.repeat, every: Math.max(1, Math.min(99, Math.floor(+e.currentTarget.value) || 1)) } })} /></Field><Field label="Unit"><select value={d.repeat.unit} onChange={e => set({ repeat: { ...d.repeat, unit: e.currentTarget.value as Repeat['unit'] } })}><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></Field></div>}
       <div class="row"><Field label="Payment method"><input list="sub-methods" value={d.method} placeholder="Direct debit" onInput={e => set({ method: e.currentTarget.value })} /><datalist id="sub-methods">{methods.map(m => <option key={m} value={m} />)}</datalist></Field><Field label="Category"><CategorySelect value={d.category} set={category => set({ category })} /></Field></div>
       <div class="row">
@@ -98,7 +100,7 @@ const Row = ({ r, edit, flash }: { r: Rec<Sub>; edit: () => void; flash: boolean
       <Logo s={s} />
       <button type="button" class="sub-main" onClick={edit}>
         <b>{s.name}</b>
-        <small>{owed ? <span class="late">Due {midSentence(relative(owed, t))}</span> : next && <span class={days <= 3 ? 'soon' : ''}>{s.type === 'bill' ? 'Due' : 'Renews'} {midSentence(relative(next, t))}</span>}{s.method && <span>{s.method}</span>}{s.toCancel && <span class="late">To cancel</span>}{old && <span>was {money(old.price)}</span>}</small>
+        <small>{owed ? <span class="late">Due {midSentence(relative(owed, t))}</span> : next && <span class={days <= 3 ? 'soon' : ''}>{onTrial(s, t) ? 'Free trial ends' : s.type === 'bill' ? 'Due' : 'Renews'} {midSentence(relative(next, t))}</span>}{s.method && <span>{s.method}</span>}{s.toCancel && <span class="late">To cancel</span>}{old && <span>was {money(old.price)}</span>}</small>
       </button>
       <span class="sub-price"><b>{money(s.price)}</b><small>{cycleName(s.repeat)}</small></span>
       {owed && <button type="button" class="btn" onClick={() => setPaid(r.id, owed, true)}>Paid</button>}
@@ -107,7 +109,7 @@ const Row = ({ r, edit, flash }: { r: Rec<Sub>; edit: () => void; flash: boolean
   );
 };
 const Ask = ({ rec, day }: { rec: Rec<Sub>; day: Day }) => (
-  <li class="offer ask"><Logo s={rec.data} size={36} /><div><b>Do you still use {rec.data.name}?</b><small>It renews {midSentence(relative(day, today.value))} for {money(rec.data.price)}, or {money(yearly(rec.data))} a year.</small></div>
+  <li class="offer ask"><Logo s={rec.data} size={36} /><div><b>{onTrial(rec.data, today.value) ? `Keep ${rec.data.name} after the free trial?` : `Do you still use ${rec.data.name}?`}</b><small>{onTrial(rec.data, today.value) ? 'It ends' : 'It renews'} {midSentence(relative(day, today.value))}{onTrial(rec.data, today.value) ? ', then costs' : ' for'} {money(rec.data.price)}, or {money(yearly(rec.data))} a year.</small></div>
     <span class="choices"><button type="button" class="btn" onClick={() => answerUse(rec.id, day, 'yes')}>Yes</button><button type="button" class="btn" onClick={() => answerUse(rec.id, day, 'little')}>Not much</button><button type="button" class="btn" onClick={() => answerUse(rec.id, day, 'no')}>No, cancel it</button></span></li>
 );
 const Page = () => {
@@ -115,6 +117,7 @@ const Page = () => {
   const [view, setView] = useState<View>('all'), [sort, setSort] = useState<Sort>('next');
   const [edit, setEdit] = useState<string | Partial<Sub> | null>(null), [logos, setLogos] = useState(false), [flash, setFlash] = useState('');
   const all = active(), shown = all.filter(r => view === 'all' || r.data.type === view);
+  const paid = shown.filter(r => !onTrial(r.data, t)), trials = shown.length - paid.length;
   const sorted = [...shown].sort(sort === 'name' ? (a, b) => a.data.name.localeCompare(b.data.name) : sort === 'price' ? (a, b) => monthly(b.data) - monthly(a.data) : (a, b) => (unpaid(a.data, t)[0] ?? nextRenewal(a.data, t) ?? '9').localeCompare(unpaid(b.data, t)[0] ?? nextRenewal(b.data, t) ?? '9'));
   const ended = subs.all.filter(r => r.data.ended).sort((a, b) => b.data.ended!.localeCompare(a.data.ended!));
   const found = foundSubs(), changes = priceChanges(), asks = toAsk(t), saved = savedSince(t);
@@ -133,10 +136,11 @@ const Page = () => {
     <>
       <PageHead title="Subscriptions">
         <button type="button" class="btn" onClick={() => setLogos(true)}>Logos</button>
+        <button type="button" class="btn" onClick={() => setEdit({ trialEnds: addDays(t, 7), day: addDays(t, 7) })}>Free trial</button>
         <button type="button" class="btn primary" onClick={() => setEdit(view === 'bill' ? { type: 'bill', category: 'bills' } : {})}><Icon of="plus" size={12} />Add</button>
       </PageHead>
-      {all.length > 0 && <div class="stats"><Stat label="Each month" value={money(total(shown, monthly))} note={`${shown.length} running`} /><Stat label="Each year" value={money(total(shown, yearly))} /><Stat label="Next 30 days" value={money(soon)} />{saved > 0 && <Stat label="Saved by cancelling" value={money(saved)} tone="good" />}</div>}
-      {(asks.length > 0 || changes.length > 0) && <ul class="offers">{asks.slice(0, 3).map(a => <Ask key={a.rec.id} {...a} />)}{changes.map(c => <Offer key={c.rec.id} title={`${c.rec.data.name} now costs ${money(c.price)}`} body={`You had it at ${money(c.rec.data.price)}. Seen on ${fmtFull(c.day)}.`} yes="Update it" run={() => newPrice(c.rec, c.price, c.day)} no={() => dismiss(`price:${c.rec.id}:${c.price}`)} />)}</ul>}
+      {all.length > 0 && <div class="stats"><Stat label="Each month" value={money(total(paid, monthly))} note={`${paid.length} running${trials ? `, ${trials} on trial` : ''}`} /><Stat label="Each year" value={money(total(paid, yearly))} /><Stat label="Next 30 days" value={money(soon)} />{saved > 0 && <Stat label="Saved by cancelling" value={money(saved)} tone="good" />}</div>}
+      {(asks.length > 0 || changes.length > 0) && <ul class="offers">{asks.slice(0, 3).map(a => <Ask key={a.rec.id} {...a} />)}{changes.map(c => <Offer key={c.rec.id} title={c.price > c.rec.data.price ? `${c.rec.data.name} went up to ${money(c.price)}` : `${c.rec.data.name} went down to ${money(c.price)}`} body={`It was ${money(c.rec.data.price)}${c.price > c.rec.data.price ? `, so that is ${money(yearly({ ...c.rec.data, price: c.price }) - yearly(c.rec.data))} more a year` : ''}. Seen on ${fmtFull(c.day)}.`} yes="Update the price" run={() => newPrice(c.rec, c.price, c.day)} no={() => dismiss(`price:${c.rec.id}:${c.price}`)} />)}</ul>}
       {all.length > 0 && <div class="filters"><Segmented label="Show" value={view} options={[{ value: 'all', label: 'All' }, { value: 'sub', label: 'Subscriptions' }, { value: 'bill', label: 'Bills' }]} set={setView} /><select aria-label="Sort by" value={sort} onChange={e => setSort(e.currentTarget.value as Sort)}><option value="next">Next date</option><option value="price">Cost</option><option value="name">Name</option></select></div>}
       <ul class="subs">{sorted.map(r => <Row key={r.id} r={r} edit={() => setEdit(r.id)} flash={flash === r.id} />)}</ul>
       {!all.length && <Empty title="No subscriptions yet"><p>Add one, or import a bank statement on the Finance page and they are found for you.</p><button type="button" class="btn primary" onClick={() => setEdit({})}>Add a subscription</button></Empty>}
@@ -162,7 +166,7 @@ export default definePage({
         const day = nextRenewal(r.data, t);
         return { key: `cancel:${r.id}:${day}`, title: `Cancel ${r.data.name}`, body: day ? `Before it renews on ${fmtFull(day)}` : '', since: r.data.askedFor && r.data.askedFor < t ? r.data.askedFor : t, recordId: r.id };
       }),
-      ...priceChanges().map(c => ({ key: `price:${c.rec.id}:${c.price}`, title: `${c.rec.data.name} now costs ${money(c.price)}`, body: `It was ${money(c.rec.data.price)}`, since: c.day, recordId: c.rec.id })),
+      ...priceChanges().filter(c => c.price > c.rec.data.price).map(c => ({ key: `price:${c.rec.id}:${c.price}`, title: `Price rise: ${c.rec.data.name} is now ${money(c.price)}`, body: `It was ${money(c.rec.data.price)}, so ${money(yearly({ ...c.rec.data, price: c.price }) - yearly(c.rec.data))} more a year`, since: c.day, recordId: c.rec.id })),
     ];
   },
   checkins: () => {
@@ -173,7 +177,7 @@ export default definePage({
         return due ? [{ id: `paid:${r.id}:${due}`, question: `Did you pay ${r.data.name}, ${money(r.data.price)}?`, weight: 18, input: { type: 'choice', options: [{ label: 'Yes, paid', value: 'yes' }, { label: 'Not yet', value: 'no' }] }, save: a => { if (a === 'yes') setPaid(r.id, due, true); } }] : [];
       }),
       ...toAsk(t).slice(0, 1).map(({ rec, day }): CheckIn => ({
-        id: `use:${rec.id}`, question: `Do you still use ${rec.data.name}? It renews ${midSentence(relative(day, t))} for ${money(rec.data.price)}.`, weight: 14,
+        id: `use:${rec.id}`, question: onTrial(rec.data, t) ? `Keep ${rec.data.name}? The free trial ends ${midSentence(relative(day, t))}, then it costs ${money(rec.data.price)}.` : `Do you still use ${rec.data.name}? It renews ${midSentence(relative(day, t))} for ${money(rec.data.price)}.`, weight: 14,
         input: { type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'Not much', value: 'little' }, { label: 'No, cancel it', value: 'no' }] },
         save: a => answerUse(rec.id, day, a as 'yes' | 'little' | 'no'),
       })),

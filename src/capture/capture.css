@@ -1,0 +1,8 @@
+.capture textarea { font-size: 1.0625rem; }
+.capture-places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.capture-places button { display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; border: 1px solid transparent; border-radius: var(--radius); color: var(--muted); font-size: .875rem; font-weight: 550; transition: background .15s, color .15s; }
+.capture-places button:hover:not(:disabled) { background: var(--raised); }
+.capture-places button[aria-pressed=true] { background: var(--raised); border-color: var(--accent-ink); color: var(--ink); }
+.capture-places button:disabled { opacity: .4; }
+.capture-btn { flex: none; min-height: 38px; }
+@media (max-width: 720px) { .capture-btn { width: 40px; padding: 0; justify-content: center; } .capture-btn span { display: none; } }

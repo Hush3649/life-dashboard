@@ -28,6 +28,8 @@ export interface DateItem {
   /** What opens on tap. Left out, the app opens the page with this record focused. */
   open?: () => void;
 }
+/** Something under way that ends on a day, such as a goal or a plan. The Countdowns page shows them all. */
+export interface Ending { id: string; title: string; from: Day; to: Day }
 /** A custom inbox line, for reminders that are not simply "a date is near". */
 export interface Notice { key: string; title: string; body?: string; since: Day; recordId?: string }
 
@@ -83,6 +85,8 @@ export interface PageDef {
   kinds?: Record<string, KindInfo>;
   /** Called inside a redraw: read records with collection.all and it stays live. */
   dates?: (from: Day, to: Day) => DateItem[];
+  /** Goals and plans still going, with the day each ends. */
+  endings?: () => Ending[];
   notices?: () => Notice[];
   checkins?: () => CheckIn[];
   /** A card on the home page. */

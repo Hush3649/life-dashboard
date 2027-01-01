@@ -7,6 +7,7 @@ import { startSync } from './core/sync';
 import { tick } from './core/dates';
 import { App } from './shell/App';
 import { startSearchKeys } from './shell/Search';
+import { startCapture } from './capture/state';
 import './styles/theme.css';
 import './styles/base.css';
 import './styles/pages.css';
@@ -19,6 +20,7 @@ const start = async () => {
   startTheme();
   startNav();
   startSearchKeys();
+  startCapture();
   await startSync().catch(() => {});
   render(<App />, document.getElementById('app')!);
   setInterval(tick, 30_000);
