@@ -13,7 +13,8 @@ export const isForSub = (t: Entry, s: Sub) => {
   const key = s.shop ?? shopKey(s.name);
   return (t.key === key || (key.length >= 4 && t.key.startsWith(`${key} `))) && near(-t.amount, s.price, 0.35);
 };
-const isForIncome = (t: Entry, i: Income) => t.amount > 0 && (i.shop ? t.key === i.shop && near(t.amount, i.amount, 0.6) : t.key === shopKey(i.name) || near(t.amount, i.amount, 0.02));
+/** Pay typed in as "Pay" arrives under the employer's name and is rarely the exact amount, so without a known name a near amount is enough. */
+const isForIncome = (t: Entry, i: Income) => t.amount > 0 && (i.shop ? t.key === i.shop && near(t.amount, i.amount, 0.6) : t.key === shopKey(i.name) || (t.kind === 'income' && near(t.amount, i.amount, 0.25)));
 /** Already on the statement within a few days of when it was due, so it must not be counted again. */
 const seen = (day: Day, ok: (t: Entry) => boolean) => between(addDays(day, -4), addDays(day, 4)).some(ok);
 
@@ -24,7 +25,7 @@ export const everyday = (): Everyday | null => {
   const set = fin('everyday');
   if (set !== null) return { perDay: (set * 12) / 365, days: 0, set: true };
   const all = entries.value;
-  const dated = all.filter(t => t.source === 'file');
+  const dated = all.filter(t => t.source !== 'typed');
   if (!dated.length) return null;
   const last = dated[0].day, first = dated.at(-1)!.day;
   const from = first > addDays(last, -83) ? first : addDays(last, -83);
@@ -106,10 +107,11 @@ export const afterNextMonth = (t: Day) => {
   const list = flows(t, end);
   const add = (ok: (f: Flow) => boolean) => list.filter(ok).reduce((n, f) => n + f.amount, 0);
   const coming = add(f => f.amount > 0 && f.kind !== 'plan'), billsNow = add(f => f.kind === 'bill' && f.day < next), billsNext = add(f => f.kind === 'bill' && f.day >= next);
+  const pays = list.filter(f => f.amount > 0 && f.kind !== 'plan');
   const other = add(f => f.kind === 'debt' || f.kind === 'saving' || f.kind === 'plan');
   const usual = -Math.round((everyday()?.perDay ?? 0) * daysBetween(t, end));
   const now = spendable();
-  return { next, end, now, coming, billsNow, billsNext, other, usual, left: now + coming + billsNow + billsNext + other, leftAfterUsual: now + coming + billsNow + billsNext + other + usual };
+  return { next, end, now, pays, coming, billsNow, billsNext, other, usual, left: now + coming + billsNow + billsNext + other, leftAfterUsual: now + coming + billsNow + billsNext + other + usual };
 };
 /** What can be spent before the next pay day without touching bills, savings or the cushion. */
 export const safeToSpend = (t: Day) => {
@@ -173,10 +175,13 @@ export const foundSubs = (): (Found & { id: string })[] => {
   return findRepeats(list, 0.3).map(f => ({ ...f, id: foundId('sub', f) }))
     .filter(f => !isDismissed(f.id) && !owed.includes(f.key) && !have.some(s => (s.shop ?? shopKey(s.name)) === f.key && near(s.price, -f.amount, 0.35)));
 };
-export const foundPay = (): (Found & { id: string })[] => {
+/** `same` is pay the person has already typed in that this looks like. It is joined up, never added as a second income. */
+export const foundPay = (): (Found & { id: string; same?: Rec<Income> })[] => {
   const have = incomes.all.map(r => r.data);
   return findRepeats(entries.value.filter(t => t.amount > 2000 && t.kind === 'income'), 0.6).map(f => ({ ...f, id: foundId('pay', f) }))
-    .filter(f => !isDismissed(f.id) && !have.some(i => (i.shop ?? shopKey(i.name)) === f.key));
+    
+    .filter(f => !isDismissed(f.id) && !have.some(i => (i.shop ?? shopKey(i.name)) === f.key))
+    .map(f => ({ ...f, same: incomes.all.find(r => !r.data.shop && r.data.repeat?.unit === f.repeat.unit && r.data.repeat.every === f.repeat.every && near(f.amount, r.data.amount, 0.4)) }));
 };
 /** The latest statement price, when it is not the one saved. */
 export const priceChanges = (): { rec: Rec<Sub>; price: Pence; day: Day }[] => active().flatMap(rec => {

@@ -1,6 +1,7 @@
 /** The devices, scenes and routines the page remembers, and what each device's raw settings mean. */
 import { signal } from '@preact/signals';
 import { collection, newId, put, purge, type Rec } from '../../core/store';
+import type { Glow, Lit, RoomKind } from './scene';
 import { demoDevices, demoScenes } from './demo';
 
 export type Value = boolean | number | string;
@@ -193,4 +194,53 @@ export const byRoom = (list: readonly Device[]) => {
   for (const d of list) { const r = [d.home, d.room || 'No room'].filter(Boolean).join(', '); rooms.set(r, [...(rooms.get(r) ?? []), d]); }
   return [...rooms].map(([name, l]) => ({ name, list: l.sort((a, b) => +b.star - +a.star || a.name.localeCompare(b.name)) }))
     .sort((a, b) => +!a.list[0].room - +!b.list[0].room || a.name.localeCompare(b.name));
+};
+
+/* ---------- What the picture of a room shows ---------- */
+const ROOMS: [RegExp, RoomKind][] = [
+  [/kitchen|dining|utility|laundry/i, 'kitchen'], [/bath|shower|toilet|\bwc\b|en.?suite|cloakroom/i, 'bathroom'], [/bed|nursery|guest/i, 'bedroom'], [/office|study|desk|work/i, 'office'],
+  [/hall|landing|stairs|entrance|porch/i, 'hall'], [/garden|outside|outdoor|patio|drive|yard|garage|shed|balcony/i, 'outside'], [/living|lounge|sitting|family|tv|snug|den\b/i, 'living'],
+];
+export const roomKind = (name: string): RoomKind => ROOMS.find(([re]) => re.test(name))?.[1] ?? 'other';
+/** The colour a lamp is giving off, as red, green and blue. Warm amber unless it says otherwise. */
+export const glowOf = (d: Device, v: Record<string, Value>): Glow => {
+  const level = levelOf(d), colour = colourOf(d, v), warm = [255, 150, 74], cool = [196, 216, 255];
+  const on = isOn(d, v);
+  if (colour && v.work_mode === 'colour') {
+    const raw = String(v[colour.code]), h = hueIn(raw), sat = Math.min(1, parseInt(raw.slice(4, 8), 16) / 1000), bright = Math.min(1, parseInt(raw.slice(8, 12), 16) / 1000);
+    return { on, bright, colour: [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - sat * 0.92 * Math.max(0, Math.min(k, 4 - k, 1)))); }) as Glow['colour'] };
+  }
+  const c = d.controls?.find(x => /^temp_value/.test(x.code)), t = c && typeof v[c.code] === 'number' ? ((v[c.code] as number) / c.max!) ** 1.7 : 0.05;
+  const now = level && /^bright/.test(level.code) ? v[level.code] : undefined;
+  return { on, bright: typeof now === 'number' ? now / level!.max! : 0.8, colour: warm.map((w, i) => Math.round(w + (cool[i] - w) * t)) as Glow['colour'] };
+};
+export type Slot = 'main' | 'lamp' | 'aurora';
+/** Which light in the picture stands for which real one. */
+export const slotsIn = (list: readonly Device[]): Map<string, Slot> => {
+  const out = new Map<string, Slot>();
+  for (const d of list.filter(isLight)) {
+    const said: Slot | null = /aurora|galaxy|star|projector|strip|led/i.test(d.name) || d.category === 'dd' ? 'aurora' : /lamp|bedside|table|floor|desk|reading/i.test(d.name) ? 'lamp' : null;
+    out.set(d.device, said ?? ([...out.values()].includes('main') ? 'lamp' : 'main'));
+  }
+  return out;
+};
+export const litIn = (list: readonly Device[], states: ReadonlyMap<string, Live>): Lit => {
+  const lit: Lit = { leds: {} }, slots = slotsIn(list);
+  for (const d of list) {
+    const s = states.get(d.device);
+    if (!s?.online) continue;
+    const slot = slots.get(d.device), cover = coverOf(d);
+    if (slot) { const g = glowOf(d, s.values); if (slot === 'aurora' && !(colourOf(d, s.values) && s.values.work_mode === 'colour')) g.colour = [80, 225, 190]; if (g.on && (!lit[slot]?.on || g.bright > lit[slot]!.bright)) lit[slot] = g; continue; }
+    if (cover) { const level = levelOf(d), open = level ? s.values[level.code] : undefined; if (typeof open === 'number' ? open < 20 : s.values[cover.code] === 'close') lit.curtain = true; continue; }
+    const sw = switchesOf(d);
+    for (const c of sw) {
+      if (s.values[c.code] !== true) continue;
+      const name = sw.length > 1 ? labelOf(c) : `${d.name} ${d.type}`;
+      if (/radiator|heat|fire/i.test(name) || lookOf(d) === 'climate') lit.heat = true;
+      else if (/\b(tv|telly|television|xbox|playstation|ps\d|console|monitor)\b/i.test(name)) lit.tv = true;
+      else if (/laptop|computer|\bpc\b|\bmac/i.test(name)) lit.laptop = true;
+      else lit.leds![keepsOnline(d, c) ? 'router' : /alexa|echo|google|homepod/i.test(name) ? 'echo' : /speaker|sound|hi-?fi|music/i.test(name) ? 'speaker' : 'plug'] = true;
+    }
+  }
+  return lit;
 };

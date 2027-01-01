@@ -16,9 +16,11 @@ const made: [string, string, string, string, Control[], Record<string, Value>, b
   ['e', 'Bedside lamp', 'Bedroom', 'dj', lamp, lit(false, 200), true],
   ['f', 'Heater', 'Bedroom', 'qn', [sw(), num('temp_set', 'Temperature wanted', 5, 35, '℃'), num('temp_current', 'Temperature', 0, 50, '℃', 0, false), pick('mode', 'Mode', ['low', 'high', 'auto'])], { switch: false, temp_set: 20, temp_current: 17, mode: 'auto' }],
   ['g', 'Room sensor', 'Bedroom', 'wsdcg', [num('va_temperature', 'Temperature', -200, 600, '℃', 1, false), num('va_humidity', 'Humidity', 0, 100, '%', 0, false), num('battery_percentage', 'Battery', 0, 100, '%', 0, false)], { va_temperature: 176, va_humidity: 52, battery_percentage: 81 }],
+  ['k', 'Kitchen light', 'Kitchen', 'dj', lamp, lit(true, 800)],
   ['h', 'Extension lead', 'Kitchen', 'pc', [sw('switch_1', 'Toaster'), sw('switch_2', 'Internet'), sw('switch_usb1', 'USB')], { switch_1: false, switch_2: true, switch_usb1: false }],
   ['i', 'Back door', 'Kitchen', 'mcs', [{ code: 'doorcontact_state', name: 'Door', type: 'bool', write: false }], { doorcontact_state: false }],
-  ['j', 'Porch light', 'Outside', 'dj', lamp, {}],
+  ['j', 'Porch light', 'Outside', 'dj', lamp, lit(true, 700)],
+  ['l', 'Shed light', 'Outside', 'dj', lamp, {}],
 ];
 export const demoDevices = signal<Device[]>(made.map(([id, name, room, category, controls, , star]) => ({ device: `demo-${id}`, name, room, home: '', category, type: '', controls, star: !!star, hidden: false, gone: false })));
 export const demoLive = (): Map<string, Live> => new Map(made.map(([id, , , , , values]) => [`demo-${id}`, { online: Object.keys(values).length > 0, values }]));

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 // @ts-expect-error Node's types are not installed; the tests run in Node.
 import { existsSync, readFileSync } from 'node:fs';
-import { nextAct } from '../src/creature/acts';
-import { cheerFor, COATS, leanOf, POSES, STAGES, stageFor } from '../src/creature/state';
+import { GAMES, MEALS, nextAct, scene } from '../src/creature/acts';
+import { appetite, cheerFor, COATS, leanOf, POSES, STAGES, stageFor } from '../src/creature/state';
 import { relativeIn } from '../src/core/dates';
 
 const at = (level: number, checkins: number, groups: string[] = []) => STAGES[stageFor(level, checkins, () => groups)];
@@ -32,4 +32,10 @@ test('it never does the same thing twice running, and stays in its box while it 
     expect(nextAct('wash', false, i / 100).id).not.toBe('wash');
     expect(['watch', 'stretch', 'nap', 'yarn']).toContain(nextAct('', true, i / 100).id);
   }
+});
+test('a meal empties the plate, and hunger comes back during the day', () => {
+  for (const m of MEALS) expect([...new Set(scene(m).filter(([p]) => p === 'eat' || p === 'eat2' || p === 'idle').map(s => s[2]))]).toEqual([0, 1, 2]);
+  expect(GAMES.every(g => g.prop && g.after.length)).toBe(true);
+  const h = 3_600_000;
+  expect([appetite(0, 20 * h), appetite(h, 2 * h), appetite(h, 7 * h)]).toEqual(['hungry', 'full', 'peckish']);
 });

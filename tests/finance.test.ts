@@ -187,6 +187,26 @@ test('bills paid by hand stay due until ticked', () => {
   expect(unpaid(subs.get(b.id)!.data, '2027-01-10')).toEqual(['2027-01-02']);
 });
 
+test('pay typed in and the same pay from the bank count once', () => {
+  const a = account(0, '2026-12-01');
+  addPay();
+  addTx({ name: 'Pay', amount: 160000, account: a.id, day: '2026-12-11', category: 'income', notes: 'mine' });
+  const bank = (id: string, day: string, amount: number) => txs.add({ day, time: '', name: 'ACME LTD', text: '', amount, account: a.id, bankCategory: 'income', category: null, notes: '', source: 'bank', batch: null }, id);
+  bank('tx:b1', '2026-12-11', 160000);
+  expect(balanceOf(accounts.get(a.id)!)).toBe(160000);
+  expect(totals(entries.value).in).toBe(160000);
+  expect(entries.value[0].notes).toBe('mine');
+  // A second equal payment from the bank is a real one.
+  bank('tx:b2', '2026-12-12', 160000);
+  expect(totals(entries.value).in).toBe(320000);
+  remove('tx:b2');
+  // The employer's name differs from "Pay" and so does the amount, but this pay has arrived and is not still to come.
+  bank('tx:b3', '2027-01-08', 168000);
+  expect(flows('2027-01-08', '2027-02-04').filter(f => f.kind === 'pay')).toHaveLength(0);
+  // It is offered as the same income, not as another one.
+  bank('tx:b4', '2026-11-13', 161000);
+  expect(foundPay()).toMatchObject([{ key: 'acme', same: { data: { name: 'Pay' } } }]);
+});
 test('goals and debts', () => {
   addPay();
   const a = account();

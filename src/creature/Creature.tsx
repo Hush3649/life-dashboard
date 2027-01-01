@@ -4,9 +4,11 @@ import { datesBetween } from '../core/feed';
 import { now, today } from '../core/dates';
 import { setSetting, setting } from '../core/settings';
 import { motionReduced } from '../core/theme';
-import { Dialog, Field } from '../core/ui';
-import { CALM, nextAct, type Prop, type Step } from './acts';
-import { callIt, cheerFor, creatureName, naming, POSES, sheetOf, stage, type Pose } from './state';
+import { Dialog, Field, openMenu, type MenuItem } from '../core/ui';
+import propSheet from '../art/cat-props.png';
+import { go as open } from '../core/nav';
+import { CALM, GAMES, MEALS, nextAct, PROPS, scene, stillScene, STROKE, type Ask, type Prop, type Step } from './acts';
+import { appetite, callIt, cheerFor, creatureName, naming, POSES, sheetOf, stage, type Pose } from './state';
 import './creature.css';
 
 /** One thing worth saying when tapped: what is left today, or a kind word. */
@@ -40,6 +42,8 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
   const [inWay, setInWay] = useState(false);
   const [says, setSays] = useState<string | null>(null);
   const [prop, setProp] = useState<Prop | null>(null);
+  const [frame, setFrame] = useState(0);
+  const asked = useRef<Ask | null>(null);
   const taps = useRef(0), quiet = useRef(0), turn = useRef(0), timer = useRef(0), legs = useRef(0), moving = useRef(false), last = useRef('');
   const perch = useRef<HTMLElement | null>(null), life = useRef<() => void>(() => {});
   const room = setting('creatureRoom'), calm = motionReduced();
@@ -82,7 +86,7 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
     life.current = async () => {
       const me = ++turn.current;
       const wait = (ms: number) => new Promise<boolean>(done => { timer.current = window.setTimeout(() => done(me === turn.current), ms); });
-      const play = async (steps: Step[]) => { for (const [p, ms] of steps) { setPose(p); if (!(await wait(ms))) return false; } return true; };
+      const play = async (steps: Step[]) => { for (const [p, ms, f] of steps) { setPose(p); setFrame(f ?? 0); if (!(await wait(ms))) return false; } return true; };
       const go = async (to: Place, how: 'walk' | 'run' | 'leap', legsOf: Pose[], each: number) => {
         const from = here(), target = x(to.left);
         const ms = calm || from === null ? 0 : how === 'leap' ? 450 : Math.max(300, (Math.abs(target - from) / ((how === 'run' ? RUN : WALK) * scale())) * 1000);
@@ -110,8 +114,27 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
       const floor = (left: number): Place => ({ left: `${left}px`, bottom: '0px', far: left > layer.clientWidth / 2 });
       const down = () => { const at = here() ?? 60; perch.current = null; return go(floor(at), 'leap', ['leap'], 999); };
 
+      /** What the person asked for, from their menu. */
+      const oblige = async (a: Ask) => {
+        asked.current = null;
+        if (a.chase && !calm) {
+          if (perch.current && !(await down())) return false;
+          setProp(a.prop ?? null);
+          for (let i = 0; i < a.chase; i++) { const to = free(); if (to && !(await run(to))) return false; if (!(await play([['crouch', 220], ['crouch2', 220]]))) return false; }
+        }
+        setProp(a.prop ?? null);
+        for (const step of calm ? stillScene(a) : scene(a)) {
+          if (step[0] === 'wash' || (step[0] === 'happy' && !calm)) setProp(null); // the plate is cleared away
+          if (!(await play([step]))) return false;
+        }
+        setProp(null);
+        talk(a.after[Math.floor(Math.random() * a.after.length)], 4000);
+        return play([['happy', 1400], ['idle', 1200]]);
+      };
+
       if (!(await wait(50))) return;
       for (;;) {
+        if (asked.current) { if (!(await oblige(asked.current))) return; continue; }
         if (calm) { const p = free(); if (ground && p && cover(here() ?? 0) !== 'no') setPos({ ...p, ms: 0 }); if (!(await play(CALM))) return; continue; }
         if (perch.current && (!perch.current.isConnected || Math.random() < 0.4)) { if (!(await play([['crouch', 350], ['crouch2', 250]])) || !(await down())) return; }
         const dice = Math.random(), to = free();
@@ -170,17 +193,55 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
     taps.current++;
     quiet.current = Date.now() + 9000;
   };
+  const ask = (a: Ask) => {
+    asked.current = a;
+    setSays(null);
+    if (MEALS.includes(a)) setSetting('creatureFed', Date.now());
+    if (room) setSetting('creatureRoom', false); // it wakes up for this
+    else interrupt('look', 300);
+  };
+  const choices = (list: Ask[]): MenuItem[] => list.map(a => ({ label: a.label, run: () => ask(a) }));
+  const menu = (e: MouseEvent) => {
+    if (!room && !prop) interrupt('look', 6000);
+    openMenu(e, [
+      { label: 'Feed', children: choices(MEALS) },
+      { label: 'Play', children: choices(GAMES) },
+      { label: 'Stroke', run: () => ask(STROKE) },
+      { label: creatureName() ? 'Change name' : 'Give a name', run: () => { naming.value = true; } },
+      { label: 'Change coat', run: () => open('preferences', 'cat') },
+      room ? { label: 'Wake up', run: () => setSetting('creatureRoom', false) } : { label: 'Give me room', run: () => setSetting('creatureRoom', true) },
+    ], `${creatureName() || 'Your cat'}, ${room ? 'asleep' : appetite(setting('creatureFed'), Date.now())}`);
+  };
+  /** It stops when touched, so that a right click does not miss. A finger held on it opens the menu. */
+  const hold = (e: PointerEvent) => {
+    if (moving.current && !room) interrupt('look', 1500);
+    if (e.pointerType === 'mouse') return;
+    const body = e.currentTarget as HTMLElement, { clientX, clientY } = e;
+    // The phone may send its own long press and a click after ours. Neither should reach the menu that is now open.
+    const swallow = (x: Event) => { x.preventDefault(); x.stopPropagation(); };
+    const ours = setTimeout(() => {
+      for (const t of ['contextmenu', 'click']) document.addEventListener(t, swallow, true);
+      menu({ clientX, clientY, currentTarget: body, preventDefault() {}, stopPropagation() {} } as unknown as MouseEvent);
+    }, 400);
+    const end = () => {
+      clearTimeout(ours);
+      for (const t of ['pointerup', 'pointercancel']) document.removeEventListener(t, end, true);
+      setTimeout(() => { for (const t of ['contextmenu', 'click']) document.removeEventListener(t, swallow, true); }, 60);
+    };
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, end, true);
+  };
+  const toy = prop ? PROPS.indexOf(prop as (typeof PROPS)[number]) : -1;
   return (
     <div ref={box} class={`creature ${pos.far ? 'far' : ''} ${right ? 'right' : ''}`} style={{ left: pos.left, bottom: pos.bottom, transitionDuration: `${pos.ms}ms` }} hidden={hidden} data-pose={pose}>
       {says && !hidden && (
         <div class="creature-says" role="status">
           {creatureName() && <b>{creatureName()}</b>}{says}
           <span>{!creatureName() && <button type="button" class="link" onClick={() => { naming.value = true; }}>Give a name</button>}
-            <button type="button" class="link" onClick={() => setSetting('creatureRoom', true)}>Give me room</button></span>
+            <button type="button" class="link" onClick={menu}>Feed or play</button></span>
         </div>
       )}
-      {prop && <i class={`creature-${prop}`} aria-hidden="true">{prop === 'zzz' && <><b>z</b><b>z</b><b>z</b></>}</i>}
-      <button type="button" class="creature-body" aria-label={room ? `Wake ${callIt()}` : `Talk to ${callIt()}`} onClick={poke}
+      {prop && <i class={toy < 0 ? `creature-${prop}` : `creature-prop ${prop}`} aria-hidden="true" style={toy < 0 ? undefined : { backgroundImage: `url(${propSheet})`, backgroundPosition: `calc(${-frame * 16}px * var(--s)) calc(${-toy * 16}px * var(--s))` }}>{prop === 'zzz' && <><b>z</b><b>z</b><b>z</b></>}</i>}
+      <button type="button" class="creature-body" aria-label={room ? `Wake ${callIt()}` : `Talk to ${callIt()}`} onClick={poke} onPointerDown={hold} onContextMenu={menu}
         style={{ backgroundImage: `url(${sheetOf(setting('creatureCoat'))})`, backgroundPosition: `calc(${-POSES.indexOf(pose) * 48}px * var(--s)) calc(${-row * 48}px * var(--s))`, pointerEvents: inWay ? 'none' : undefined }} />
     </div>
   );

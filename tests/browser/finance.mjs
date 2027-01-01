@@ -117,6 +117,43 @@ try {
   await go('calendar');
   await has('.grid-month', 'Window cleaner');
 
+  // Pay can be edited, deleted, brought back and added again, by mouse and by touch. Two pay days are never shown as one sum.
+  for (const phone of [false, true]) {
+    await page.close();
+    page = await open();
+    if (phone) { await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await wait(500); await page.waitForSelector('.fin-tabs'); }
+    const press = async name => {
+      const h = await page.evaluateHandle(n => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).reverse().find(b => b.getAttribute('aria-label') === n || b.textContent.trim() === n), name);
+      assert(h.asElement(), `no button "${name}"`);
+      await h.asElement().evaluate(b => b.scrollIntoView({ block: 'center' }));
+      await (phone ? h.asElement().tap() : h.asElement().click());
+      await wait(150);
+    };
+    const type = async value => { await page.click('dialog .money-in input', { count: 3 }); await page.keyboard.type(value); };
+    await press('Earnings');
+    await press('Add my pay');
+    await type('1600');
+    await press('Save');
+    await press('Edit Pay');
+    await type('1700.50');
+    await press('Save');
+    await has('.stat', '£1,700.50');
+    await press('Overview');
+    assert(!(await texts('.sum div')).some(t => t.includes('3,401')), 'two pays shown as one sum');
+    await press('Change');
+    await press('Delete');
+    await has('.empty', 'When do you get paid?');
+    await press('Undo');
+    await has('.stat', '£1,700.50');
+    await press('More for Pay');
+    await press('Delete');
+    await press('Add my pay');
+    await type('1500');
+    await press('Save');
+    assert.equal((await texts('.fin-card .lines .line')).filter(t => t.includes('£1,500.00')).length, 1);
+    await shot(`pay-${phone ? 'phone' : 'desk'}`);
+  }
+
   // Start again with the examples, which fill every tab.
   await page.close();
   page = await open();
