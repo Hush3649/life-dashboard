@@ -12,6 +12,6 @@ export default defineConfig(({ mode }) => ({
       : []),
   ],
   publicDir: mode === 'preview' ? false : 'public',
-  build: { outDir: mode === 'preview' ? 'dist-preview' : 'dist', target: 'es2022' },
+  build: { outDir: mode === 'preview' ? 'dist-preview' : 'dist', target: 'es2022', ...(mode !== 'preview' && { rollupOptions: { input: ['index.html', 'tv.html'] } }) },
   test: { environment: 'node' },
 }) as never);
