@@ -53,6 +53,7 @@ export type Aim = 'muscle' | 'strength' | 'run' | 'mixed';
 export interface Plan {
   name: string; aim: Aim; start: Day; end: Day; raceKm: number | null; fixedEnd: boolean;
   weekdays: number[]; time: string | null; onCalendar: boolean; remind: boolean; notes: string[];
+  equipment?: 'gym' | 'dumbbells' | 'none';
   /** Monday of the last week whose suggestion was answered. */
   reviewed?: Day | null;
   /** Keys of suggestions that were turned down. */

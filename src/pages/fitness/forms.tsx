@@ -2,16 +2,16 @@ import { useState } from 'preact/hooks';
 import { emit } from '../../core/bus';
 import { addDays, daysBetween, fmtFull, fmtShort, relative, today, type Day } from '../../core/dates';
 import { Icon } from '../../core/icons';
-import { newId, type Rec } from '../../core/store';
+import { newId, patchMany, purge, type Rec } from '../../core/store';
 import { attempt, Dialog, Field, Segmented, toast, toastDeleted, Toggle } from '../../core/ui';
 import {
   autoKcal, exerciseNames, fmtMins, fmtNum, fmtSecs, foods, goals, knownFoods, logSleep, logSteps, logWeight, MEALS, minutesBetween, onDay, parseTime, plans, putMany, sessions, setTarget, sleeps, SPORTS, steps, target, weights, workouts,
-  type Aim, type Exercise, type Food, type Goal, type GoalType, type Meal, type PlannedExercise, type Session, type Sport, type Targets, type Workout,
+  type Aim, type Exercise, type Food, type Goal, type GoalType, type Meal, type Plan, type PlannedExercise, type Session, type Sport, type Targets, type Workout,
 } from './data';
 import { importHevy, parseHevy, statusOf, type Found } from './hevy';
 import { currentValue, outlook } from './goals';
-import { log, noticeTicks } from './live';
-import { buildPlan, DOW, learn, suggestDays, type Ask, type Equipment } from './plan';
+import { log, matches, noticeTicks } from './live';
+import { buildPlan, changeOf, DOW, learn, moveDays, restOf, suggestDays, toCome, type Ask, type Equipment } from './plan';
 
 type Close = { close: () => void };
 const num = (s: string): number | null => (s.trim() && Number.isFinite(+s) ? +s : null);
@@ -274,25 +274,54 @@ export const GoalForm = ({ rec, close }: { rec?: Rec<Goal> } & Close) => {
 /* ---------- Plan ---------- */
 const AIMS: { value: Aim; label: string }[] = [{ value: 'muscle', label: 'Build muscle' }, { value: 'strength', label: 'Get stronger' }, { value: 'run', label: 'Run better' }, { value: 'mixed', label: 'Strength and running' }];
 const RACES: [string, string][] = [['', 'No set distance'], ['5', '5 km'], ['10', '10 km'], ['21.1', 'Half marathon'], ['42.2', 'Marathon'], ['own', 'Another distance']];
-export const PlanForm = ({ preset, close, made }: { preset?: { aim: Aim; km?: number; end?: Day | null; name?: string }; made: () => void } & Close) => {
+export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset?: { aim: Aim; km?: number; end?: Day | null; name?: string }; made: () => void } & Close) => {
   const t = today.value;
   const facts = learn(workouts.all, t);
   const habit = Math.max(2, Math.min(5, Math.round(facts.perWeek) || 3));
-  const presetKm = preset?.km ? (RACES.some(r => r[0] === String(preset.km)) ? String(preset.km) : 'own') : '';
-  const [d, setD] = useState({ name: preset?.name ?? '', aim: preset?.aim ?? ('mixed' as Aim), start: t, end: preset?.end ?? '', weekdays: suggestDays(facts, habit), time: facts.usualTime ?? '', race: presetKm, own: str(preset?.km), equipment: 'gym' as Equipment, onCalendar: true, remind: true });
+  const o = rec?.data, began = !!o && o.start <= t;
+  const presetKm = (o?.raceKm ?? preset?.km) ? (RACES.some(r => r[0] === String(o?.raceKm ?? preset?.km)) ? String(o?.raceKm ?? preset?.km) : 'own') : '';
+  const [d, setD] = useState(() => (o
+    ? { name: o.name, aim: o.aim, start: o.start, end: o.fixedEnd ? o.end : '', weekdays: [...o.weekdays], time: o.time ?? '', race: presetKm, own: str(o.raceKm), equipment: o.equipment ?? ('gym' as Equipment), onCalendar: o.onCalendar, remind: o.remind }
+    : { name: preset?.name ?? '', aim: preset?.aim ?? ('mixed' as Aim), start: t, end: preset?.end ?? '', weekdays: suggestDays(facts, habit), time: facts.usualTime ?? '', race: presetKm, own: str(preset?.km), equipment: 'gym' as Equipment, onCalendar: true, remind: true }));
   const set = (x: Partial<typeof d>) => setD({ ...d, ...x });
   const running = d.aim === 'run' || d.aim === 'mixed';
   const raceKm = running ? (d.race === 'own' ? num(d.own) : num(d.race)) : null;
-  const badEnd = !!d.end && daysBetween(d.start, d.end) < 7;
+  const change = o ? changeOf({ aim: o.aim, start: o.start, end: o.fixedEnd ? o.end : null, weekdays: o.weekdays, raceKm: o.raceKm, equipment: o.equipment ?? 'gym' }, { aim: d.aim, start: d.start, end: d.end || null, weekdays: d.weekdays, raceKm, equipment: d.equipment }) : 'rebuild';
+  const mine = rec ? sessions.all.filter(s => s.data.plan === rec.id) : [], coming = toCome(mine, matches(), t);
+  const from = began || d.start < t ? t : d.start;
+  const badEnd = !!d.end && change === 'rebuild' && daysBetween(from, d.end) < 7;
   const ok = d.weekdays.length > 0 && !badEnd && !!d.start && !(raceKm !== null && (raceKm < 1 || raceKm > 200));
   const ask: Ask = { name: d.name, aim: d.aim, start: d.start, end: d.end || null, weekdays: d.weekdays, time: d.time || null, raceKm, equipment: d.equipment };
-  const built = ok ? buildPlan(ask, facts) : null;
+  const kept = mine.filter(s => !coming.includes(s) && !s.data.skipped);
+  const built = !ok || change !== 'rebuild' ? null : o ? restOf(ask, facts, o.start, kept.map(s => s.data.day), t) : buildPlan(ask, facts);
   const firstWeek = built?.sessions.slice(0, d.weekdays.length) ?? [];
+  const ready = ok && (change !== 'rebuild' || !!built?.sessions.length);
+  const saveEdit = (name: string) => {
+    const before = { ...o! }, was = coming.map(s => ({ id: s.id, data: { ...s.data } })), time = d.time || null;
+    const last = built?.sessions.at(-1)?.day;
+    plans.patch(rec!.id, { name, aim: d.aim, start: d.start, weekdays: d.weekdays, time, raceKm, equipment: d.equipment, onCalendar: d.onCalendar, remind: d.remind, fixedEnd: !!d.end, ...(built ? { end: last! > built.end ? last! : built.end, notes: built.notes } : {}) });
+    const undoPlan = () => patchMany([{ id: rec!.id, data: before as unknown as Record<string, unknown> }]);
+    if (built) {
+      purge(...was.map(s => s.id));
+      const added = built.sessions.map(s => ({ id: newId(), data: { ...s, plan: rec!.id } }));
+      putMany('fit-session', added);
+      toast('Plan changed', { label: 'Undo', run: () => { purge(...added.map(s => s.id)); putMany('fit-session', was.map(s => ({ data: s.data }))); undoPlan(); } });
+    } else {
+      const moves = new Map(change === 'move' ? moveDays(coming, o!.weekdays, d.weekdays, t).map(m => [m.id, m.data]) : []);
+      // A session given its own time or title by hand keeps it.
+      const edits = coming.map(s => ({ id: s.id, data: { ...moves.get(s.id), ...(s.data.time === o!.time ? { time } : {}), ...(s.data.effort === 'race' && s.data.title === o!.name ? { title: name } : {}) } }));
+      if (edits.length) patchMany(edits);
+      toast('Plan changed', { label: 'Undo', run: () => { if (was.length) patchMany(was); undoPlan(); } });
+    }
+    close();
+  };
   const save = (e: Event) => {
     e.preventDefault();
-    if (!built?.sessions.length) return;
-    const name = d.name.trim() || (raceKm ? `${RACES.find(r => r[0] === d.race && r[0] !== 'own')?.[1] ?? `${raceKm} km`} plan` : { muscle: 'Build muscle', strength: 'Get stronger', run: 'Run better', mixed: 'Strength and running' }[d.aim]);
-    const plan = plans.add({ name, aim: d.aim, start: d.start, end: built.sessions.at(-1)!.day > built.end ? built.sessions.at(-1)!.day : built.end, raceKm, fixedEnd: !!d.end, weekdays: d.weekdays, time: d.time || null, onCalendar: d.onCalendar, remind: d.remind, notes: built.notes });
+    if (!ready) return;
+    const name = d.name.trim() || o?.name || (raceKm ? `${RACES.find(r => r[0] === d.race && r[0] !== 'own')?.[1] ?? `${raceKm} km`} plan` : { muscle: 'Build muscle', strength: 'Get stronger', run: 'Run better', mixed: 'Strength and running' }[d.aim]);
+    if (rec && o) { saveEdit(name); return; }
+    if (!built) return;
+    const plan = plans.add({ name, aim: d.aim, start: d.start, end: built.sessions.at(-1)!.day > built.end ? built.sessions.at(-1)!.day : built.end, raceKm, fixedEnd: !!d.end, weekdays: d.weekdays, time: d.time || null, onCalendar: d.onCalendar, remind: d.remind, notes: built.notes, equipment: d.equipment });
     putMany('fit-session', built.sessions.map(s => ({ data: { ...s, plan: plan.id } })));
     emit('activity', { type: 'fitness.plan', label: name });
     toast(`Plan made: ${built.sessions.length} sessions`);
@@ -300,13 +329,14 @@ export const PlanForm = ({ preset, close, made }: { preset?: { aim: Aim; km?: nu
     made();
   };
   return (
-    <Dialog title="New training plan" onClose={close} wide>
+    <Dialog title={rec ? 'Edit training plan' : 'New training plan'} onClose={close} wide>
       <form onSubmit={save}>
+        {rec && <Field label="Name"><input required value={d.name} onInput={e => set({ name: e.currentTarget.value })} /></Field>}
         <Segmented label="What for" value={d.aim} options={AIMS} set={aim => set({ aim })} />
         <div class="row">
           {running && <Field label="Training for"><select value={d.race} onChange={e => set({ race: e.currentTarget.value })}>{RACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>}
           {running && d.race === 'own' && <Num label="Distance (km)" required min={1} max={200} value={d.own} set={own => set({ own })} />}
-          <Field label="Name (optional)"><input value={d.name} placeholder="Summer 10K, or holiday shape" onInput={e => set({ name: e.currentTarget.value })} /></Field>
+          {!rec && <Field label="Name (optional)"><input value={d.name} placeholder="Summer 10K, or holiday shape" onInput={e => set({ name: e.currentTarget.value })} /></Field>}
           {d.aim !== 'run' && <Field label="Equipment"><select value={d.equipment} onChange={e => set({ equipment: e.currentTarget.value as Equipment })}><option value="gym">Full gym</option><option value="dumbbells">Dumbbells</option><option value="none">None</option></select></Field>}
         </div>
         <fieldset><legend>Which days?</legend>
@@ -314,13 +344,15 @@ export const PlanForm = ({ preset, close, made }: { preset?: { aim: Aim; km?: nu
           <small>{facts.perWeek ? `You have been training about ${fmtNum(facts.perWeek, 1)} times a week, so these start from your usual days.` : 'Pick the days you can usually manage.'}</small>
         </fieldset>
         <div class="row">
-          <Field label="Start"><input type="date" required min={t} value={d.start} onInput={e => set({ start: e.currentTarget.value })} /></Field>
-          <Field label={raceKm ? 'Date of the event (optional)' : 'Finish by (optional)'}><input type="date" min={addDays(d.start || t, 7)} value={d.end} onInput={e => set({ end: e.currentTarget.value })} /></Field>
+          {!began && <Field label="Start"><input type="date" required min={t} value={d.start} onInput={e => set({ start: e.currentTarget.value })} /></Field>}
+          <Field label={raceKm ? 'Date of the event (optional)' : 'Finish by (optional)'}><input type="date" min={change === 'rebuild' ? addDays(from || t, 7) : undefined} value={d.end} onInput={e => set({ end: e.currentTarget.value })} /></Field>
           <Field label="Time of day (optional)"><input type="time" value={d.time} onInput={e => set({ time: e.currentTarget.value })} /></Field>
         </div>
         <Toggle label="Put sessions on my calendar" on={d.onCalendar} set={onCalendar => set({ onCalendar })} />
         <Toggle label="Remind me on the day" on={d.remind} set={remind => set({ remind })} />
-        {badEnd && <p class="error">Choose a finish at least a week after the start.</p>}
+        {badEnd && <p class="error">Choose a finish at least a week {began ? 'from today' : 'after the start'}.</p>}
+        {rec && change === 'move' && d.weekdays.length > 0 && <div class="notice"><p>The sessions still to come move to your new days.</p></div>}
+        {rec && built && <p class="muted">{kept.length > 0 ? `What you have done stays. ` : ''}The {coming.length} {coming.length === 1 ? 'session' : 'sessions'} still to come are replaced by a new set, including any you changed by hand.</p>}
         {built && (
           <div class={`notice ${built.realistic ? '' : 'fit-warn'}`}>
             <p><b>{built.weeks} {built.weeks === 1 ? 'week' : 'weeks'}, {built.sessions.length} sessions, finishing {fmtFull(built.sessions.at(-1)?.day ?? built.end)}.</b></p>
@@ -329,7 +361,7 @@ export const PlanForm = ({ preset, close, made }: { preset?: { aim: Aim; km?: nu
             <ul class="fit-facts">{firstWeek.map(s => <li key={s.day + s.title}>{relative(s.day, t)}: {s.title}{s.km ? `, ${s.km} km` : s.exercises.length ? `, ${s.exercises.length} exercises` : ''}</li>)}</ul>
           </div>
         )}
-        <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary" disabled={!built?.sessions.length}>Make this plan</button></footer>
+        <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary" disabled={!ready}>{rec ? 'Save' : 'Make this plan'}</button></footer>
       </form>
     </Dialog>
   );

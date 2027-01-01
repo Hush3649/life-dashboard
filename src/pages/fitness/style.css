@@ -72,3 +72,4 @@
 }
 /* Figures sit right across these cards, so their photo stays faint. */
 :is(.fit-energy, .fit-sums) .photo::before { opacity: .3; } .fit-big + .muted { margin: 4px 0 12px; } .fit-legend { margin: 12px 0 6px; } .fit-table + .muted { margin-top: 10px; }
+.fit-name { font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; } .fit-name:hover { color: var(--accent-ink); }

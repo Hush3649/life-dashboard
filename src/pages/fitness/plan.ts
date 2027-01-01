@@ -199,6 +199,28 @@ export const buildPlan = (a: Ask, f: Facts): Built => {
 };
 
 /* ---------- Ticking off ---------- */
+/* ---------- Changing a plan under way ---------- */
+export type Change = 'none' | 'move' | 'rebuild';
+type Shape = Pick<Ask, 'aim' | 'start' | 'end' | 'weekdays' | 'raceKm' | 'equipment'>;
+/** Whether a change only moves sessions to other days, or needs the rest of the plan worked out again. */
+export const changeOf = (a: Shape, b: Shape): Change =>
+  a.aim !== b.aim || a.start !== b.start || a.end !== b.end || a.raceKm !== b.raceKm || a.equipment !== b.equipment || a.weekdays.length !== b.weekdays.length ? 'rebuild' : a.weekdays.some(d => !b.weekdays.includes(d)) ? 'move' : 'none';
+/** Still to come: not done, not skipped, and not in the past. */
+export const toCome = (mine: readonly Rec<Session>[], m: Map<string, unknown>, t: Day) => mine.filter(s => s.data.day >= t && !s.data.skipped && !isDone(s, m));
+/** First usual day to first new day, second to second, in the same week. The event, and anything that would land in the past, stays put. */
+export const moveDays = (coming: readonly Rec<Session>[], from: number[], to: number[], t: Day): { id: string; data: Partial<Session> }[] => {
+  const a = [...from].sort((x, y) => x - y), b = [...to].sort((x, y) => x - y);
+  return coming.flatMap(s => {
+    const k = a.indexOf(dowOf(s.data.day)), day = k < 0 ? s.data.day : addDays(weekStart(s.data.day), b[k]);
+    return s.data.effort === 'race' || day === s.data.day || day < t ? [] : [{ id: s.id, data: { day } }];
+  });
+};
+/** The rest of a plan from today, or from its start if that is later, leaving out days already trained on. */
+export const restOf = (a: Ask, f: Facts, began: Day, done: readonly Day[], t: Day): Built => {
+  const start = a.start > t ? a.start : t, built = buildPlan({ ...a, start }, f), skip = Math.round(daysBetween(weekStart(began < start ? began : start), weekStart(start)) / 7);
+  return { ...built, sessions: built.sessions.filter(s => !done.includes(s.day)).map(s => ({ ...s, week: s.week + skip })) };
+};
+
 /**
  * Which workout completes which session. Same sport; the same day first, then up to two days either side in the same week.
  * A run has to cover at least 70% of the planned distance. Each workout completes one session.
