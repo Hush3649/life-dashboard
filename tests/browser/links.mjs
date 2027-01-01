@@ -5,7 +5,7 @@ import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 
-const PORT = 4203;
+const PORT = 4205;
 const user = { id: '00000000-0000-0000-0000-00000000000a', email: 'me@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2027-01-01T00:00:00Z' };
 const rows = new Map(), sessions = new Map();
 let seq = 0;
@@ -57,7 +57,7 @@ process.env.VITE_SUPABASE_URL = `http://localhost:${PORT}`;
 process.env.VITE_SUPABASE_KEY = 'test';
 const outDir = '/tmp/life-dashboard-links-test', shots = process.argv[2];
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const site = await preview({ build: { outDir }, preview: { port: 4199, strictPort: true }, logLevel: 'error' });
+const site = await preview({ build: { outDir }, preview: { port: 4206, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
@@ -71,12 +71,12 @@ try {
   const sync = async () => { await page.evaluate(() => window.dispatchEvent(new Event('online'))); await wait(500); };
   const go = async id => { await page.evaluate(x => { location.hash = x; }, id); await wait(200); };
   const text = sel => page.$eval(sel, e => e.textContent);
-  await page.goto('http://localhost:4199/#connections');
+  await page.goto('http://localhost:4206/#connections');
   await page.waitForSelector('.sign-in');
   await page.type('input[type=email]', user.email);
   await page.type('input[type=password]', 'correct horse');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('[data-link=google] .steps');
+  await page.waitForSelector('[data-link=google] .link-steps');
   await shot('connections-new');
 
   // Garmin: a refused key says so, a good one connects and its steps arrive.

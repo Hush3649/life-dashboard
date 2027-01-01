@@ -58,7 +58,7 @@ const KeyForm = ({ service, names, button, months }: { service: Service; names: 
 };
 const SETUP: Record<Service, () => ComponentChildren> = {
   google: () => (
-    <ol class="steps">
+    <ol class="link-steps">
       <li><Out to="https://console.cloud.google.com/auth/overview/personal">Open Google's personal app page</Out>, signed in as the account your calendar is in. Choose <b>Web application</b> and add this as an authorised redirect URI, then press Continue. <Copy text={REDIRECT} /></li>
       <li>Google shows a client ID and a client secret, once. Keep that window open.</li>
       <li><Out to="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com">Switch on the Google Calendar API</Out> for the same project.</li>
@@ -66,13 +66,13 @@ const SETUP: Record<Service, () => ComponentChildren> = {
     </ol>
   ),
   garmin: () => (
-    <ol class="steps">
+    <ol class="link-steps">
       <li><Out to="https://connect.garmin.com/app/settings/personalApiToken">Open your Garmin key page</Out>, press <b>Create Key</b> and choose the longest time offered.</li>
       <li>Garmin shows the key once. Paste it here. <KeyForm service="garmin" names={['Garmin key']} button="Connect Garmin" months /></li>
     </ol>
   ),
   monzo: () => (
-    <ol class="steps">
+    <ol class="link-steps">
       <li><Out to="https://developers.monzo.com/">Open Monzo for developers</Out> and sign in. Monzo emails you a link, then asks you to approve in the app.</li>
       <li>Under Clients, make a <b>New OAuth Client</b>. Call it Life dashboard, set Confidentiality to <b>Confidential</b>, and use this redirect URL. <Copy text={REDIRECT} /></li>
       <li>Paste its client ID and secret here. Monzo emails you once more, and then you approve it in the Monzo app. Keep this page open until it says connected: your full history can only be read in the first five minutes. <KeyForm service="monzo" names={['Client ID', 'Client secret']} button="Sign in with Monzo" /></li>
