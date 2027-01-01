@@ -8,15 +8,15 @@ import { syncNow, syncState } from '../../core/sync';
 import { eventDates, events } from '../calendar/data';
 import { txs } from '../finance/data';
 import { workouts } from '../fitness/data';
-import { ask, linkOn, status, type Service } from './data';
+import { ask, linkOn, SERVICES, status, type Service } from './data';
 import { gymTwins, typedTwins } from './tidy';
 
 /** Which links are working right now, for the page to show. */
 export const working = signal<Service[]>([]);
-const MINUTES: Record<Service, number> = { google: 5, garmin: 20, monzo: 10 };
-const quietUntil: Record<Service, number> = { google: 0, garmin: 0, monzo: 0 };
+const MINUTES: Record<Service, number> = { google: 5, garmin: 20, monzo: 10, bright: 30 };
+const quietUntil: Record<Service, number> = { google: 0, garmin: 0, monzo: 0, bright: 0 };
 
-/** Brings a link up to date. Garmin's first two years take several goes. */
+/** Brings a link up to date. The first history from Garmin and Bright takes several goes. */
 export const refresh = async (s: Service) => {
   if (working.peek().includes(s)) return;
   working.value = [...working.peek(), s];
@@ -94,7 +94,7 @@ export const startLinks = () => {
   effect(() => {
     const t = now.value;
     if (syncState.value !== 'ok' || document.hidden) return;
-    for (const s of ['google', 'garmin', 'monzo'] as const) {
+    for (const s of SERVICES) {
       const st = status(s);
       if (st?.step === 'on' && t - (st.at ?? 0) > MINUTES[s] * 60_000 && t > quietUntil[s]) queueMicrotask(() => void refresh(s).catch(() => {}));
     }

@@ -1,9 +1,10 @@
 /**
- * The live links: Google Calendar, Garmin and Monzo. Three callers reach this, so it checks each itself and is deployed with "verify JWT" off:
+ * The live links: Google Calendar, Garmin, Monzo and the smart meter (Bright). Three callers reach this, so it checks each itself and is deployed with "verify JWT" off:
  *   the dashboard, signed in (am_i_signed_in);  the scheduler, every 15 minutes, with its own key;
  *   Google or Monzo sending the person back after sign-in, with a one-time code that was made here.
  * Keys and tokens are kept in private.links and never sent to the browser. See supabase/migrations.
  */
+import * as bright from './bright.ts';
 import * as garmin from './garmin.ts';
 import * as google from './google.ts';
 import * as monzo from './monzo.ts';
@@ -11,10 +12,12 @@ import { addDays, Refused, SignIn, type Ctx, type Json } from './shared.ts';
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(f: (r: Request) => Promise<Response>): void };
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
-type Service = 'google' | 'garmin' | 'monzo';
-const SERVICES: Service[] = ['google', 'garmin', 'monzo'];
+type Service = 'google' | 'garmin' | 'monzo' | 'bright';
+/** These two send the person to their own sign-in page. The others take a key or password on the Connections page. */
+const visits = (s: Service): s is 'google' | 'monzo' => s === 'google' || s === 'monzo';
+const SERVICES: Service[] = ['google', 'garmin', 'monzo', 'bright'];
 /** Minutes between automatic runs. */
-const EVERY: Record<Service, number> = { google: 14, garmin: 55, monzo: 29 };
+const EVERY: Record<Service, number> = { google: 14, garmin: 55, monzo: 29, bright: 55 };
 const APP = 'https://hush3649.github.io/life-dashboard/#connections';
 const URL_ = Deno.env.get('SUPABASE_URL')!, ADMIN = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const REDIRECT = `${URL_}/functions/v1/links/callback`;
@@ -40,7 +43,7 @@ const report = (which: Service, owner: string, s: Json) => rpc('link_write', { w
   id: `link:${which}`, kind: 'link-status', mirror: true,
   data: {
     service: which, step: s.step ?? 'signin', at: s.at ?? null, error: s.error ?? null, expires: s.expires ?? null,
-    info: which === 'google' ? { calendars: s.calendars ?? [], pushed: s.pushed ?? 0, canEdit: google.canEdit(s) } : which === 'garmin' ? { back: s.back ?? null, done: !!s.back && s.back <= s.goal, missed: Object.keys(s.odd ?? {}) } : { partial: !!s.partial },
+    info: which === 'google' ? { calendars: s.calendars ?? [], pushed: s.pushed ?? 0, canEdit: google.canEdit(s) } : which === 'garmin' ? { back: s.back ?? null, done: !!s.back && s.back <= s.goal, missed: Object.keys(s.odd ?? {}) } : which === 'bright' ? { back: s.back ?? null, done: !!s.readOn } : { partial: !!s.partial },
   },
 }] });
 type Work<T> = (ctx: Ctx) => Promise<T>;
@@ -73,9 +76,9 @@ const using = async <T>(which: Service, work: Work<T>, seconds = 60): Promise<{ 
   await report(which, owner, ctx.state);
   return out;
 };
-const NAMES: Record<Service, string> = { google: 'Google', garmin: 'Garmin', monzo: 'Monzo' };
+const NAMES: Record<Service, string> = { google: 'Google', garmin: 'Garmin', monzo: 'Monzo', bright: 'Bright' };
 const syncWork = (which: Service): Work<{ more: boolean }> => async ctx => {
-  const r = which === 'google' ? (await google.sync(ctx), { more: false }) : which === 'garmin' ? await garmin.sync(ctx) : await monzo.sync(ctx);
+  const r = which === 'google' ? (await google.sync(ctx), { more: false }) : which === 'garmin' ? await garmin.sync(ctx) : which === 'bright' ? await bright.sync(ctx) : await monzo.sync(ctx);
   if (which !== 'monzo') ctx.state.step = 'on';
   if (which === 'monzo' && ctx.state.step === 'on') ctx.state.expires = addDays(ctx.state.since, monzo.LASTS);
   if (ctx.state.step === 'on') ctx.state.at = Date.now();
@@ -145,15 +148,15 @@ const act = async (owner: string, b: Json): Promise<Response> => {
     return reply(await using(which, async ctx => {
       const old = ctx.secret;
       ctx.secret = { id, key };
-      if (which !== 'garmin') { ctx.state.step = 'signin'; return { url: signInUrl(which, ctx) }; }
+      if (visits(which)) { ctx.state.step = 'signin'; return { url: signInUrl(which, ctx) }; }
       // A key that does not work never replaces one that does. What was already read is remembered either way.
-      try { await garmin.exchange(ctx); } catch (e) { ctx.secret = old; if (old.key) throw new Error((e as Error).message); throw e; }
+      try { await (which === 'bright' ? bright.findMeters(ctx) : garmin.exchange(ctx)); } catch (e) { ctx.secret = old; if (old.key) throw new Error((e as Error).message); throw e; }
       ctx.state.step = 'on';
       ctx.state.expires = isDay(b.expires) ? b.expires : null;
       return { more: true };
     }));
   }
-  if (b.do === 'signin' && which !== 'garmin') return reply(await using(which, async ctx => ({ url: signInUrl(which, ctx) })));
+  if (b.do === 'signin' && visits(which)) return reply(await using(which, async ctx => ({ url: signInUrl(which, ctx) })));
   if (b.do === 'sync') return reply(await using(which, syncWork(which)));
   if (b.do === 'calendars' && which === 'google' && Array.isArray(b.ids) && b.ids.every((i: unknown) => str(i, 300))) return reply(await using(which, async ctx => { ctx.state.chosen = b.ids; return syncWork(which)(ctx); }));
   if (b.do === 'edit' && which === 'google' && isEdit(b.event)) return reply(await using(which, ctx => google.edit(ctx, b.event)));
