@@ -22,6 +22,7 @@ node tests/browser/fitness.mjs                  # fitness and sleep
 node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
+node tests/browser/departures.mjs               # departures, against pretend bus and train services
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/shelves.mjs                  # books, films and music, with the databases stood in for
 node tests/browser/links.mjs                    # connections, and what they bring in
@@ -39,6 +40,10 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
 
 TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
+
+## Departures
+
+`src/pages/departures` asks `supabase/functions/departures` (deploy with "verify JWT" on), only while someone is looking. Trains come from National Rail's free Live Departure Board on the Rail Data Marketplace; buses, and trams where it has them, from City of Edinburgh Council's free Bus Tracker API ([guide](https://www.edinburghtraveltracker.com/resources/docs/open_api_guide.pdf)). Each needs a key, typed into the page and kept in `private.connection_keys` as `national-rail` and `edinburgh-bus`. Both credits at the foot of the page are required. `stations.json` is cut down from [uk-railway-stations](https://github.com/davwheat/uk-railway-stations) and stays under the ODbL.
 
 ## Energy
 
@@ -115,4 +120,4 @@ Rules that keep it working:
 
 **Books, films and music.** The shelves sit inside Lists (`src/pages/lists/shelves`). One `media` record is one title, however many copies are owned: `formats` lists them and an empty list means not owned. `find.ts` asks Open Library, MusicBrainz with the Cover Art Archive, and Wikipedia, straight from the browser, with no keys and at most about one request a second. Only the words searched for are sent.
 
-Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `energy-day`, `review`, `priority`.
+Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `travel-stop`, `energy-day`, `review`, `priority`.
