@@ -30,6 +30,8 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
 
+TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
+
 ## The cat
 
 `src/creature`: `acts.ts` lists what it does, `Creature.tsx` moves it, `state.ts` holds stages, poses and coats. Its pictures are drawn by `node tools/cat/draw.mjs src/art/cat`; a new coat is an entry in `COATS` there and in `state.ts`. Mark anything it must never cover with `data-keep-clear`.

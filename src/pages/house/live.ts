@@ -7,7 +7,7 @@ import { signal } from '@preact/signals';
 import { emit } from '../../core/bus';
 import { session, syncAvailable } from '../../core/sync';
 import { toast } from '../../core/ui';
-import { demo, deviceOf, devices, link, patchDevice, setLink, takeDevices, takeRoutines, type Control, type Device, type Found, type Live, type Scene, type Value } from './data';
+import { active, demo, deviceOf, link, makerOf, patchDevice, setLink, takeDevices, takeRoutines, type Control, type Device, type Found, type Live, type Maker, type Scene, type Value } from './data';
 import { demoLive } from './demo';
 
 export type Why = 'key' | 'busy' | 'down' | 'gone' | 'no' | 'not-connected' | 'signed-out' | 'offline';
@@ -23,8 +23,16 @@ export const SAY: Record<Why, string> = {
   offline: 'You are offline, so the house cannot be reached.',
 };
 
+const TP: Partial<Record<Why, string>> = {
+  key: 'TP-Link has signed the dashboard out, so you need to sign in again.', busy: 'TP-Link says it has been asked too often. Leave it a few minutes, then refresh.',
+  down: 'TP-Link is not answering right now. Your plugs still work in the Kasa or Tapo app.', gone: 'That plug is no longer in your TP-Link account.', no: 'TP-Link or the plug refused that.', 'not-connected': 'TP-Link is not connected yet.',
+};
+export const sayWhy = (why: Why, maker: Maker) => (maker === 'tplink' && TP[why]) || SAY[why];
+
 export const live = signal<ReadonlyMap<string, Live>>(new Map());
 export const problem = signal<Why | null>(null);
+/** The same, for TP-Link. */
+export const plugProblem = signal<Why | null>(null);
 export const loading = signal(false);
 export const canReach = () => syncAvailable && !!session.value;
 
@@ -68,7 +76,9 @@ const read = async (ids: string[]) => {
       if (s.values) { next.set(s.id, { online: !!s.online, values: s.values }); readAt.set(s.id, Date.now()); } else if (s.error) next.delete(s.id);
     }
     live.value = next;
-    const stopped = states.find(s => s.error === 'busy' || s.error === 'key');
+    const bad = states.filter(s => s.error === 'busy' || s.error === 'key'), plug = bad.find(s => makerOf(s.id) === 'tplink');
+    if (plug) plugProblem.value = plug.error as Why;
+    const stopped = bad.find(s => makerOf(s.id) === 'tuya');
     if (stopped) throw new HouseProblem(stopped.error as Why, '');
   }
 };
@@ -76,11 +86,15 @@ const read = async (ids: string[]) => {
 let running: { job: Promise<void>; all: boolean } | null = null;
 const round = async (only: string[] | null, force: boolean) => {
   loading.value = true;
+  let trouble: Why | null = null;
   try {
+    if (force) plugProblem.value = null;
     if (force || (!only && Date.now() - listAt > LIST_FRESH)) {
-      const { devices: found } = await ask<{ devices: (Found & { online: boolean })[] }>({ do: 'devices' });
+      const { devices: found, missed = [] } = await ask<{ devices: (Found & { online: boolean })[]; missed?: { service: Maker; why: Why }[] }>({ do: 'devices' });
       if (demo.peek()) return;
-      takeDevices(found);
+      takeDevices(found, missed.map(m => m.service));
+      trouble = missed.find(m => m.service === 'tuya')?.why ?? null;
+      plugProblem.value = missed.find(m => m.service === 'tplink')?.why ?? null;
       listAt = Date.now();
       // Things that are switched off at the wall have nothing to tell, so they are not asked.
       const next = new Map(live.peek());
@@ -90,17 +104,17 @@ const round = async (only: string[] | null, force: boolean) => {
       }
       live.value = next;
     }
-    const due = devices().filter(d => !d.hidden && (!only || only.includes(d.device)) && (Date.now() - (readAt.get(d.device) ?? 0) > FRESH || (force && live.peek().get(d.device)?.online !== false)));
+    const due = active().filter(d => !d.hidden && (!only || only.includes(d.device)) && (Date.now() - (readAt.get(d.device) ?? 0) > FRESH || (force && live.peek().get(d.device)?.online !== false)));
     await read(due.map(d => d.device));
-    problem.value = null;
+    problem.value = trouble;
   } catch (e) {
     problem.value = whyOf(e);
-    if (problem.value === 'not-connected') setLink({ tuya: false });
+    if (problem.value === 'not-connected') setLink({ tuya: false, tplink: false });
   } finally { loading.value = false; }
 };
 /** Brings the page up to date. Without `force` it only asks about things not looked at in the last minute. */
 export const refresh = (o: { only?: string[]; force?: boolean } = {}): Promise<void> => {
-  if (demo.peek() || !link().tuya || !canReach()) return Promise.resolve();
+  if (demo.peek() || !(link().tuya || link().tplink) || !canReach()) return Promise.resolve();
   const all = !o.only;
   if (running?.all || (running && !all)) return running.job;
   const mine = { all, job: (running?.job ?? Promise.resolve()).then(() => round(o.only ?? null, !!o.force)).finally(() => { if (running === mine) running = null; }) };
@@ -118,7 +132,7 @@ const change = async (id: string, values: Record<string, Value>) => {
   if (demo.peek()) return;
   try { await ask({ do: 'set', id, values }); } catch (e) {
     if (old && told.get(id) === turn) setLive(id, old);
-    if (['key', 'busy', 'not-connected'].includes(whyOf(e))) problem.value = whyOf(e);
+    if (['key', 'busy', 'not-connected'].includes(whyOf(e))) (makerOf(id) === 'tplink' ? plugProblem : problem).value = whyOf(e);
     throw e;
   }
   // A device can accept an order and still not do it, so look again shortly.
@@ -127,22 +141,22 @@ const change = async (id: string, values: Record<string, Value>) => {
 };
 export const control = async (d: Device, values: Record<string, Value>) => {
   try { await change(d.device, values); } catch (e) {
-    toast(`${d.name} did not change. ${SAY[whyOf(e)]}`);
+    toast(`${d.name} did not change. ${sayWhy(whyOf(e), makerOf(d.device))}`);
   }
 };
 /** Several things at once. Says plainly which ones did not follow. */
 export const controlMany = async (steps: { d: Device; values: Record<string, Value> }[], done: string) => {
   const missed: string[] = [];
-  let why: Why | null = null;
+  let why = '';
   const queue = [...steps];
   await Promise.all([0, 1, 2, 3].map(async () => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       if (live.peek().get(s.d.device)?.online === false) { missed.push(`${s.d.name} (offline)`); continue; }
-      try { await change(s.d.device, s.values); } catch (e) { why = whyOf(e); missed.push(s.d.name); }
+      try { await change(s.d.device, s.values); } catch (e) { why = sayWhy(whyOf(e), makerOf(s.d.device)); missed.push(s.d.name); }
     }
   }));
   if (!missed.length) toast(done);
-  else toast(`Not changed: ${missed.slice(0, 4).join(', ')}${missed.length > 4 ? ` and ${missed.length - 4} more` : ''}.${why ? ` ${SAY[why as Why]}` : ''}`);
+  else toast(`Not changed: ${missed.slice(0, 4).join(', ')}${missed.length > 4 ? ` and ${missed.length - 4} more` : ''}.${why ? ` ${why}` : ''}`);
   return missed.length === 0;
 };
 export const runScene = async (s: Scene) => {
@@ -161,10 +175,21 @@ export const connect = async (service: 'tuya' | 'alexa', key: string) => {
   setLink({ [service]: true });
   if (service === 'alexa') await findRoutines(); else { problem.value = null; listAt = 0; void refresh({ force: true }); }
 };
+/** The password is passed straight on to TP-Link and kept nowhere. Says which app wants a code, if one does. */
+export const connectPlugs = async (who: { email: string; password: string; code?: string; app?: string }): Promise<string | null> => {
+  const r = await ask<{ need?: string; app?: string }>({ do: 'connect', service: 'tplink', ...who });
+  if (r.need) return r.app ?? 'kasa';
+  if (demo.peek()) stopDemo();
+  setLink({ tplink: true });
+  plugProblem.value = null;
+  void refresh({ force: true });
+  return null;
+};
 /** The server forgets the key. Names, stars and scenes stay, for next time. */
-export const disconnect = async (service: 'tuya' | 'alexa') => {
+export const disconnect = async (service: 'tuya' | 'alexa' | 'tplink') => {
   await ask({ do: 'disconnect', service });
   setLink({ [service]: false });
+  if (service === 'tplink') plugProblem.value = null;
   if (service === 'tuya') { live.value = new Map(); readAt.clear(); problem.value = null; }
 };
 const ALEXA: Partial<Record<Why, string>> = { key: 'Voice Monkey no longer accepts the saved token.', gone: 'That routine is no longer in Voice Monkey.', down: 'Voice Monkey is not answering right now.', no: 'Voice Monkey refused that.', 'not-connected': 'Alexa is not connected.' };

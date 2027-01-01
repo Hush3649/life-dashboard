@@ -6,12 +6,12 @@ import { clearFocus, go, route } from '../../core/nav';
 import { syncAvailable } from '../../core/sync';
 import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
 import {
-  allSwitches, asksFirst, byRoom, choiceOf, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, isLight, isOn, keepsOnline, labelOf, levelOf, link, patchDevice, readingsOf, readOnly, recordId,
-  litIn, removeScene, roomKind, routines, slotsIn, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
+  active, allSwitches, asksFirst, byRoom, choiceOf, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, isLight, isOn, keepsOnline, labelOf, levelOf, link, makerOf, patchDevice, readingsOf, readOnly, recordId,
+  litIn, removeScene, roomKind, roomNames, routines, slotsIn, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
 } from './data';
 import { HOUSE, iconOf } from './icons';
 import { RoomArt } from './RoomArt';
-import { canReach, control, controlMany, live, loading, problem, refresh, runScene, pressRoutine, SAY, startDemo, stopDemo } from './live';
+import { canReach, control, controlMany, live, loading, plugProblem, problem, refresh, runScene, pressRoutine, SAY, sayWhy, startDemo, stopDemo } from './live';
 import { Setup } from './setup';
 
 /** Moves freely under the finger and sends once, on letting go. */
@@ -100,7 +100,7 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
       <p class="hs-where muted"><Icon of={iconOf(d)} size={18} />{[d.room, d.home, statusOf(d, s)].filter(Boolean).join(', ')}</p>
       {s && !s.online && <p class="notice">This is switched off at the wall or has lost its Wi-Fi, so it cannot be controlled.</p>}
       {readOnly(d) && <p class="notice">Locks can be looked at here but not worked. Use the Smart Life app for that.</p>}
-      {d.controls?.length === 0 && <p class="notice">This device does not say what it can do, so it can only be worked from the Smart Life app.</p>}
+      {d.controls?.length === 0 && <p class="notice">This device does not say what it can do, so it can only be worked from the {makerOf(d.device) === 'tplink' ? 'Kasa or Tapo' : 'Smart Life'} app.</p>}
       {facts.length > 0 && <dl class="hs-facts">{facts.map(f => <div key={f.code} class={warns(f.text) ? 'alert' : ''}><dt>{f.label}</dt><dd>{f.text}</dd></div>)}</dl>}
       <div class="hs-rows">
         {sw.map(c => <ControlRow key={c.code} d={d} c={sw.length === 1 ? { ...c, name: 'Power' } : c} v={v[c.code]} off={off} />)}
@@ -113,6 +113,8 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
         {usual.map(c => <ControlRow key={c.code} d={d} c={c} v={v[c.code]} off={off} />)}
         {more.length > 0 && <details><summary>More settings</summary><div class="hs-rows">{more.map(c => <ControlRow key={c.code} d={d} c={c} v={v[c.code]} off={off} />)}</div></details>}
       </div>
+      {makerOf(d.device) === 'tplink' && <Field label="Room" hint="Pick one of your rooms or type a new one"><input list="hs-room-names" maxLength={40} value={d.room} onChange={e => patchDevice(d.device, { place: e.currentTarget.value.trim() })} /></Field>}
+      <datalist id="hs-room-names">{roomNames().map(r => <option key={r} value={r} />)}</datalist>
       <Toggle label="Favourite" hint="Shown first, and on the home page" on={d.star} set={star => patchDevice(d.device, { star })} />
     </Dialog>
   );
@@ -121,7 +123,7 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
 const SceneEditor = ({ row, close }: { row: SceneRow | null; close: () => void }) => {
   const [name, setName] = useState(row?.data.name ?? '');
   const [steps, setSteps] = useState(() => new Map((row?.data.steps ?? []).map(s => [s.device, s.values])));
-  const rooms = byRoom(devices()).map(r => ({ name: r.name, list: r.list.flatMap(targetsIn) })).filter(r => r.list.length);
+  const rooms = byRoom(active()).map(r => ({ name: r.name, list: r.list.flatMap(targetsIn) })).filter(r => r.list.length);
   const codesOf = (t: Target) => [...t.switches, t.cover, t.level].flatMap(c => (c ? [c.code] : []));
   /** Changes one target and leaves the other sockets of the same lead alone. */
   const withTarget = (m: Map<string, Record<string, Value>>, t: Target, v: Record<string, Value> | null) => {
@@ -189,7 +191,7 @@ const Page = () => {
     const back = () => { if (!document.hidden) void refresh(); };
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
-  }, [l.tuya, reach]);
+  }, [l.tuya, l.tplink, reach]);
   useEffect(() => {
     if (!focus) return;
     clearFocus();
@@ -197,9 +199,9 @@ const Page = () => {
     if (d) { if (demo.peek()) stopDemo(); setOpen(d.data.device); }
   }, [focus]);
 
-  const all = devices(), shown = all.filter(d => !d.hidden), hidden = all.filter(d => d.hidden), rooms = byRoom(shown);
+  const all = active(), shown = all.filter(d => !d.hidden), hidden = all.filter(d => d.hidden), rooms = byRoom(shown);
   const lit = lightsOn(shown).length, lamps = shown.filter(isLight).length;
-  const connected = l.tuya || isDemo;
+  const joined = l.tuya || !!l.tplink, connected = joined || isDemo;
   const sceneMenu = (s: SceneRow): MenuItem[] => [{ label: 'Edit', run: () => setEdit({ row: s }) }, { label: 'Delete', danger: true, run: () => { removeScene(s.id); if (!isDemo) toastDeleted(s.data.name, s.id); } }];
   const menu = (d: Device): MenuItem[] => [
     { label: 'Open', run: () => setOpen(d.device) },
@@ -211,16 +213,18 @@ const Page = () => {
     <>
       <PageHead title="Smart home">
         {connected && lit > 0 && <button type="button" class="btn" onClick={() => lightsOff(shown, 'All')}>All lights off</button>}
-        {l.tuya && !isDemo && <button type="button" class="btn" disabled={loading.value || !reach} onClick={() => void refresh({ force: true })}>{loading.value ? 'Refreshing' : 'Refresh'}</button>}
+        {joined && !isDemo && <button type="button" class="btn" disabled={loading.value || !reach} onClick={() => void refresh({ force: true })}>{loading.value ? 'Refreshing' : 'Refresh'}</button>}
         <button type="button" class="btn" onClick={() => setSetup(true)}><Icon of="gear" size={14} />Connections</button>
       </PageHead>
       {connected && lamps > 0 && live.value.size > 0 && <p class="hs-sum">{lit ? `${lit} ${lit === 1 ? 'light' : 'lights'} on` : 'Every light is off'}</p>}
       {isDemo && <div class="notice hs-bar"><span>This is a pretend house to try out. Nothing here is real or saved.</span><button type="button" class="btn" onClick={() => { setOpen(null); stopDemo(); }}>Close the example</button></div>}
-      {!isDemo && l.tuya && !reach && <p class="notice">{syncAvailable ? SAY.offline : SAY['signed-out']} This is the last list of devices.</p>}
+      {!isDemo && joined && !reach && <p class="notice">{syncAvailable ? SAY.offline : SAY['signed-out']} This is the last list of devices.</p>}
       {!isDemo && l.tuya && reach && problem.value && <div class="notice hs-bar" role="alert"><span>{SAY[problem.value]}</span>{problem.value === 'key' && <button type="button" class="btn primary" onClick={() => setSetup(true)}>Enter a new key</button>}</div>}
 
+      {!isDemo && l.tplink && reach && plugProblem.value && <div class="notice hs-bar" role="alert"><span>{sayWhy(plugProblem.value, 'tplink')}</span>{plugProblem.value === 'key' && <button type="button" class="btn primary" onClick={() => setSetup(true)}>Sign in again</button>}</div>}
+
       {!connected && (
-        <Empty title={all.length ? 'Smart Life is disconnected' : 'Your home, from here'}>
+        <Empty title={devices().length ? 'Smart Life is disconnected' : 'Your home, from here'}>
           <p>Connect Smart Life once and every light, plug and sensor in it appears here, sorted by room.</p>
           <div class="buttons"><button type="button" class="btn primary" onClick={() => setSetup(true)}>Connect Smart Life</button><button type="button" class="btn" onClick={startDemo}>Try an example house</button></div>
         </Empty>
@@ -242,7 +246,7 @@ const Page = () => {
       {connected && rooms.length > 0 && (
         <div class={`hs-rooms ${rooms.length === 1 ? 'one' : ''}`}>{rooms.map(r => <RoomView key={r.name} name={r.name} list={r.list} open={setOpen} menu={(e, d) => openMenu(e, menu(d), d.name)} />)}</div>
       )}
-      {l.tuya && !isDemo && !all.length && !loading.value && !problem.value && <Empty title="No devices found"><p>Your Smart Life account answered, but it has no devices in it.</p></Empty>}
+      {joined && !isDemo && !all.length && !loading.value && !problem.value && !plugProblem.value && <Empty title="No devices found"><p>Your account answered, but it has no devices in it that can be shown here.</p></Empty>}
       {connected && !all.length && loading.value && <p class="muted">Looking for your devices.</p>}
       {connected && hidden.length > 0 && (
         <details class="done-list"><summary>Hidden ({hidden.length})</summary><ul class="lines">{hidden.map(d => <li class="line" key={d.device}><span>{d.name}</span><button type="button" class="link" onClick={() => patchDevice(d.device, { hidden: false })}>Show again</button></li>)}</ul></details>
@@ -257,9 +261,9 @@ const Page = () => {
 /** Favourites only, so opening the home page asks the house about a handful of things, not all of them. */
 const Widget = () => {
   const l = link(), reach = canReach();
-  const stars = savedDevices.all.map(r => r.data).filter(d => d.star && !d.gone && !d.hidden).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8);
+  const stars = active().filter(d => d.star && !d.hidden).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8);
   const ids = stars.map(d => d.device).join(' ');
-  const ready = l.tuya && !demo.value && stars.length > 0;
+  const ready = (l.tuya || l.tplink) && !demo.value && stars.length > 0;
   useEffect(() => { if (ready && reach) void refresh({ only: ids.split(' ') }); }, [ready, reach, ids]);
   if (!ready) return null;
   return (
@@ -271,7 +275,7 @@ const Widget = () => {
 };
 
 export default definePage({
-  id: 'house', title: 'Smart home', icon: HOUSE, group: 'home', position: 1, keywords: 'lights plugs smart life tuya alexa routines scenes heating curtains devices', component: Page, widget: Widget,
+  id: 'house', title: 'Smart home', icon: HOUSE, group: 'home', position: 1, keywords: 'lights plugs smart life tuya tp-link kasa tapo alexa routines scenes heating curtains devices', component: Page, widget: Widget,
   kinds: {
     'house-device': { label: 'Device', title: (d: Device) => (d.gone ? '' : d.name), text: (d: Device) => `${d.room} ${d.type}` },
     'house-scene': { label: 'Scene', title: (d: Scene) => d.name },
