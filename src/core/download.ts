@@ -1,5 +1,5 @@
-/** Saves text as a file. Inside a claude.ai preview the page has to ask its host to do it. */
-export const saveFile = async (name: string, text: string, type = 'text/plain'): Promise<void> => {
+/** Saves text or a Blob as a file. Inside a claude.ai preview the page has to ask its host to do it. */
+export const saveFile = async (name: string, text: string | Blob, type = 'text/plain'): Promise<void> => {
   const host = (window as any).claude;
   if (host?.use) {
     const d = await host.use('downloads');
