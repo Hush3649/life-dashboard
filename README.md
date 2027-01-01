@@ -24,6 +24,7 @@ node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
 node tests/browser/mind.mjs                     # notes, lists and bookmarks
 node tests/browser/links.mjs                    # connections, and what they bring in
+node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
 node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
 node tests/browser/review.mjs                   # the weekly review
@@ -36,6 +37,10 @@ supabase/tests/run.sh                           # database rules, in a throwaway
 `src/pages/house` asks the server function `supabase/functions/smart-home`, which talks to Smart Life (Tuya's personal key) and Alexa routines (Voice Monkey). Deploy the function with "verify JWT" on. The keys are pasted into the page once, checked, and kept in `private.connection_keys`, which no browser can read. The Smart Life key is a trial service: if it ends, only this page is affected.
 
 TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phone apps do it (`tplink.ts`). TP-Link does not support this, so it may stop. The function needs a row in `private.connection_keys` called `tplink-apps`, `{"kasa":[id,secret],"tapo":[id,secret]}`, which must not go in the repository; without it this part is off. The password is used once and not kept.
+
+## Weather and morning briefing
+
+Two home page cards with no page of their own, listed in `src/pages/home/builtin.ts`. `src/weather` gets the forecast from Open-Meteo (free for personal use, no key, credit link required) straight from the browser; only the chosen town's position is sent, and the last forecast is kept on the device. `src/briefing` reads everything from other pages' `dates`. A calendar event counts as a shift when it was added from the card or its title says so (`soundsLikeShift`).
 
 ## Quick capture
 

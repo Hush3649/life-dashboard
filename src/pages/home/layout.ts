@@ -77,5 +77,7 @@ export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly Hom
 /** Saved cards that still exist, then the ones that come with the app and were not taken off. */
 export const spotsNow = (saved: readonly HomeSpot[], off: readonly string[], known: (id: string) => boolean, standard: readonly string[]): HomeSpot[] => {
   const kept = saved.filter((s, i) => known(s.id) && saved.findIndex(x => x.id === s.id) === i);
-  return [...kept, ...standard.filter(id => !off.includes(id) && !kept.some(s => s.id === id)).map(id => ({ id }))];
+  const fresh = standard.filter(id => !off.includes(id) && !kept.some(s => s.id === id)).map(id => ({ id }));
+  // The home page's own cards start at the top, even on a page that was arranged before they existed.
+  return [...fresh.filter(s => s.id.startsWith('own:')), ...kept, ...fresh.filter(s => !s.id.startsWith('own:'))];
 };
