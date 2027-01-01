@@ -5,8 +5,8 @@ import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { addDays, daysBetween, fmtFull, fmtShort, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
-import { addNotTodo, addSlip, lastBadge, nextBadge, notTodos, slipsOf, sortedNotTodos, streakOf, sweepNotTodos, type NotTodo } from './data';
+import { CardName, confirmBox, Dialog, Empty, Field, openMenu, PageHead, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { addNotTodo, addSlip, lastBadge, nextBadge, notTodos, slips, slipsOf, sortedNotTodos, streakOf, sweepNotTodos, type NotTodo } from './data';
 import './style.css';
 
 const icon = 'ban';
@@ -38,6 +38,20 @@ const EarlierSlip = ({ rec, close }: { rec: Rec<NotTodo>; close: () => void }) =
     </Dialog>
   );
 };
+/** Every slip so far, for putting right one logged by mistake or on the wrong day. */
+const Slips = ({ rec, add, close }: { rec: Rec<NotTodo>; add: () => void; close: () => void }) => {
+  const t = today.value, list = slips.all.filter(s => s.data.habit === rec.id).sort((a, b) => b.data.day.localeCompare(a.data.day));
+  return (
+    <Dialog title={`Slips: ${rec.data.title}`} onClose={close}>
+      <ul class="lines">{list.map(s => (
+        <li class="line" key={s.id}><input type="date" aria-label={`Slipped on ${fmtFull(s.data.day)}`} required min={rec.data.start} max={t} value={s.data.day} onChange={e => { const day = e.currentTarget.value; if (day && day >= rec.data.start && day <= t) slips.patch(s.id, { day }); else e.currentTarget.value = s.data.day; }} />
+          <button type="button" class="icon-btn" aria-label={`Delete the slip on ${fmtFull(s.data.day)}`} title="Delete" onClick={() => { slips.remove(s.id); toastDeleted('Slip', s.id); }}><Icon of="trash" size={14} /></button></li>
+      ))}</ul>
+      <p class="muted">{list.length ? 'Changing or deleting one works your streak out again.' : 'No slips logged.'}</p>
+      <footer><button type="button" class="btn" onClick={add}>Add one</button><button type="button" class="btn primary" onClick={close}>Done</button></footer>
+    </Dialog>
+  );
+};
 const askSlip = async (r: Rec<NotTodo>) => {
   const { days, best } = streakOf(r, today.peek());
   if (await confirmBox({ title: `Did you slip on "${r.data.title}"?`, body: `${days ? `Your ${plural(days)} clean ${days === 1 ? 'goes' : 'go'} back to zero.` : 'Your count stays at zero.'} Your best streak of ${plural(best)} is kept.`, yes: 'Yes, I slipped', danger: true })) addSlip(r);
@@ -58,12 +72,13 @@ const Grid = ({ r, t }: { r: Rec<NotTodo>; t: Day }) => {
     </div>
   );
 };
-const Row = ({ r, edit, earlier, flash, sortable }: { r: Rec<NotTodo>; edit: () => void; earlier: () => void; flash: boolean; sortable: boolean }) => {
+const Row = ({ r, edit, earlier, look, flash, sortable }: { r: Rec<NotTodo>; edit: () => void; earlier: () => void; look: () => void; flash: boolean; sortable: boolean }) => {
   const t = today.value, { days, best, since } = streakOf(r, t), next = nextBadge(days), prev = lastBadge(days);
   const on = Math.floor(((days - prev) / (next - prev)) * 10);
   const items: MenuItem[] = [
     { label: 'Edit', run: edit },
     { label: 'I slipped on another day', run: earlier },
+    { label: 'Change my slips', off: !slipsOf(r.id).length, run: look },
     { label: 'Delete', danger: true, run: () => { notTodos.remove(r.id); toastDeleted('Not-to-do', r.id); } },
   ];
   return (
@@ -83,7 +98,7 @@ const Row = ({ r, edit, earlier, flash, sortable }: { r: Rec<NotTodo>; edit: () 
 
 const Page = () => {
   const [editing, setEditing] = useState<string | 'new' | null>(null);
-  const [earlier, setEarlier] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<string | null>(null), [looking, setLooking] = useState<string | null>(null);
   const [flash, setFlash] = useState('');
   const list = sortedNotTodos();
   const focus = route.value.focus;
@@ -98,15 +113,17 @@ const Page = () => {
   }, [focus]);
   const ref = useSortable((id, _l, i) => patchMany(reorder(sortedNotTodos(), id, i)));
   const rec = editing && editing !== 'new' ? notTodos.get(editing) : undefined;
+  const looked = looking ? notTodos.get(looking) : undefined;
   const slipping = earlier ? notTodos.get(earlier) : undefined;
   return (
     <>
       <PageHead title="Not to do"><button type="button" class="btn primary" onClick={() => setEditing('new')}><Icon of="plus" size={12} />Something to stop</button></PageHead>
-      <ul class="habits" ref={ref} data-sort-list="not-todo">{list.map(r => <Row key={r.id} r={r} edit={() => setEditing(r.id)} earlier={() => setEarlier(r.id)} flash={flash === r.id} sortable={list.length > 1} />)}</ul>
+      <ul class="habits" ref={ref} data-sort-list="not-todo">{list.map(r => <Row key={r.id} r={r} edit={() => setEditing(r.id)} earlier={() => setEarlier(r.id)} look={() => setLooking(r.id)} flash={flash === r.id} sortable={list.length > 1} />)}</ul>
       {list.length > 0 && <p class="legend"><span><i class="k-day clean" />Clean day</span><span><i class="k-day slip" />Slipped</span></p>}
       {!list.length && <Empty title="Nothing to stop yet"><p>Name something you want to do less of. It counts the clean days for you.</p></Empty>}
       {(editing === 'new' || rec) && <Editor key={editing} rec={rec} close={() => setEditing(null)} />}
       {slipping && <EarlierSlip key={slipping.id} rec={slipping} close={() => setEarlier(null)} />}
+      {looked && <Slips rec={looked} add={() => { setLooking(null); setEarlier(looked.id); }} close={() => setLooking(null)} />}
     </>
   );
 };
@@ -115,7 +132,7 @@ const Widget = () => {
   if (!list.length) return null;
   return (
     <section class="card mini">
-      <h2>Clean days</h2>
+      <h2><CardName>Clean days</CardName></h2>
       <ul>{list.slice(0, 5).map(r => <li key={r.id}><button type="button" onClick={() => go('not-todo', r.id)}><span>{r.data.title}</span><b>{streakOf(r, t).days}</b></button></li>)}</ul>
     </section>
   );

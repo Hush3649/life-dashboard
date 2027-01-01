@@ -6,12 +6,12 @@ import { demoDevices, demoScenes } from './demo';
 
 export type Value = boolean | number | string;
 /** One thing a device can do or report, as the device itself describes it. */
-export interface Control { code: string; name: string; type: 'bool' | 'enum' | 'value' | 'string'; write: boolean; min?: number; max?: number; step?: number; scale?: number; unit?: string; range?: string[] }
+export interface Control { code: string; name: string; type: 'bool' | 'enum' | 'value' | 'string'; write: boolean; min?: number; max?: number; step?: number; scale?: number; unit?: string; range?: string[]; /** What the device calls it, once it has been renamed. */ first?: string }
 /** What is kept: names and abilities. Whether something is on is always asked for afresh, never kept. */
-export interface Device { device: string; name: string; room: string; home: string; category: string; type: string; controls: Control[] | null; star: boolean; hidden: boolean; gone: boolean; /** The room the person chose, for a service that has none. */ place?: string }
+export interface Device { device: string; name: string; room: string; home: string; category: string; type: string; controls: Control[] | null; star: boolean; hidden: boolean; gone: boolean; /** The room the person chose instead. */ place?: string; /** Their own name for it, and for its sockets and settings by code. */ called?: string; labels?: Record<string, string>; /** The name the service has for it, once `called` is shown instead. */ first?: string }
 export interface Step { device: string; values: Record<string, Value> }
 export interface Scene { name: string; steps: Step[] }
-export interface Routine { name: string; routine: string }
+export interface Routine { name: string; routine: string; /** The person's own name for it. */ called?: string }
 /** Which services have been connected. The keys themselves are only on the server. */
 export interface Link { tuya: boolean; alexa: boolean; tplink?: boolean }
 export type Maker = 'tuya' | 'tplink';
@@ -19,6 +19,8 @@ export const makerOf = (id: string): Maker => (/^tp-[kt]:/.test(id) ? 'tplink' :
 
 export const savedDevices = collection<Device>('house-device');
 export const savedScenes = collection<Scene>('house-scene');
+/** Puts everything in one room under another name, hidden things included. */
+export const renameRoom = (from: Pick<Device, 'room' | 'home'>, to: string) => { for (const d of devices()) if (d.room === from.room && d.home === from.home) patchDevice(d.device, { place: to }); };
 export const routines = collection<Routine>('house-routine');
 const links = collection<Link>('house-link');
 export const link = (): Link => { links.all; return links.get('house-link')?.data ?? { tuya: false, alexa: false }; };
@@ -30,7 +32,12 @@ export const setLink = (p: Partial<Link>) => {
 /** A pretend house to look round before connecting. Nothing in it is ever saved. */
 export const demo = signal(false);
 
-export const devices = (): Device[] => (demo.value ? demoDevices.value : savedDevices.all.map(r => (r.data.place ? { ...r.data, room: r.data.place } : r.data))).filter(d => !d.gone);
+/** The service's names and rooms are kept as they came, because each refresh writes them again. Names given here go on top. */
+const asNamed = (d: Device): Device => (d.place || d.called || d.labels ? {
+  ...d, room: d.place || d.room, name: d.called || d.name, first: d.name,
+  controls: d.labels && d.controls ? d.controls.map(c => (d.labels![c.code] ? { ...c, name: d.labels![c.code], first: labelOf(c) } : c)) : d.controls,
+} : d);
+export const devices = (): Device[] => (demo.value ? demoDevices.value : savedDevices.all.map(r => r.data)).filter(d => !d.gone).map(asNamed);
 /** The devices of the services that are connected now. */
 export const active = (): Device[] => devices().filter(d => demo.value || link()[makerOf(d.device)]);
 export const roomNames = () => [...new Set(devices().map(d => d.room).filter(Boolean))].sort();
@@ -69,7 +76,7 @@ export const takeDevices = (found: readonly Found[], missed: readonly Maker[] = 
 export const takeRoutines = (found: readonly { id: string; name: string }[]) => {
   const old = new Map(routines.all.map(r => [r.data.routine, r] as [string, Rec<Routine>]));
   for (const f of found) {
-    if (old.get(f.id)?.data.name !== f.name) put<Routine>('house-routine', `routine:${f.id}`, { name: f.name, routine: f.id });
+    if (old.get(f.id)?.data.name !== f.name) put<Routine>('house-routine', `routine:${f.id}`, { ...old.get(f.id)?.data, name: f.name, routine: f.id });
     old.delete(f.id);
   }
   purge(...[...old.values()].map(r => r.id));
@@ -100,6 +107,7 @@ const ENGLISH: [RegExp, string][] = [
 const CHINESE = /\p{Script=Han}/u;
 /** A name the person gave always wins. */
 export const labelOf = (c: Control): string => {
+  if (c.first) return c.name;
   if (!CHINESE.test(c.name) && c.name !== c.code) return c.name.trim();
   for (const [re, text] of ENGLISH) { const m = re.exec(c.code); if (m) return text.replace('$1', m[1] ?? ''); }
   return words(c.code);
@@ -109,8 +117,8 @@ const CHOICES: Record<string, Record<string, string>> = {
   light_mode: { relay: 'On with the socket', pos: 'On when the socket is off', none: 'Always off', on: 'Always on' },
 };
 export const choiceOf = (c: Control, v: string) => CHOICES[c.code]?.[v] ?? words(v);
-/** Turning this off could cut the connection that would be needed to turn it on again. */
-export const keepsOnline = (d: Device, c: Control) => /\b(internet|router|wi-?fi|broadband|modem|hub|mesh|bridge)\b/i.test(switchesOf(d).length > 1 ? labelOf(c) : `${d.name} ${labelOf(c)}`);
+/** Renaming something never switches this warning off, so the first name counts too. Turning this off could cut the connection that would be needed to turn it on again. */
+export const keepsOnline = (d: Device, c: Control) => /\b(internet|router|wi-?fi|broadband|modem|hub|mesh|bridge)\b/i.test(`${c.first ?? ''} ${labelOf(c)} ${switchesOf(d).length > 1 ? '' : `${d.first ?? ''} ${d.name}`}`);
 
 const writable = (d: Device) => (readOnly(d) ? [] : (d.controls ?? []).filter(c => c.write));
 /** The on and off switches: one for most things, several for a multi-way switch or strip. */

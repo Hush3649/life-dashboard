@@ -24,9 +24,9 @@ export const App = () => {
   const [more, setMore] = useState(false);
   const page = getPage(route.value.page) ?? getPage('home')!;
   useEffect(() => {
-    document.title = `${page.title} · Life`;
     document.querySelector('main')?.scrollTo(0, 0);
   }, [page.id]);
+  useEffect(() => { document.title = `${page.title} · Life`; }, [page.title]);
   if (gate.value === 'sign-in') return <><SignIn /><Overlays /></>;
   const Page = page.component;
   return (

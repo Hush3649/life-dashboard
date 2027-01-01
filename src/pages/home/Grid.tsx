@@ -7,7 +7,7 @@ import { go } from '../../core/nav';
 import { usePicture } from '../../core/pictures';
 import { setting, type HomeSpot } from '../../core/settings';
 import { revision } from '../../core/store';
-import { openMenu, toast, type MenuItem } from '../../core/ui';
+import { InCard, openMenu, renameNamed, toast, type MenuItem } from '../../core/ui';
 import { pictureItems } from '../../shell/Pictures';
 import { arranging, cardInfo, choosingCards, emptyCards, removeCard, resizeCard, saveSpots, sizeOf, spots, type CardInfo } from './cards';
 import { arrange, columnsFor, GAP, heightOf, nearest, nudge, spotsFrom, type Box, type Way } from './layout';
@@ -21,10 +21,11 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
   const size = Math.min(sizeOf(spot), 3);
   const menu = (e: MouseEvent) => {
     if ((e.target as Element).closest('a[href], input, textarea, select, iframe, dialog, [contenteditable]') || String(getSelection())) return;
-    const cols = api.cols(), moves: MenuItem[] = WAYS.filter(([w]) => api.can(info.id, w)).map(([w, label]) => ({ label, run: () => api.move(info.id, w) }));
+    const slot = e.currentTarget as Element, cols = api.cols(), moves: MenuItem[] = WAYS.filter(([w]) => api.can(info.id, w)).map(([w, label]) => ({ label, run: () => api.move(info.id, w) }));
     openMenu(e, [
       ...(info.page ? [{ label: `Open ${info.remove ? 'its page' : info.title}`, icon: 'arrow-up-right', run: () => go(info.page!) }] : []),
       ...pictureItems(key, info.photo).map((m, i) => ({ ...m, line: !i && !!info.page })),
+      ...(slot.querySelector('[data-card-name]') ? [renameNamed(`card:${info.id}`, info.first ?? info.title, { title: 'Rename this card', line: true })] : []),
       ...(cols > 1 ? [{ label: 'Width', icon: 'maximize', line: true, children: SIZES.slice(0, cols).map((label, i) => ({ label, off: size === i + 1, run: () => resizeCard(info.id, i + 1) })) }] : []),
       ...(moves.length ? [{ label: 'Move', icon: 'grip', line: cols === 1, children: moves }] : []),
       { label: 'Arrange cards', icon: 'layout-grid', line: true, run: () => { arranging.value = true; } },
@@ -34,7 +35,7 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
   };
   return (
     <div class="slot" data-card={info.id} style={{ '--photo': url ? `url("${url}")` : 'none' }} onContextMenu={menu}>
-      {info.draw(!!spot.mine)}
+      <InCard.Provider value={info.id}>{info.draw(!!spot.mine)}</InCard.Provider>
       {arranging.value && <div class="slot-tools" role="toolbar" aria-label={info.title}>
         <button type="button" class="icon-btn" data-grip aria-label={`Move ${info.title}`} title="Drag to move, or Alt and the arrow keys"><Icon of="grip" size={18} /></button>
         <button type="button" class="icon-btn wide-only" data-no-drag aria-label={`Width of ${info.title}: ${SIZES[size - 1].toLowerCase()}`} title="Width" onClick={() => resizeCard(info.id, size >= Math.min(3, api.cols()) ? 1 : size + 1)}><Icon of="maximize" size={18} /></button>

@@ -1,17 +1,18 @@
 import { useState } from 'preact/hooks';
 import { addDays, daysBetween, fmtFull, fmtMonth, fmtShort, monthStart, today } from '../../core/dates';
-import { Field, openMenu, RepeatField, Segmented, toast, toastDeleted } from '../../core/ui';
+import { Field, openMenu, RepeatField, Segmented, toast, toastDeleted, renameItem } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
 import { active, cycleName, yearly } from '../subscriptions/data';
-import { fin, planned, payPlan, scenarios, setFin, type Planned } from './data';
+import { fin, planned, payPlan, scenarios, setFin, type Planned, type Scenario } from './data';
 import { everyday, forecast, NOTHING } from './sums';
 import { money, pounds, signed, type Pence } from './money';
 import { payDates, payMonths } from './pay';
-import { Amount, Card, FormDialog, MoneyField, Stat } from './parts';
+import { Amount, Card, FormDialog, MoneyField, RowTools, Stat } from './parts';
 import { BalanceChart } from './charts';
 import { advice } from './advice';
 
+const removePlan = (r: Rec<Planned>) => { planned.remove(r.id); toastDeleted(r.data.name, r.id); };
 const PlannedEditor = ({ rec, close }: { rec?: Rec<Planned>; close: () => void }) => {
   const [d, setD] = useState<Planned>(rec?.data ?? { name: '', amount: 0, day: addDays(today.peek(), 30), repeat: null });
   const [amount, setAmount] = useState<Pence | null>(d.amount ? Math.abs(d.amount) : null), [out, setOut] = useState(d.amount <= 0);
@@ -22,7 +23,7 @@ const PlannedEditor = ({ rec, close }: { rec?: Rec<Planned>; close: () => void }
     close();
   };
   return (
-    <FormDialog title={rec ? 'Edit plan' : 'Plan something'} close={close} save={save} remove={rec && (() => { planned.remove(rec.id); toastDeleted('Plan', rec.id); })}>
+    <FormDialog title={rec ? 'Edit plan' : 'Plan something'} close={close} save={save} remove={rec && (() => removePlan(rec))}>
       <Segmented label="Direction" value={out ? 'out' : 'in'} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} set={v => setOut(v === 'out')} />
       <Field label="What is it?"><input required autofocus={!rec} value={d.name} placeholder="Car service" onInput={e => setD({ ...d, name: e.currentTarget.value })} /></Field>
       <div class="row"><MoneyField label="Amount" required value={amount} set={setAmount} /><Field label="Date"><input type="date" required value={d.day} onInput={e => setD({ ...d, day: e.currentTarget.value })} /></Field></div>
@@ -43,6 +44,7 @@ export const Plan = () => {
   const base = forecast(t, days), e = everyday(), plan = payPlan();
   const on = JSON.stringify(w) !== JSON.stringify(NOTHING), then = on ? forecast(t, days, w) : base;
   const set = (x: Partial<typeof w>) => setW({ ...w, ...x });
+  const load = (r: Rec<Scenario>) => { const { name: _, ...rest } = r.data; setW({ ...NOTHING, ...rest }); };
   const marks = plan ? payDates(plan, t, last).map(d => ({ at: daysBetween(t, d), name: 'Pay day' })) : [];
   const extra = new Set(plan ? payMonths(plan, t, +months + 1).filter(m => m.extra).map(m => m.month) : []);
   // Month by month, for the table.
@@ -78,11 +80,11 @@ export const Plan = () => {
             {cancelable.length > 0 && <fieldset><legend>I cancelled</legend><div class="choices">{cancelable.map(r => <button type="button" class="chip" key={r.id} aria-pressed={w.cancel.includes(r.id)} title={`${money(yearly(r.data))} a year`} onClick={() => set({ cancel: w.cancel.includes(r.id) ? w.cancel.filter(x => x !== r.id) : [...w.cancel, r.id] })}>{r.data.name}</button>)}</div></fieldset>}
           </div>
           {on && <button type="button" class="btn" onClick={() => setNaming('')}><Icon of="save" size={14} />Keep this what if</button>}
-          {scenarios.all.length > 0 && <ul class="lines">{scenarios.all.map(r => <li class="line" key={r.id}><button type="button" onClick={() => { const { name: _, ...rest } = r.data; setW({ ...NOTHING, ...rest }); }}><span>{r.data.name}</span><small>{signed(forecast(t, days, r.data).end - base.end)}</small></button><button type="button" class="icon-btn shrink" aria-label={`More for ${r.data.name}`} onClick={x => openMenu(x, [{ label: 'Delete', danger: true, run: () => { scenarios.remove(r.id); toastDeleted('What if', r.id); } }], r.data.name)}><Icon of="dots" size={16} /></button></li>)}</ul>}
+          {scenarios.all.length > 0 && <ul class="lines">{scenarios.all.map(r => <li class="line" key={r.id}><button type="button" onClick={() => load(r)}><span>{r.data.name}</span><small>{signed(forecast(t, days, r.data).end - base.end)}</small></button><button type="button" class="icon-btn shrink" aria-label={`More for ${r.data.name}`} onClick={x => openMenu(x, [{ label: 'Use it', run: () => load(r) }, renameItem(r.data.name, name => scenarios.patch(r.id, { name })), { label: 'Change it to what is set above', off: !on, run: () => { const was = r.data; scenarios.patch(r.id, { ...w }); toast(`${r.data.name} changed`, { label: 'Undo', run: () => scenarios.patch(r.id, was) }); } }, { label: 'Delete', danger: true, run: () => { scenarios.remove(r.id); toastDeleted('What if', r.id); } }], r.data.name)}><Icon of="dots" size={16} /></button></li>)}</ul>}
         </Card>
         <div class="stack">
           <Card title="Coming up" action={<button type="button" class="link" onClick={() => setEdit('new')}>Plan something</button>}>
-            <ul class="lines">{list.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{fmtShort(r.data.day)}{r.data.repeat && `, ${cycleName(r.data.repeat).toLowerCase()}`}</small></span><Amount p={r.data.amount} /></button></li>)}</ul>
+            <ul class="lines">{list.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{fmtShort(r.data.day)}{r.data.repeat && `, ${cycleName(r.data.repeat).toLowerCase()}`}</small></span><Amount p={r.data.amount} /></button><RowTools name={r.data.name} edit={() => setEdit(r)} remove={() => removePlan(r)} /></li>)}</ul>
             {!list.length && <p class="muted">One-offs that statements cannot know about, such as a car service, a holiday or a bonus.</p>}
           </Card>
           <Card title="Forecast settings">

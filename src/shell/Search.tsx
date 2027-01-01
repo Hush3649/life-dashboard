@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { allPages, getPage, kindInfo, titleOf } from '../core/registry';
+import { firstName, allPages, getPage, kindInfo, titleOf } from '../core/registry';
 import { allRecords, revision } from '../core/store';
 import { go } from '../core/nav';
 import { Dialog, toast } from '../core/ui';
@@ -23,7 +23,7 @@ export const score = (query: string, title: string, more = ''): number => {
   return t === q ? 5 : t.startsWith(q) ? 4 : t.includes(` ${q}`) ? 3 : t.includes(q) ? 2 : 1;
 };
 const find = (q: string): Hit[] => {
-  const pages = allPages().map(p => ({ key: `p:${p.id}`, icon: p.icon, title: p.title, where: 'Page', run: () => go(p.id), score: q ? score(q, p.title, p.keywords) * 1.5 : 1 }));
+  const pages = allPages().map(p => ({ key: `p:${p.id}`, icon: p.icon, title: p.title, where: 'Page', run: () => go(p.id), score: q ? score(q, p.title, `${firstName(`page:${p.id}`)} ${p.keywords ?? ''}`) * 1.5 : 1 }));
   if (!q) return pages;
   const recs = allRecords().flatMap(r => {
     const info = kindInfo(r.kind);

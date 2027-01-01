@@ -1,9 +1,9 @@
 /** The right-click menu for anything that has none of its own: a picture, a page, the sidebar, the banner or an empty space. */
 import { useEffect, useState } from 'preact/hooks';
-import { getPage, GROUPS } from '../core/registry';
+import { firstName, getPage, groupName } from '../core/registry';
 import { setSetting, setting } from '../core/settings';
 import { go, route } from '../core/nav';
-import { Dialog, extrasFor, openMenu, toast, type MenuItem } from '../core/ui';
+import { Dialog, extrasFor, openMenu, renameNamed, toast, type MenuItem } from '../core/ui';
 import { arranging, choosingCards, homeItem } from '../pages/home/cards';
 import { adding } from './adding';
 import { pictureItems, PictureChooser } from './Pictures';
@@ -32,7 +32,7 @@ const itemsFor = (el: Element): { items: MenuItem[]; title: string } | null => {
   const group = el.closest<HTMLElement>('.group-head[data-out]');
   if (group) {
     const id = group.dataset.out!.slice(6), closed = setting('closedGroups').includes(id);
-    return { title: GROUPS.find(g => g.id === id)!.name, items: [homeItem(group.dataset.out!), { label: closed ? 'Open the section' : 'Close the section', icon: closed ? 'down' : 'right', run: () => setSetting('closedGroups', closed ? setting('closedGroups').filter(x => x !== id) : [...setting('closedGroups'), id]) }] };
+    return { title: groupName(id), items: [homeItem(group.dataset.out!), renameNamed(`group:${id}`, firstName(`group:${id}`), { title: 'Rename this section' }), { label: closed ? 'Open the section' : 'Close the section', icon: closed ? 'down' : 'right', run: () => setSetting('closedGroups', closed ? setting('closedGroups').filter(x => x !== id) : [...setting('closedGroups'), id]) }] };
   }
   if (el.closest('.sidebar')) {
     const slim = setting('sidebar') === 'slim';

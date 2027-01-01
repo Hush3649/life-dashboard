@@ -84,19 +84,38 @@ const HistoryDialog = ({ r, close }: { r: Rec<Job>; close: () => void }) => {
     </Dialog>
   );
 };
-const LogList = ({ list, names, flash, open }: { list: Rec<JobLog>[]; names?: boolean; flash?: string; open?: (job: string) => void }) => (
+const LogEditor = ({ l, close }: { l: Rec<JobLog>; close: () => void }) => {
+  const [day, setDay] = useState(l.data.day), [note, setNote] = useState(l.data.note), t = today.value;
+  return (
+    <Dialog title="Change this entry" onClose={close}>
+      <form onSubmit={e => { e.preventDefault(); if (isDay(day) && day <= t) { logs.patch(l.id, { day, note: note.trim() }); close(); } }}>
+        <div class="row">
+          <Field label="Done on"><input type="date" required max={t} value={day} onInput={e => setDay(e.currentTarget.value)} /></Field>
+          <Field label="Note (optional)"><input value={note} onInput={e => setNote(e.currentTarget.value)} /></Field>
+        </div>
+        <footer><button type="button" class="btn danger" onClick={() => { removeLog(l.id); close(); }}>Delete</button><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>
+      </form>
+    </Dialog>
+  );
+};
+const LogList = ({ list, names, flash, open }: { list: Rec<JobLog>[]; names?: boolean; flash?: string; open?: (job: string) => void }) => {
+  const [edit, setEdit] = useState<Rec<JobLog> | null>(null);
+  return (
+  <>{edit && <LogEditor key={edit.id} l={edit} close={() => setEdit(null)} />}
   <ul class="mt-logs">
     {list.slice(0, 300).map(l => {
       const title = jobs.get(l.data.job)?.data.title ?? l.data.title;
       return (
         <li key={l.id} id={names ? `rec-${l.id}` : undefined} class={flash === l.id ? 'flash' : ''}>
           <div>{names && <button type="button" class="mt-title" onClick={() => open?.(l.data.job)}>{title}</button>}<span class={names ? 'muted' : ''}>{fmtFull(l.data.day)}</span>{l.data.note && <small>{l.data.note}</small>}</div>
+          <button type="button" class="icon-btn" aria-label={`Edit ${title}, ${fmtFull(l.data.day)}`} title="Edit" onClick={() => setEdit(l)}><Icon of="pencil" size={14} /></button>
           <button type="button" class="icon-btn" aria-label={`Delete ${title}, ${fmtFull(l.data.day)}`} title="Delete" onClick={() => removeLog(l.id)}><Icon of="trash" size={14} /></button>
         </li>
       );
     })}
-  </ul>
-);
+  </ul></>
+  );
+};
 
 const dueText = (s: JobState, t: Day) => (s.left < 0 ? `${-s.left} ${s.left === -1 ? 'day' : 'days'} overdue` : s.left === 0 ? 'Due today' : s.left === 1 ? 'Due tomorrow' : s.left < 7 ? `Due ${relative(s.due, t)}` : s.left <= 60 ? `Due in ${s.left} days` : `Due ${fmtFull(s.due)}`);
 const Page = () => {

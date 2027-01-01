@@ -6,6 +6,7 @@
 import type { ComponentType } from 'preact';
 import type { Day } from './dates';
 import type { Rec } from './store';
+import { named } from './names';
 
 /** Something with a date. Shown on the calendar, and in the inbox when `remind` is set. */
 export interface DateItem {
@@ -71,6 +72,7 @@ export interface HomeCard {
 }
 export interface PageDef {
   id: string;
+  /** What the page is called. It can be renamed, so once registered this reads the name it was given. */
   title: string;
   /** A name from icons.tsx. Its colour and photo are in looks.ts. */
   icon: string;
@@ -110,21 +112,30 @@ export const GROUPS = [
   { id: 'system', name: 'System' },
 ] as const;
 export type GroupId = (typeof GROUPS)[number]['id'];
+const groupFirst = (id: string) => GROUPS.find(g => g.id === id)?.name ?? '';
+export const groupName = (id: string) => named(`group:${id}`) ?? groupFirst(id);
 
+/** What each page was called before anyone renamed it. */
+const firsts = new Map<string, string>();
+/** The name a page or section came with. */
+export const firstName = (what: string) => firsts.get(what) ?? groupFirst(what.replace('group:', ''));
 const pages = new Map<string, PageDef>();
 const kinds = new Map<string, KindInfo & { page: string }>();
 
 export const definePage = (p: PageDef) => p;
 export const register = (p: PageDef) => {
   if (pages.has(p.id)) throw new Error(`Two pages are both called "${p.id}"`);
+  const first = p.title;
   pages.set(p.id, p);
+  firsts.set(`page:${p.id}`, first);
+  Object.defineProperty(p, 'title', { get: () => named(`page:${p.id}`) ?? first, enumerable: true });
   for (const [k, info] of Object.entries(p.kinds ?? {})) {
     const other = kinds.get(k);
     if (other) throw new Error(`Pages "${other.page}" and "${p.id}" both define the record kind "${k}"`);
     kinds.set(k, { ...info, page: p.id });
   }
 };
-export const allPages = () => [...pages.values()].sort((a, b) => (a.position ?? 50) - (b.position ?? 50) || a.title.localeCompare(b.title));
+export const allPages = () => [...pages.values()].sort((a, b) => (a.position ?? 50) - (b.position ?? 50) || firstName(`page:${a.id}`).localeCompare(firstName(`page:${b.id}`)));
 export const getPage = (id: string) => pages.get(id);
 export const kindInfo = (kind: string) => kinds.get(kind);
 export const titleOf = (r: Rec) => kinds.get(r.kind)?.title(r.data)?.trim() || 'Untitled';

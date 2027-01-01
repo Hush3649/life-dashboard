@@ -8,7 +8,7 @@ import { entries, goalEntries, goals, goalSaved, mainPay, payPlan, putBy, type G
 import { goalPlan } from './sums';
 import { money, pounds, type Pence } from './money';
 import { nextExtra } from './pay';
-import { Blocks, Card, FormDialog, MoneyField, Stat } from './parts';
+import { Blocks, Card, FormDialog, MoneyField, MoneyLog, Stat } from './parts';
 import { LineChart } from './charts';
 import { Advise } from './advise';
 
@@ -58,9 +58,18 @@ const AddTo = ({ rec, close }: { rec: Rec<Goal>; close: () => void }) => {
     </FormDialog>
   );
 };
+const Entries = ({ rec, edit, close }: { rec: Rec<Goal>; edit: () => void; close: () => void }) => {
+  const rows = goalEntries.all.filter(e => e.data.goal === rec.id).map(e => ({ id: e.id, day: e.data.day, amount: e.data.amount, note: e.data.note })).sort((a, b) => b.day.localeCompare(a.day));
+  return (
+    <MoneyLog title={`Added to ${rec.data.name}`} rows={rows} both save={(id, d) => goalEntries.patch(id, d)} remove={id => { goalEntries.remove(id); toastDeleted('Entry', id); }} close={close}>
+      {!rows.length && <p class="muted">Nothing added by hand yet.</p>}
+      <p class="muted small">{rec.data.start > 0 && <>It started with {money(rec.data.start)}. <button type="button" class="link" onClick={() => { close(); edit(); }}>Change that</button> </>}{rec.data.pot && 'Transfers from your bank are counted as well, and change with your payments.'}</p>
+    </MoneyLog>
+  );
+};
 export const Savings = () => {
   const t = today.value;
-  const [edit, setEdit] = useState<string | 'new' | null>(null), [adding, setAdding] = useState<string | null>(null);
+  const [edit, setEdit] = useState<string | 'new' | null>(null), [adding, setAdding] = useState<string | null>(null), [looking, setLooking] = useState<string | null>(null);
   const list = [...goals.all].sort((a, b) => a.createdAt - b.createdAt);
   const plan = payPlan(), extra = plan && nextExtra(plan, t), pay = mainPay();
   const open = list.filter(g => goalSaved(g) < g.data.target);
@@ -68,7 +77,7 @@ export const Savings = () => {
   const moves = list.flatMap(g => [{ day: g.data.startDay, amount: g.data.start }, ...goalEntries.all.filter(e => e.data.goal === g.id).map(e => e.data), ...(g.data.pot ? entries.value.filter(x => x.key === g.data.pot && x.day > g.data.startDay).map(x => ({ day: x.day, amount: -x.amount })) : [])]);
   const weeks = [...Array(53).keys()].map(i => addDays(t, (i - 52) * 7));
   const first = moves.reduce((m, x) => (x.day < m ? x.day : m), t), shown = weeks.filter(w => w >= addDays(first, -7));
-  const editRec = edit && edit !== 'new' ? goals.get(edit) : undefined, addRec = adding ? goals.get(adding) : undefined;
+  const editRec = edit && edit !== 'new' ? goals.get(edit) : undefined, addRec = adding ? goals.get(adding) : undefined, lookRec = looking ? goals.get(looking) : undefined;
   return (
     <>
       <Advise />
@@ -81,19 +90,21 @@ export const Savings = () => {
       {extra && pay && open[0] && <p class="notice">Your extra pay in {fmtMonth(extra.month)} is about {money(pay.data.amount)}. On its own it would {pay.data.amount >= open[0].data.target - goalSaved(open[0]) ? 'finish' : 'move on'} {open[0].data.name}{pay.data.amount < open[0].data.target - goalSaved(open[0]) && ` by ${Math.round((pay.data.amount / open[0].data.target) * 100)}%`}.</p>}
       <div class="cards">{list.map(g => {
         const saved = goalSaved(g), p = goalPlan(g.data, saved, t), part = saved / g.data.target, full = saved >= g.data.target;
+        const menu = (e: MouseEvent) => openMenu(e, [{ label: 'Edit', run: () => setEdit(g.id) }, { label: 'What I have added', run: () => setLooking(g.id) }, { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } }], g.data.name);
         return (
-          <section class={`card goal ${full ? 'full' : ''}`} key={g.id} id={`rec-${g.id}`}>
-            <header><h2>{g.data.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${g.data.name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: () => setEdit(g.id) }, { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } }], g.data.name)}><Icon of="dots" size={16} /></button></header>
+          <section class={`card goal ${full ? 'full' : ''}`} key={g.id} id={`rec-${g.id}`} onContextMenu={menu}>
+            <header><h2><button type="button" onClick={() => setEdit(g.id)}>{g.data.name}</button></h2><button type="button" class="icon-btn" aria-label={`More for ${g.data.name}`} onClick={menu}><Icon of="dots" size={16} /></button></header>
             <p class="goal-sum"><b>{money(saved)}</b> <span class="muted">of {money(g.data.target)}</span></p>
             <Blocks part={part} label={`${Math.floor(part * 100)}% saved`} />
             <p class="muted small">{full ? 'Fully saved.' : <>{Math.floor(part * 100)}%. {p.done ? `On course for ${fmtMonth(p.done)}` : 'Set a regular amount to see when it will be ready'}{g.data.by ? `, wanted by ${fmtFull(g.data.by)}` : ''}.{!full && g.data.by && g.data.by >= t ? ` ${daysBetween(t, g.data.by)} days to go.` : ''}{p.need && (p.late || !p.done) ? <b class="late"> Needs {money(p.need)} each {p.unit}.</b> : ''}</>}</p>
-            {!full && <button type="button" class="btn" onClick={() => setAdding(g.id)}><Icon of="plus" size={12} />Add money</button>}
+            <div class="buttons">{!full && <button type="button" class="btn" onClick={() => setAdding(g.id)}><Icon of="plus" size={12} />Add money</button>}{goalEntries.all.some(e => e.data.goal === g.id) && <button type="button" class="btn" onClick={() => setLooking(g.id)}>History</button>}</div>
           </section>
         );
       })}</div>
       {list.length ? <button type="button" class="btn self-start" onClick={() => setEdit('new')}><Icon of="plus" size={12} />New goal</button> : <Empty title="Nothing to save for yet"><p>Set a target and a date, and see what each pay day needs to put in.</p><button type="button" class="btn primary" onClick={() => setEdit('new')}>New savings goal</button></Empty>}
       {shown.length > 3 && <Card title="Saved over time"><LineChart label="Total saved, week by week" lines={[{ name: 'Saved', points: shown.map(w => moves.filter(m => m.day <= w).reduce((n, m) => n + m.amount, 0)) }]} x={i => fmtShort(shown[i])} xFull={i => fmtFull(shown[i])} /></Card>}
       {(edit === 'new' || editRec) && <GoalEditor rec={editRec} close={() => setEdit(null)} />}
+      {lookRec && <Entries rec={lookRec} edit={() => setEdit(lookRec.id)} close={() => setLooking(null)} />}
       {addRec && <AddTo rec={addRec} close={() => setAdding(null)} />}
     </>
   );

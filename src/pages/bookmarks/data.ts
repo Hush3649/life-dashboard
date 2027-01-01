@@ -1,5 +1,5 @@
 import { batch } from '@preact/signals';
-import { collection, type Rec } from '../../core/store';
+import { collection, patchMany, type Rec } from '../../core/store';
 import { emit } from '../../core/bus';
 import { safeUrl } from '../../core/ui';
 import type { Found } from './transfer';
@@ -44,6 +44,13 @@ export const sameKey = (url: string) => {
 };
 export const findSame = (url: string, except?: string) => { const k = sameKey(url); return bookmarks.all.find(r => r.id !== except && sameKey(r.data.url) === k); };
 export const parseTags = (s: string) => [...new Map(s.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean).map(t => [t.toLowerCase(), t])).values()];
+/** Renames a tag on every bookmark that has it, joining it to one of that name if there is one. An empty name takes it off them. Returns the way back. */
+export const changeTag = (from: string, to: string) => {
+  const has = bookmarks.all.filter(r => r.data.tags.includes(from)), put = (tags: (r: Rec<Bookmark>) => string[]) => patchMany(has.map(r => ({ id: r.id, data: { tags: tags(r) } })));
+  const same = allTags().find(([t]) => t !== from && t.toLowerCase() === to.toLowerCase())?.[0] ?? to;
+  put(r => parseTags(r.data.tags.map(t => (t === from ? same : t)).join(',')));
+  return { to: same, undo: () => put(r => r.data.tags) };
+};
 export const allTags = () => {
   const n = new Map<string, number>();
   for (const r of bookmarks.all) for (const t of r.data.tags) n.set(t, (n.get(t) ?? 0) + 1);

@@ -5,8 +5,8 @@ import type { Rec } from '../../core/store';
 import { addMonths, fmtFull, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
-import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
-import { blankItem, bucket, categories, findAlike, importWarnings, PRIORITIES, readImport, setStage, STAGES, type Bucket, type Priority, type Stage } from './data';
+import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, type MenuItem, renameItem } from '../../core/ui';
+import { blankItem, bucket, categories, changeCategory, findAlike, importWarnings, PRIORITIES, readImport, setStage, STAGES, type Bucket, type Priority, type Stage } from './data';
 import './style.css';
 
 const icon = 'mountain';
@@ -152,6 +152,10 @@ const Page = () => {
       </div>
       <div class="bucket-tools">
         {cats.length > 0 && <select aria-label="Category" value={cat} onChange={e => setCategory(e.currentTarget.value)}><option value="">Every category</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>}
+        {cat && <button type="button" class="icon-btn" aria-label={`Options for ${cat}`} title="Rename or delete this category" onClick={e => openMenu(e, [
+          renameItem(cat, name => { const undo = changeCategory(cat, name); setCategory(name); toast(`${cat} is now ${name}`, { label: 'Undo', run: undo }); }, { title: 'Rename this category' }),
+          { label: 'Delete category', danger: true, run: () => { const undo = changeCategory(cat, ''); toast(`${cat} deleted. Its goals stay`, { label: 'Undo', run: undo }); } },
+        ], cat)}><Icon of="dots" size={16} /></button>}
         <select aria-label="Sort by" value={sort} onChange={e => setSort(e.currentTarget.value as Sort)}><option value="priority">Priority</option><option value="target">Target date</option><option value="new">Newest</option><option value="az">A to Z</option></select>
         <Segmented label="View" value={view} set={look} options={[{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }]} />
       </div>

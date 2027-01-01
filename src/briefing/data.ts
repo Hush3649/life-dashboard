@@ -1,7 +1,7 @@
 /** What the morning briefing says: today's shift, events, bills and workout, all read from the pages they live on. */
 import { addDays, daysBetween, today, type Day } from '../core/dates';
 import { datesBetween, type FeedItem } from '../core/feed';
-import { remove, type Rec } from '../core/store';
+import { patchMany, remove, restore, type Rec } from '../core/store';
 import { blankEvent, events, type CalEvent } from '../pages/calendar/data';
 import { typeOf } from '../pages/calendar/types';
 
@@ -28,6 +28,19 @@ export const runs = (): { group: string; list: Rec<CalEvent>[] }[] => {
   for (const e of events.all) if (e.data.shift) by.set(e.data.shift, [...(by.get(e.data.shift) ?? []), e]);
   return [...by].map(([group, list]) => ({ group, list: list.sort((a, b) => a.data.day.localeCompare(b.data.day)) }))
     .filter(({ list }) => list.some(e => e.data.repeat || (e.data.endDay ?? e.data.day) >= today.value));
+};
+export const asRun = (list: readonly Rec<CalEvent>[]): Run => { const e = list[0].data; return { name: e.title, first: e.day, start: e.time ?? '09:00', end: e.endTime ?? '17:00', days: list.length, every: e.repeat?.every ?? null }; };
+/** Changes a run that is there already. With the first day and length left alone each shift keeps its own day, so a swapped one stays swapped. Returns the way back. */
+export const changeRun = (group: string, list: readonly Rec<CalEvent>[], r: Run) => {
+  const was = asRun(list), moved = r.first !== was.first || r.days !== was.days, next = shiftEvents(r, group);
+  const keep = list.slice(0, next.length);
+  patchMany(keep.map((e, i) => {
+    const day = moved ? next[i].day : e.data.day, { title, time, endTime, repeat } = next[i];
+    return { id: e.id, data: { title, time, endTime, repeat, day, endDay: r.end <= r.start ? addDays(day, 1) : null } };
+  }));
+  const extra = list.slice(next.length).map(e => e.id), added = next.slice(list.length).map(e => events.add(e).id);
+  remove(...extra);
+  return () => { patchMany(keep.map(e => ({ id: e.id, data: { ...e.data } }))); restore(...extra); remove(...added); };
 };
 export const dropRun = (list: readonly Rec<CalEvent>[]) => { const ids = list.map(e => e.id); remove(...ids); return ids; };
 

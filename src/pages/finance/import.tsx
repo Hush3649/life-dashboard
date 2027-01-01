@@ -44,7 +44,7 @@ export const ImportDialog = ({ close }: { close: () => void }) => {
     const m = new Map<string, { key: string; name: string; count: number; total: Pence }>();
     for (const { line } of plan?.fresh ?? []) {
       const key = shopKey(line.name);
-      if (shopOf(key) || /\bpot\b/i.test(line.type) || guess({ ...line, bankCategory: line.bankCategory || line.type }) !== 'general') continue;
+      if (shopOf(key)?.category || /\bpot\b/i.test(line.type) || guess({ ...line, bankCategory: line.bankCategory || line.type }) !== 'general') continue;
       const o = m.get(key) ?? { key, name: line.name, count: 0, total: 0 };
       m.set(key, { ...o, count: o.count + 1, total: o.total + line.amount });
     }

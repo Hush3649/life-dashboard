@@ -1,6 +1,6 @@
 /** Everything the finance page saves. One record per thing, so two devices can change different things at once. */
 import { computed } from '@preact/signals';
-import { allRecords, applyRemote, collection, getRec, newId, put, remove, type Rec } from '../../core/store';
+import { allRecords, applyRemote, collection, getRec, newId, put, remove, restore, type Rec } from '../../core/store';
 import { addDays, daysBetween, toDay, today, type Day, type Repeat } from '../../core/dates';
 import { emit } from '../../core/bus';
 import { lastBalance, type Line } from './csv';
@@ -35,13 +35,13 @@ export interface Tx {
   batch: string | null;
 }
 /** The remembered category and, if the person likes, a nicer name for one shop. */
-export interface Shop { key: string; name: string; category: string }
+export interface Shop { key: string; name: string; /** Empty when only the name was changed. */ category: string }
 export interface Category { name: string; kind: Kind; /** A limit for each month, or null. */ budget: Pence | null }
 export interface Income { name: string; amount: Pence; day: Day; repeat: Repeat | null; /** The main pay sets the pay periods. */ main: boolean; /** Paid early when the day is a weekend or bank holiday. */ workdays: boolean; /** As written on statements. */ shop: string | null }
 export interface Goal { name: string; target: Pence; start: Pence; startDay: Day; by: Day | null; /** Put aside each pay day. */ regular: Pence; /** A pot or payee on statements whose transfers count. */ pot: string | null; /** The suggestion it was made from. */ from?: string }
 export interface GoalEntry { goal: string; day: Day; amount: Pence; note: string }
 export interface Debt { name: string; balance: Pence; balanceDay: Day; /** Yearly rate in percent. */ apr: number; minimum: Pence; /** A day it is due. It repeats monthly from here. */ due: Day; paidTo: Day | null }
-export interface DebtPayment { debt: string; day: Day; amount: Pence }
+export interface DebtPayment { debt: string; day: Day; amount: Pence; /** The due date it settled, and what was settled before, so deleting it makes that one due again. */ due?: Day; before?: Day | null }
 /** A planned one-off or repeating item, such as a car service or a bonus. */
 export interface Planned { name: string; amount: Pence; day: Day; repeat: Repeat | null }
 export interface Scenario { name: string; payPct: number; everydayPct: number; monthly: Pence; once: Pence; onceDay: Day | null; cancel: string[] }
@@ -95,10 +95,12 @@ export const allCategories = (): Cat[] => {
   const mine = categories.all;
   const at = (id: string) => mine.find(r => r.id === `category:${id}`)?.data;
   return [
-    ...Object.entries(BUILT_IN).map(([id, [name, kind]]) => ({ id, name, kind, budget: at(id)?.budget ?? null, own: false })),
+    ...Object.entries(BUILT_IN).map(([id, [name, kind]]) => ({ id, name: at(id)?.name || name, kind, budget: at(id)?.budget ?? null, own: false })),
     ...mine.filter(r => !(r.id.replace('category:', '') in BUILT_IN)).map(r => ({ id: r.id.replace('category:', ''), name: r.data.name, kind: r.data.kind, budget: r.data.budget, own: true })),
   ];
 };
+/** What a category that comes with the app was first called. */
+export const firstCatName = (id: string) => BUILT_IN[id]?.[0];
 const catMap = computed(() => new Map(allCategories().map(c => [c.id, c])));
 /** A deleted category falls back to Everything else. */
 export const cat = (id: string): Cat => catMap.value.get(id) ?? catMap.value.get('general')!;
@@ -144,8 +146,10 @@ export const guess = (t: Pick<Tx, 'name' | 'text' | 'amount' | 'bankCategory'>):
   const hit = GUESSES.find(([re]) => re.test(words));
   return hit ? hit[1] : t.amount > 0 && !bank ? 'income' : 'general';
 };
-export const categoryOf = (t: Tx): string => t.category ?? shopOf(shopKey(t.name))?.category ?? guess(t);
+export const categoryOf = (t: Tx): string => t.category ?? (shopOf(shopKey(t.name))?.category || guess(t));
 export const remember = (key: string, name: string, category: string) => { shops.add({ key, name, category }, `shop:${key}`.slice(0, 200)); };
+/** A nicer name for a shop or person, on every payment to them. Empty puts the bank's own wording back. */
+export const renameShop = (key: string, name: string) => remember(key, name.trim(), shopOf(key)?.category ?? '');
 /** Changing one payment normally teaches the shop, which also fixes its past and future payments. */
 export const setCategory = (r: Rec<Tx>, category: string, wholeShop: boolean) => {
   if (!wholeShop) return txs.patch(r.id, { category });
@@ -254,9 +258,18 @@ export const goalSaved = (g: Rec<Goal>): Pence =>
 export const debtLeft = (d: Rec<Debt>): Pence => Math.max(0, d.data.balance - debtPayments.all.filter(p => p.data.debt === d.id && p.data.day > d.data.balanceDay).reduce((n, p) => n + p.data.amount, 0));
 /** Payments made on the day the balance was written down count as already in it, so new ones are kept a day later. */
 export const payDebt = (d: Rec<Debt>, amount: Pence, day: Day, due?: Day) => {
-  debtPayments.add({ debt: d.id, day: day <= d.data.balanceDay ? addDays(d.data.balanceDay, 1) : day, amount });
+  debtPayments.add({ debt: d.id, day: day <= d.data.balanceDay ? addDays(d.data.balanceDay, 1) : day, amount, ...(due && { due, before: d.data.paidTo }) });
   if (due) debts.patch(d.id, { paidTo: due });
   emit('activity', { type: debtLeft(d) === 0 ? 'debt.cleared' : 'debt.paid', label: d.data.name });
+};
+
+/** Takes a payment out again. When it had settled the latest due date, that one is due again. Returns the way back. */
+export const removeDebtPayment = (id: string) => {
+  const p = debtPayments.get(id), d = p && debts.get(p.data.debt), was = d?.data.paidTo ?? null;
+  const undue = !!d && !!p?.data.due && was === p.data.due;
+  debtPayments.remove(id);
+  if (undue) debts.patch(d.id, { paidTo: p!.data.before ?? null });
+  return () => { restore(id); if (undue) debts.patch(d.id, { paidTo: was }); };
 };
 
 /* ---------- Statement import ---------- */

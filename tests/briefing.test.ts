@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { wipeDevice } from '../src/core/store';
 import type { FeedItem } from '../src/core/feed';
 import { eventDates, events } from '../src/pages/calendar/data';
-import { addRun, briefFrom, dropRun, hoursOn, runs, soundsLikeShift } from '../src/briefing/data';
+import { addRun, asRun, briefFrom, changeRun, dropRun, hoursOn, runs, soundsLikeShift } from '../src/briefing/data';
 import { clockIn, current, describe, outlook, phase, readForecast, type Forecast } from '../src/weather/data';
 import { DEFAULTS } from '../src/core/settings';
 
@@ -25,6 +25,20 @@ test('four nights on and four off comes round again, over midnight', () => {
   expect(runs().map(r => r.list.length)).toEqual([4]);
   dropRun(added);
   expect(events.all).toEqual([]);
+});
+test('a run of shifts can be renamed, retimed, moved and put back', () => {
+  addRun({ name: 'Late', first: '2030-01-07', start: '14:00', end: '22:00', days: 3, every: null });
+  const now = () => runs()[0], days = () => now().list.map(e => e.data.day);
+  events.patch(now().list[2].id, { day: '2030-01-12' });
+  changeRun(now().group, now().list, { ...asRun(now().list), name: 'Nights', start: '22:00', end: '06:00' });
+  expect(days()).toEqual(['2030-01-07', '2030-01-08', '2030-01-12']);
+  expect(now().list[2].data).toMatchObject({ title: 'Nights', time: '22:00', endDay: '2030-01-13' });
+  const back = changeRun(now().group, now().list, { ...asRun(now().list), first: '2030-02-01', days: 2 });
+  expect(days()).toEqual(['2030-02-01', '2030-02-02']);
+  back();
+  expect(days()).toEqual(['2030-01-07', '2030-01-08', '2030-01-12']);
+  changeRun(now().group, now().list, { ...asRun(now().list), days: 4 });
+  expect(days()).toEqual(['2030-01-07', '2030-01-08', '2030-01-09', '2030-01-10']);
 });
 test('each thing lands in its own part of the briefing', () => {
   const b = briefFrom([

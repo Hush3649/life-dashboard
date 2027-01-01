@@ -7,7 +7,7 @@ import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { emit } from '../../core/bus';
 import { go } from '../../core/nav';
-import { attempt, Dialog, Empty, Field, openMenu, PageHead, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { CardName, attempt, Dialog, Empty, Field, openMenu, PageHead, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
 import { addToShopping, inBasket, setBought, shopping, toBuy, type ShopItem } from './data';
 
 const icon = 'shopping-basket';
@@ -69,7 +69,7 @@ export default definePage({
     const list = toBuy();
     if (!list.length) return null;
     return (
-      <section class="card"><h2>Shopping list</h2>
+      <section class="card"><h2><CardName>Shopping list</CardName></h2>
         <ul class="lines">{list.slice(0, 5).map(r => <li key={r.id} class="line"><input type="checkbox" class="tick" aria-label={`Bought: ${r.data.text}`} checked={false} onChange={() => setBought(r.id, true)} /><button type="button" onClick={() => go('shopping', r.id)}><span>{r.data.text}</span></button></li>)}</ul>
         {list.length > 5 && <button type="button" class="link" onClick={() => go('shopping')}>{list.length - 5} more</button>}
       </section>

@@ -4,7 +4,7 @@ import { Icon } from '../../core/icons';
 import { allRecords, getRec, purge, type Rec } from '../../core/store';
 import { addDays, daysBetween, fmtFull, fmtMonth, fmtShort, monthStart, occurrences, relative, today } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { Empty, PageHead, toast } from '../../core/ui';
+import { CardName, Empty, PageHead, toast } from '../../core/ui';
 import { EXAMPLE } from '../home/examples';
 import { nextSubRenewals, debtDue, everyday, forecast, safeToSpend } from './sums';
 import { accounts, addTx, anything, balanceOf, between, debtLeft, debts, goals, goalSaved, incomes, mainAccount, mainPay, payDebt, payPlan, planned, putBy, setBalance, spendable, staleDays, type Account, type Category, type Debt, type Goal, type Income, type Planned, type Scenario, type Shop, type Tx } from './data';
@@ -61,7 +61,7 @@ const Page = () => {
         <Empty title="Let's see where you stand"><p>Import a statement from Monzo or any other bank. Nothing leaves your own dashboard.</p>
           <p><button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> <button type="button" class="btn" onClick={() => setAccOpen('new')}>Type my balance</button> <button type="button" class="btn" onClick={addFinanceExamples}>Show me examples</button></p></Empty>
       ))}
-      {now === 'earnings' && <><Earnings /><h2 class="part">What you owe</h2><Debts /></>}
+      {now === 'earnings' && <><Earnings open={r => setTx(r ?? 'new')} /><h2 class="part">What you owe</h2><Debts /></>}
       {now === 'expenses' && <Expenses open={r => setTx(r ?? 'new')} />}
       {now === 'savings' && <Savings />}
       {now === 'plan' && <Plan />}
@@ -78,7 +78,7 @@ const Widget = () => {
   const plan = payPlan(), extra = plan && nextExtra(plan, t);
   return (
     <section class="card fin-card">
-      <header><h2>Money</h2><button type="button" class="link" onClick={() => { tab.value = 'overview'; go('finance'); }}>Open</button></header>
+      <header><h2><CardName>Money</CardName></h2><button type="button" class="link" onClick={() => { tab.value = 'overview'; go('finance'); }}>Open</button></header>
       {safe && accounts.all.length ? <><p class={`hero ${safe.total < 0 ? 'bad' : ''}`}>{money(safe.total)}</p><p class="muted">safe to spend until pay day, {midSentence(relative(safe.pay, t))}</p></> : <><p class="hero">{money(spendable())}</p><p class="muted">in your account</p></>}
       {extra && extra.month === monthStart(t) && <p class="extra-note"><Icon of="starred" size={16} /><span>This month has an extra pay day.</span></p>}
       {soon.length > 0 && <ul class="lines">{soon.map(({ rec, day }) => <li class="line" key={rec.id}><button type="button" onClick={() => go('subscriptions', rec.id)}><span>{rec.data.name}</span><small>{money(rec.data.price)}, {midSentence(relative(day, t))}</small></button></li>)}</ul>}

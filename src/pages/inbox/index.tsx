@@ -5,7 +5,7 @@ import { patchMany, restore, type Rec } from '../../core/store';
 import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
+import { CardName, confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import { homePins } from '../../pins/Pins';
 import { addReminder, openSheet, reminders, setReminderDone, type Reminder } from '../../pins/data';
@@ -51,10 +51,11 @@ const Row = ({ e }: { e: Entry }) => {
   const title = e.type === 'note' ? e.rec.data.text : e.item.title;
   const open = () => {
     if (!e.read) setRead([e], true);
-    if (e.type === 'reminder') (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
+    if (e.type === 'note') return go('notes', e.key);
+    (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
   };
   const menu: MenuItem[] = [
-    ...(e.type === 'reminder' ? [{ label: 'Open', icon: 'arrow-up-right', run: open }] : []),
+    e.type === 'reminder' ? { label: 'Open', icon: 'arrow-up-right', run: open } : { label: 'Edit', icon: 'pencil', run: open },
     { label: e.read ? 'Mark unread' : 'Mark read', icon: 'check', run: () => setRead([e], !e.read) },
     { label: 'Snooze', icon: 'clock', children: [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }] },
     { label: 'Delete', icon: 'trash', danger: true, line: true, run: () => drop([e], e.type === 'note' ? 'Note' : 'Reminder') },
@@ -116,7 +117,7 @@ export default definePage({
   widget: () => {
     const list = entries().filter(e => !e.read).slice(0, 4);
     return (
-      <section class="card"><h2>Inbox</h2>
+      <section class="card"><h2><CardName>Inbox</CardName></h2>
         {list.length ? <ul class="mini">{list.map(e => <li key={e.key}><button type="button" onClick={() => (e.type === 'note' ? go('inbox', e.key) : go(e.item.page.id, e.item.recordId))}><Tile page={e.type === 'note' ? 'notes' : e.item.page.id} icon={e.type === 'note' ? 'note' : getPage(e.item.page.id)!.icon} size={16} /><span>{e.type === 'note' ? e.rec.data.text : e.item.title}</span><small>{e.type === 'note' ? '' : e.item.body}</small></button></li>)}</ul> : <p class="muted">Nothing unread.</p>}
       </section>
     );

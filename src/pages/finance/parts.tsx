@@ -1,8 +1,10 @@
 /** Small pieces shared by the finance tabs and the subscriptions page. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
+import { fmtFull, today, type Day } from '../../core/dates';
 import { useEffect, useState } from 'preact/hooks';
-import { Dialog, Field, openMenu } from '../../core/ui';
+import { Dialog, Field, RowTools } from '../../core/ui';
+export { RowTools };
 import { Icon } from '../../core/icons';
 import { cat, allCategories } from './data';
 import { money, moneyInput, parseMoney, type Pence } from './money';
@@ -54,13 +56,32 @@ export const Stat = ({ label, value, note, tone }: { label: string; value: strin
 export const Blocks = ({ part, label, over }: { part: number; label: string; over?: boolean }) => (
   <div class={`progress ${over ? 'over' : ''}`} role="img" aria-label={label}><i style={{ width: `${Math.min(100, Math.max(part > 0 ? 2 : 0, part * 100))}%` }} /></div>
 );
-/** The visible way to change a row. Tapping the row itself does the same as Edit. */
-export const RowTools = ({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) => (
-  <span class="row-tools"><button type="button" class="link" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>
-    <button type="button" class="icon-btn" aria-label={`More for ${name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: edit }, { label: 'Delete', danger: true, run: remove }], name)}><Icon of="dots" size={16} /></button></span>
-);
 /** An offer made from what was found on statements. */
 export const Offer = ({ title, body, yes, run, no }: { title: string; body: string; yes: string; run: () => void; no: () => void }) => (
   <li class="offer"><div><b>{title}</b><small>{body}</small></div><button type="button" class="btn" onClick={run}>{yes}</button><button type="button" class="icon-btn" aria-label={`No thanks: ${title}`} title="No thanks" onClick={no}><Icon of="close" size={14} /></button></li>
 );
 export const Amount = ({ p }: { p: Pence }) => <span class={`amount ${p > 0 ? 'in' : ''}`}>{p > 0 ? '+' : ''}{money(p)}</span>;
+export interface LogRow { id: string; day: Day; amount: Pence; note?: string }
+/** What has been put in or paid so far, each of which can be corrected or deleted. `both` allows money taken out as well. */
+export const MoneyLog = ({ title, rows, both, save, remove, close, children }: { title: string; rows: LogRow[]; both?: boolean; save: (id: string, d: { day: Day; amount: Pence }) => void; remove: (id: string) => void; close: () => void; children?: ComponentChildren }) => {
+  const [edit, setEdit] = useState<LogRow | null>(null);
+  const say = (r: LogRow) => `${money(r.amount)}, ${fmtFull(r.day)}`;
+  return (
+    <>
+      <Dialog title={title} onClose={close}>
+        {rows.length > 0 && <ul class="lines">{rows.map(r => <li class="line" key={r.id}><button type="button" onClick={() => setEdit(r)}><span>{fmtFull(r.day)}{r.note && <small class="block">{r.note}</small>}</span><b>{both && r.amount > 0 ? '+' : ''}{money(r.amount)}</b></button><RowTools name={say(r)} edit={() => setEdit(r)} remove={() => remove(r.id)} /></li>)}</ul>}
+        {children}
+      </Dialog>
+      {edit && <LogEditor key={edit.id} r={edit} both={both} save={d => save(edit.id, d)} remove={() => remove(edit.id)} close={() => setEdit(null)} />}
+    </>
+  );
+};
+const LogEditor = ({ r, both, save, remove, close }: { r: LogRow; both?: boolean; save: (d: { day: Day; amount: Pence }) => void; remove: () => void; close: () => void }) => {
+  const [amount, setAmount] = useState<Pence | null>(Math.abs(r.amount)), [day, setDay] = useState(r.day), [out, setOut] = useState(r.amount < 0);
+  return (
+    <FormDialog title="Change this entry" close={close} remove={remove} save={() => { if (!amount || !day) return; save({ day, amount: out ? -Math.abs(amount) : Math.abs(amount) }); close(); }}>
+      <div class="row"><MoneyField label="Amount" required value={amount} set={setAmount} /><Field label="Date"><input type="date" required max={today.value} value={day} onInput={e => setDay(e.currentTarget.value)} /></Field></div>
+      {both && <label class="toggle"><span>I took this out</span><input type="checkbox" role="switch" checked={out} onChange={e => setOut(e.currentTarget.checked)} /></label>}
+    </FormDialog>
+  );
+};

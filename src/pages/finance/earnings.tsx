@@ -6,7 +6,7 @@ import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
 import { emit } from '../../core/bus';
 import { cycleName } from '../subscriptions/data';
-import { dismiss, entries, incomes, mainPay, sum, type Income } from './data';
+import { dismiss, entries, incomes, mainPay, sum, txs, type Income, type Tx } from './data';
 import { foundPay } from './sums';
 import { money, pounds, type Pence } from './money';
 import { nextExtra, nextPay, payMonths } from './pay';
@@ -60,7 +60,7 @@ const PayYear = ({ pay, edit }: { pay: Rec<Income>; edit: () => void }) => {
 };
 /** Set to open the editor for an income from another tab, the calendar or search. */
 export const openIncome = signal<string | null>(null);
-export const Earnings = () => {
+export const Earnings = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
   const t = today.value;
   const [edit, setEdit] = useState<Rec<Income> | Partial<Income> | null>(null);
   useEffect(() => { const r = openIncome.value && incomes.get(openIncome.value); openIncome.value = null; if (r) setEdit(r); }, [openIncome.value]);
@@ -83,7 +83,7 @@ export const Earnings = () => {
             <ul class="lines">{incomes.all.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{r.data.repeat ? cycleName(r.data.repeat) : 'Once'}{r.id === pay?.id ? ', main pay' : ''}</small></span><b>{money(r.data.amount)}</b></button><RowTools name={r.data.name} edit={() => setEdit(r)} remove={() => removeIncome(r)} /></li>)}</ul>
           </Card>
           <Card title="Money received">
-            <ul class="lines">{got.slice(0, 8).map(e => <li class="line" key={e.id}><span class="grow">{e.shown}<small class="block">{fmtFull(e.day)}</small></span><Amount p={e.amount} /></li>)}</ul>
+            <ul class="lines">{got.slice(0, 8).map(e => <li class="line" key={e.id}><button type="button" aria-label={`Edit ${e.shown}, ${money(e.amount)}`} onClick={() => open(txs.get(e.id))}><span>{e.shown}<small class="block">{fmtFull(e.day)}</small></span><Amount p={e.amount} /></button></li>)}</ul>
             {!got.length && <p class="muted">Income from your statements shows here.</p>}
           </Card>
         </div>

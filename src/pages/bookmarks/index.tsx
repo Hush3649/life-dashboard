@@ -5,8 +5,8 @@ import { purge, type Rec } from '../../core/store';
 import { daysBetween, fmtShort, relative, toDay, today } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
-import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, safeUrl, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
-import { addBookmark, allTags, asLink, bookmarks, findSame, folderNamed, folders, hostOf, importFound, parseTags, setLater, sortedFolders, type Bookmark, type Folder } from './data';
+import { CardName, attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, safeUrl, toast, toastDeleted, Toggle, type MenuItem, renameItem } from '../../core/ui';
+import { addBookmark, allTags, asLink, bookmarks, changeTag, findSame, folderNamed, folders, hostOf, importFound, parseTags, setLater, sortedFolders, type Bookmark, type Folder } from './data';
 import { canCheck, checkLinks, linkInfo } from './check';
 import { parseBookmarks, toHtml, toSheet } from './transfer';
 import './bookmarks.css';
@@ -73,7 +73,7 @@ const FolderEditor = ({ rec, close }: { rec: Rec<Folder>; close: () => void }) =
 };
 
 const removeOne = (r: Rec<Bookmark>) => { bookmarks.remove(r.id); toastDeleted('Bookmark', r.id); };
-const Row = ({ r, edit, flash, pickTag }: { r: Rec<Bookmark>; edit: () => void; flash: boolean; pickTag: (t: string) => void }) => {
+const Row = ({ r, edit, flash, pickTag, tagMenu }: { r: Rec<Bookmark>; edit: () => void; flash: boolean; pickTag: (t: string) => void; tagMenu: (t: string) => MenuItem[] }) => {
   const d = r.data, host = hostOf(d.url), folder = folderName(d.folder);
   const menu = (): MenuItem[] => [
     { label: 'Edit', run: edit },
@@ -88,7 +88,7 @@ const Row = ({ r, edit, flash, pickTag }: { r: Rec<Bookmark>; edit: () => void; 
       <div class="mark-main">
         <a href={safeUrl(d.url) ?? undefined} target="_blank" rel="noopener noreferrer">{d.title}</a>
         <p class="meta"><span>{host}</span>{folder && <span>{folder}</span>}{d.check?.state === 'dead' && <span class="late">Dead link: {d.check.why.toLowerCase()}</span>}{d.check?.state === 'unsure' && <span>Could not check: {d.check.why.toLowerCase()}</span>}{d.notes && <span class="clip">{d.notes}</span>}</p>
-        {d.tags.length > 0 && <p class="tag-line">{d.tags.map(t => <button type="button" key={t} onClick={() => pickTag(t)}>#{t}</button>)}</p>}
+        {d.tags.length > 0 && <p class="tag-line">{d.tags.map(t => <button type="button" key={t} onClick={() => pickTag(t)} onContextMenu={e => openMenu(e, tagMenu(t), `#${t}`)}>#{t}</button>)}</p>}
       </div>
       <button type="button" class="icon-btn star" aria-label={`Read later: ${d.title}`} title={d.later ? 'Mark as read' : 'Read later'} aria-pressed={d.later} onClick={() => setLater(r, !d.later)}><Icon of={BOOK} size={16} /></button>
       <button type="button" class="icon-btn star" aria-label={`Favourite: ${d.title}`} title="Favourite" aria-pressed={d.favourite} onClick={() => bookmarks.patch(r.id, { favourite: !d.favourite })}><Icon of={d.favourite ? 'starred' : 'star'} size={16} /></button>
@@ -179,6 +179,10 @@ const Page = () => {
     if (await confirmBox({ title: `Delete the folder ${f.data.name}?`, body: 'Its bookmarks stay. Restoring the folder puts them back in it.', yes: 'Delete folder', danger: true })) { folders.remove(f.id); toastDeleted('Folder', f.id); }
   };
   const folderMenu = (f: Rec<Folder>): MenuItem[] => [{ label: 'Rename', run: () => setFolderEdit(f) }, { label: 'Delete', danger: true, run: () => void removeFolder(f) }];
+  const tagMenu = (t: string): MenuItem[] => [
+    renameItem(t, v => { const name = v.replaceAll(',', ' ').replace(/^#/, '').replace(/\s+/g, ' ').trim(); if (!name) return; const { to, undo } = changeTag(t, name); if (tag === t) setTag(to); toast(`#${t} is now #${to}`, { label: 'Undo', run: undo }); }, { title: 'Rename this tag everywhere' }),
+    { label: 'Delete tag', danger: true, run: () => { const { undo } = changeTag(t, ''); toast(`#${t} taken off its bookmarks`, { label: 'Undo', run: undo }); } },
+  ];
   const Chip = ({ id, name, f }: { id: string; name: string; f?: Rec<Folder> }) => <button type="button" class="chip" aria-pressed={view === id} onClick={() => pick(id)} onContextMenu={f && (e => openMenu(e, folderMenu(f), name))}>{name}</button>;
   const rec = editing ? bookmarks.get(editing) : undefined;
   return (
@@ -203,10 +207,11 @@ const Page = () => {
         <div class="mark-tools">
           <input type="search" aria-label="Find a bookmark" placeholder="Find a bookmark" value={q} onInput={e => { setQ(e.currentTarget.value); setMax(PAGE); }} />
           {tags.length > 0 && <select aria-label="Tag" value={tag} onChange={e => { setTag(e.currentTarget.value); setMax(PAGE); }}><option value="">Any tag</option>{tags.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}</select>}
+          {tag && <button type="button" class="icon-btn" aria-label={`Options for the tag ${tag}`} title="Rename or delete this tag" onClick={e => openMenu(e, tagMenu(tag), `#${tag}`)}><Icon of="dots" size={16} /></button>}
           <select aria-label="Sort by" value={sort} onChange={e => setSort(e.currentTarget.value as Sort)}><option value="new">Newest first</option><option value="name">Name</option><option value="site">Site</option></select>
         </div>
       )}
-      <ul class="mark-rows">{shown.slice(0, max).map(r => <Row key={r.id} r={r} flash={flash === r.id} edit={() => setEditing(r.id)} pickTag={t => { setTag(t); pick('all'); }} />)}</ul>
+      <ul class="mark-rows">{shown.slice(0, max).map(r => <Row key={r.id} r={r} flash={flash === r.id} edit={() => setEditing(r.id)} tagMenu={tagMenu} pickTag={t => { setTag(t); pick('all'); }} />)}</ul>
       {shown.length > max && <button type="button" class="btn" onClick={() => setMax(max + PAGE)}>Show more ({shown.length - max})</button>}
       {view === 'dead' && dead.length > 1 && <button type="button" class="link" onClick={async () => { const ids = dead.map(r => r.id); if (await confirmBox({ title: `Delete all ${ids.length} dead links?`, body: 'They stay in recently deleted for 30 days.', yes: 'Delete', danger: true })) { bookmarks.remove(...ids); toastDeleted('Dead links', ...ids); } }}>Delete all dead links</button>}
       {!shown.length && (all.length ? <Empty title={q || tag ? 'No match' : view === 'later' ? 'Nothing waiting to be read' : 'Nothing here yet'} /> : <Empty title="Save your first bookmark"><p>Paste a link above, or import the file your browser makes. In Chrome that is Bookmarks, then Export bookmarks.</p></Empty>)}
@@ -235,7 +240,7 @@ export default definePage({
   widget: () => {
     const list = waiting();
     return list.length ? (
-      <section class="card"><h2>Read later</h2>
+      <section class="card"><h2><CardName>Read later</CardName></h2>
         <ul class="lines">{list.slice(0, 4).map(r => <li class="line" key={r.id}><input type="checkbox" aria-label={`Read: ${r.data.title}`} checked={false} onChange={() => setLater(r, false)} /><a class="read-link" href={safeUrl(r.data.url) ?? undefined} target="_blank" rel="noopener noreferrer"><span>{r.data.title}</span><small>{relative(toDay(new Date(r.data.laterAt ?? r.createdAt)), today.value)}</small></a></li>)}</ul>
         {list.length > 4 && <button type="button" class="link" onClick={() => go('bookmarks')}>{list.length - 4} more</button>}
       </section>

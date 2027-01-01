@@ -6,7 +6,7 @@ import { reorder } from '../../core/order';
 import { addMonths, daysBetween, fmtFull, fmtShort, monthStart, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
-import { Dialog, Empty, Field, openMenu, Segmented, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { Dialog, Empty, Field, openMenu, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { liveArea, sortedAreas } from '../areas/data';
 import { ClipChips, Clips } from '../../pins/Pins';
 import { addGoal, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Milestone, type Path } from './data';
@@ -96,11 +96,12 @@ const PathNamer = ({ goal, rec, close }: { goal: string; rec?: Rec<Path>; close:
 const Paths = ({ g, show, edit }: { g: Rec<Goal>; show?: readonly string[]; edit: (id: string) => void }) => {
   const ref = useCarry();
   const [naming, setNaming] = useState<string | 'new' | null>(null);
+  const main = g.data.mainPath || 'Main path', mainMenu: MenuItem[] = [renameItem(main, mainPath => goals.patch(g.id, { mainPath }), { title: 'Rename path', first: 'Main path' })];
   const more = pathsOf(g.id), rec = naming && naming !== 'new' ? paths.get(naming) : undefined;
   return (
     // Dragging a task in here must not also drag the goal.
     <div class="path-box" ref={ref} onPointerDown={e => e.stopPropagation()} onKeyDown={e => { if (e.altKey) e.stopPropagation(); }}>
-      {more.length > 0 && <h3 class="path-name">Main path</h3>}
+      {more.length > 0 && <div class="path-name" onContextMenu={e => openMenu(e, mainMenu, main)}><h3>{main}</h3><button type="button" class="icon-btn" aria-label={`More for ${main}`} onClick={e => openMenu(e, mainMenu, main)}><Icon of="dots" size={16} /></button></div>}
       <Route g={g} show={show} edit={edit} />
       {more.map((p, i) => {
         const items: MenuItem[] = [

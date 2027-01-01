@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
-import { newId, type Rec } from '../../core/store';
+import { newId, patchMany, type Rec } from '../../core/store';
 import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
-import { attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { CardName, attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import {
-  addQuick, appendDaily, dailyFor, dailyId, daysWritten, formatOf, isBlank, noteAsText, notes, PART_NAMES, quickNotes, ratingOf, saveFormat, searchText, snippet, songOf, STANDARD, streak, TYPE_NAMES,
+  addQuick, appendDaily, dailyFor, dailyId, daysWritten, formatOf, isBlank, isSong, noteAsText, notes, PART_NAMES, quickNotes, ratingOf, saveFormat, searchText, snippet, songOf, STANDARD, streak, TYPE_NAMES,
   writeDaily, writeNote, writeQuick, type Note, type NoteType, type Part, type PartType, type QuickNote,
 } from './data';
 import { parseSong, songName, type Song } from './song';
@@ -223,19 +223,32 @@ const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
 };
 
 /* ---------- Songs ---------- */
-const Songs = ({ openNote }: { openNote: (r: Rec<Note>) => void }) => {
+const Songs = ({ openNote, openQuick }: { openNote: (r: Rec<Note>) => void; openQuick: (id: string) => void }) => {
   const [playing, setPlaying] = useState<string | null>(null);
   const all: { key: string; song: Song; day: Day; note?: Rec<Note> }[] = [
     ...notes.all.flatMap(r => { const song = songOf(r.data.parts); return song ? [{ key: r.id, song, day: r.data.day, note: r }] : []; }),
     ...quickNotes.all.flatMap(r => { const song = songOf(r.data.parts); return song ? [{ key: r.id, song, day: toDay(new Date(r.createdAt)) }] : []; }),
   ].sort((a, b) => b.day.localeCompare(a.day));
+  /** Changes the song inside whichever note it is kept in. */
+  const change = (key: string, to: (s: Song) => Song | null) => {
+    const r = notes.get(key) ?? quickNotes.get(key), was = r?.data.parts ?? {};
+    const put = (parts: typeof was) => patchMany([{ id: key, data: { parts } }]);
+    put(Object.fromEntries(Object.entries(was).map(([k, v]) => [k, isSong(v) ? to(v) : v])));
+    return () => put(was);
+  };
+  const menu = (s: (typeof all)[number]): MenuItem[] => [
+    renameItem(songName(s.song), title => change(s.key, x => ({ ...x, title })), { title: 'Name of this song' }),
+    { label: 'Open its note', run: () => (s.note ? openNote(s.note) : openQuick(s.key)) },
+    { label: 'Remove the song', danger: true, run: () => { const undo = change(s.key, () => null); toast('Song removed. Its note is still there', { label: 'Undo', run: undo }); } },
+  ];
   if (!all.length) return <Empty title="No songs yet"><p>Paste a Spotify or YouTube link into any note and it is kept here by day.</p></Empty>;
   return (
     <ul class="note-rows">{all.slice(0, 300).map(s => (
-      <li key={s.key} class="song-row">
+      <li key={s.key} class="song-row" onContextMenu={e => openMenu(e, menu(s), songName(s.song))}>
         <div class="note-row">
           <button type="button" class="note-open" aria-expanded={playing === s.key} onClick={() => setPlaying(playing === s.key ? null : s.key)}><span><b><Icon of={SONG} size={14} /> {songName(s.song)}</b><small>{relative(s.day, today.value)}</small></span></button>
-          {s.note && <button type="button" class="link" onClick={() => openNote(s.note!)}>Open note</button>}
+          <button type="button" class="link" onClick={() => (s.note ? openNote(s.note) : openQuick(s.key))}>Open note</button>
+          <button type="button" class="icon-btn" aria-label={`More for ${songName(s.song)}`} onClick={e => openMenu(e, menu(s), songName(s.song))}><Icon of="dots" size={16} /></button>
         </div>
         {playing === s.key && <SongPlayer song={s.song} />}
       </li>
@@ -270,7 +283,7 @@ const Page = () => {
       {tab === 'daily' && <Daily day={day} setDay={setDay} />}
       {tab === 'diary' && <Diary open={diary} setOpen={setDiary} />}
       {tab === 'quick' && <Quick open={quick} setOpen={setQuick} />}
-      {tab === 'songs' && <Songs openNote={show} />}
+      {tab === 'songs' && <Songs openNote={show} openQuick={id => { setTab('quick'); setQuick(id); }} />}
       {format && tab !== 'songs' && <FormatEditor type={tab} close={() => setFormat(false)} />}
     </>
   );
@@ -308,7 +321,7 @@ export default definePage({
     const r = dailyFor(today.value);
     const song = songOf(r?.data.parts);
     return (
-      <section class="card"><h2>Today's note</h2>
+      <section class="card"><h2><CardName>Today's note</CardName></h2>
         {r && snippet(r.data.parts) ? <p class="note-peek">{snippet(r.data.parts)}</p> : <p class="muted">Nothing written yet.</p>}
         {song && <SongPlayer song={song} />}
         <button type="button" class="btn" onClick={() => go('notes')}>{r ? 'Open it' : 'Start writing'}</button>

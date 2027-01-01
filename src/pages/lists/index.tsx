@@ -168,6 +168,12 @@ const Page = () => {
     setTimeout(() => setFlash(''), 1800);
   }, [focus]);
   const ref = useSortable((id, _l, i) => patchMany(reorder(sorted(), id, i)));
+  const indexMenu = (x: Rec<List>): MenuItem[] => [
+    { label: 'Name and style', run: () => setEdit(x.id) },
+    { label: x.data.starred ? 'Take off the home page' : 'Show on the home page', run: () => lists.patch(x.id, { starred: !x.data.starred }) },
+    { label: 'Duplicate', run: () => show(copyList(x).id) },
+    { label: 'Delete list', danger: true, run: () => { lists.remove(x.id); toastDeleted('List', x.id); } },
+  ];
   const counts = new Map<string, [number, number]>();
   for (const r of items.all) { const c = counts.get(r.data.list) ?? [0, 0]; counts.set(r.data.list, [c[0] + 1, c[1] + +r.data.done]); }
   return (
@@ -177,7 +183,7 @@ const Page = () => {
         <ul class="list-index" ref={ref} data-sort-list="lists">{all.map(x => {
           const [n, d] = counts.get(x.id) ?? [0, 0];
           return (
-            <li key={x.id} data-sort-id={x.id} class={x.id === shown?.id ? 'on' : ''}>
+            <li key={x.id} data-sort-id={x.id} class={x.id === shown?.id ? 'on' : ''} onContextMenu={e => openMenu(e, indexMenu(x), x.data.name)}>
               <span class="grip" data-grip aria-hidden="true"><Icon of="grip" size={14} /></span>
               <button type="button" aria-current={x.id === shown?.id || undefined} onClick={() => show(x.id)}>
                 <span><b>{x.data.name}</b><small>{x.data.style === 'ticks' && n ? `${d} of ${n}` : n === 1 ? '1 item' : `${n} items`}</small></span>
