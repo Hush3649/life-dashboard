@@ -1,6 +1,6 @@
 import './home.css';
 import { useEffect } from 'preact/hooks';
-import { definePage, GROUPS } from '../../core/registry';
+import { definePage, groupName } from '../../core/registry';
 import { fmtLong, now, today } from '../../core/dates';
 import { currentLayout, setSetting, setting } from '../../core/settings';
 import { allRecords, purge, revision } from '../../core/store';
@@ -25,7 +25,7 @@ const CardChooser = () => {
       <p class="muted">Tap a card to add it or take it off.</p>
       <div class="all-pages">
         <section><h3>Overviews</h3><div>{builtIn.map(c => <Choice key={c.id} id={`own:${c.id}`} />)}<Choice id="today" />{groups.filter(g => g.id !== 'system').map(g => <Choice key={g.id} id={`group:${g.id}`} />)}</div></section>
-        {groups.map(g => <section key={g.id}><h3>{GROUPS.find(x => x.id === g.id)!.name}</h3><div>{g.tabs.map(t => <Choice key={t} id={`page:${t}`} />)}</div></section>)}
+        {groups.map(g => <section key={g.id}><h3>{groupName(g.id)}</h3><div>{g.tabs.map(t => <Choice key={t} id={`page:${t}`} />)}</div></section>)}
       </div>
       <Toggle label="Daily questions" hint="Above the cards" on={setting('homeCheckins')} set={v => setSetting('homeCheckins', v)} />
       <footer><button type="button" class="btn" onClick={resetCards}>Put back the first layout</button><button type="button" class="btn primary" onClick={() => { choosingCards.value = false; }}>Done</button></footer>
@@ -38,7 +38,7 @@ const Page = () => {
   const name = setting('name');
   const hello = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   revision.value;
-  const mine = allRecords().filter(r => !r.purged && !r.deletedAt && !['setting', 'notice-state', 'checkin', 'card-picture', 'quick-link'].includes(r.kind));
+  const mine = allRecords().filter(r => !r.purged && !r.deletedAt && !['setting', 'notice-state', 'checkin', 'card-picture', 'quick-link', 'name'].includes(r.kind));
   const examples = mine.filter(r => r.id.startsWith(EXAMPLE));
   return (
     <>
@@ -53,4 +53,4 @@ const Page = () => {
   );
 };
 export default definePage({ id: 'home', title: 'Home', icon: 'home', group: 'today', position: 1, keywords: 'dashboard start today', component: Page, banner: Banner,
-  kinds: { 'card-picture': { label: 'Card picture', title: () => '', hidden: true } } });
+  kinds: { 'card-picture': { label: 'Card picture', title: () => '', hidden: true }, name: { label: 'Name', title: d => d.text ?? '', hidden: true } } });

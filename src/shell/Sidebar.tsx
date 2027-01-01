@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks';
-import { allPages, getPage, GROUPS, type PageDef } from '../core/registry';
+import { allPages, firstName, getPage, GROUPS, groupName, type PageDef } from '../core/registry';
 import { currentLayout, currentPins, moveTab, setSetting, setting } from '../core/settings';
 import { go, route } from '../core/nav';
 import { tintOf } from '../core/looks';
 import { Icon } from '../core/icons';
-import { openMenu, Tile, useSortable, type MenuItem } from '../core/ui';
+import { openMenu, renameNamed, Tile, useSortable, type MenuItem } from '../core/ui';
 import { useDragOut } from '../core/drag';
 import { homeItem } from '../pages/home/cards';
 import { searchOpen } from './Search';
@@ -18,6 +18,7 @@ export const tabMenu = (p: PageDef): MenuItem[] => {
   return [
     ...(p.id === 'home' ? [] : [homeItem(`page:${p.id}`)]),
     { label: setting('starred').includes(p.id) ? 'Remove star' : 'Star', icon: 'star', run: () => toggleStar(p.id) },
+    renameNamed(`page:${p.id}`, firstName(`page:${p.id}`), { title: 'Rename this page' }),
     { label: 'Open on start', icon: 'flag', off: setting('startPage') === p.id, run: () => setSetting('startPage', p.id) },
     {
       label: 'Pin to the top, and the phone bar', icon: 'map-pin', off: pins.includes(p.id),
@@ -25,7 +26,7 @@ export const tabMenu = (p: PageDef): MenuItem[] => {
     },
     {
       label: 'Move to group', icon: 'sidebar',
-      children: GROUPS.filter(g => !currentLayout().find(l => l.id === g.id)!.tabs.includes(p.id)).map(g => ({ label: g.name, run: () => moveTab(p.id, g.id, 999) })),
+      children: GROUPS.filter(g => !currentLayout().find(l => l.id === g.id)!.tabs.includes(p.id)).map(g => ({ label: groupName(g.id), run: () => moveTab(p.id, g.id, 999) })),
     },
   ];
 };
@@ -72,7 +73,7 @@ export const Tabs = ({ done }: { done?: () => void }) => {
   return (
     <div class="tabs" ref={ref} data-scroll>
       {starred.length > 0 && Group({ id: 'starred', name: 'Starred', tabs: starred, sortable: false })}
-      {listed().filter(g => g.tabs.length).map(g => Group({ id: g.id, name: GROUPS.find(x => x.id === g.id)!.name, tabs: g.tabs.map(t => getPage(t)!), sortable: true }))}
+      {listed().filter(g => g.tabs.length).map(g => Group({ id: g.id, name: groupName(g.id), tabs: g.tabs.map(t => getPage(t)!), sortable: true }))}
     </div>
   );
 };
@@ -102,7 +103,7 @@ export const AllPages = ({ done }: { done: () => void }) => {
   return (
     <div class="all-pages">
       {groups.map(g => (
-        <section key={g.id}><h3>{g.id === 'starred' ? 'Starred' : GROUPS.find(x => x.id === g.id)!.name}</h3>
+        <section key={g.id}><h3>{g.id === 'starred' ? 'Starred' : groupName(g.id)}</h3>
           <div>{g.tabs.map(id => { const p = getPage(id)!; return (
             <button type="button" class="app-tile" key={id} aria-current={route.value.page === id ? 'page' : undefined} onClick={() => { go(id); done(); }} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}>
               <Tile page={id} icon={p.icon} size={26} /><span>{p.title}</span>{count(p.badge?.() ?? 0)}

@@ -9,7 +9,7 @@ import { areas, type Area } from '../areas/data';
 export const QUEST_XP = 50;
 export const GOAL_XP = 100;
 
-export interface Goal extends Ordered { title: string; why: string; /** An area id, or null. */ area: string | null; start: Day; target: Day | null; done: boolean; doneAt: number | null }
+export interface Goal extends Ordered { title: string; why: string; /** An area id, or null. */ area: string | null; start: Day; target: Day | null; done: boolean; doneAt: number | null; /** The name given to its main path, which has no record of its own. */ mainPath?: string }
 export interface Step { id: string; text: string; done: boolean }
 /** One way to reach a goal. A goal always has its main path, which has no record; these are any others. */
 export interface Path extends Ordered { goal: string; name: string }

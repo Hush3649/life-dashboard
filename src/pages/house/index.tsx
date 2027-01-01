@@ -4,11 +4,12 @@ import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { clearFocus, go, route } from '../../core/nav';
 import { syncAvailable } from '../../core/sync';
-import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
+import { CardName, confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem, renameItem } from '../../core/ui';
 import {
   active, allSwitches, asksFirst, byRoom, choiceOf, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, isLight, isOn, keepsOnline, labelOf, levelOf, link, makerOf, patchDevice, readingsOf, readOnly, recordId,
-  litIn, removeScene, roomKind, roomNames, routines, slotsIn, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
+  litIn, removeScene, roomKind, roomNames, renameRoom, routines, slotsIn, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Routine, type Scene, type SceneRow, type Target, type Value,
 } from './data';
+import type { Rec } from '../../core/store';
 import { HOUSE, iconOf } from './icons';
 import { RoomArt } from './RoomArt';
 import { canReach, control, controlMany, live, loading, plugProblem, problem, refresh, runScene, pressRoutine, SAY, sayWhy, startDemo, stopDemo } from './live';
@@ -65,6 +66,10 @@ const Row = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () =>
 };
 const RoomView = ({ name, list, open, menu }: { name: string; list: readonly Device[]; open: (id: string) => void; menu: (e: MouseEvent, d: Device) => void }) => {
   const states = live.value, slots = slotsIn(list), on = lightsOn(list).length, lights = list.filter(isLight).length;
+  const roomMenu: MenuItem[] = [
+    renameItem(list[0].room, to => renameRoom(list[0], to), { label: list[0].room ? 'Rename room' : 'Put these in a room', title: list[0].room ? 'Rename this room' : 'Which room are these in?' }),
+    { label: 'Turn the lights off', off: !on, run: () => lightsOff(list, name) },
+  ];
   /** Pressing a lamp in the picture works the real one. */
   const tap = (slot: 'main' | 'lamp') => {
     const mine = list.filter(d => slots.get(d.device) === slot && states.get(d.device)?.online);
@@ -73,9 +78,9 @@ const RoomView = ({ name, list, open, menu }: { name: string; list: readonly Dev
     return () => { for (const d of mine) void send(d, allSwitches(d, !lit)); };
   };
   return (
-    <section class="hs-room" aria-label={name}>
+    <section class="hs-room" aria-label={name} onContextMenu={e => openMenu(e, roomMenu, name)}>
       <RoomArt kind={roomKind(name)} lit={litIn(list, states)} tap={{ main: tap('main'), lamp: tap('lamp') }} />
-      <header><h2>{name}</h2>{on > 0 ? <button type="button" class="link" aria-label={`Turn off the lights in ${name}`} onClick={() => lightsOff(list, name)}>{on > 1 ? 'Turn lights off' : 'Turn light off'}</button> : lights > 0 && <small>{lights > 1 ? 'Lights are off' : 'Light is off'}</small>}</header>
+      <header><h2>{name}</h2>{on > 0 ? <button type="button" class="link" aria-label={`Turn off the lights in ${name}`} onClick={() => lightsOff(list, name)}>{on > 1 ? 'Turn lights off' : 'Turn light off'}</button> : lights > 0 && <small>{lights > 1 ? 'Lights are off' : 'Light is off'}</small>}<button type="button" class="icon-btn" aria-label={`More for ${name}`} onClick={e => openMenu(e, roomMenu, name)}><Icon of="dots" size={16} /></button></header>
       <ul>{list.map(d => <Row key={d.device} d={d} s={states.get(d.device)} open={() => open(d.device)} menu={e => menu(e, d)} />)}</ul>
     </section>
   );
@@ -90,6 +95,11 @@ const ControlRow = ({ d, c, v, off }: { d: Device; c: Control; v: Value | undefi
   return <div class="hs-row"><span>{labelOf(c)}</span>{range.length <= 4 && range.map(r => choiceOf(c, r)).join('').length < 26
     ? <Segmented label={labelOf(c)} value={String(v ?? '')} options={range.map(r => ({ value: r, label: choiceOf(c, r) }))} set={x => { if (!off) set(x); }} />
     : <select aria-label={labelOf(c)} disabled={off} value={String(v ?? '')} onChange={e => set(e.currentTarget.value)}>{v === undefined && <option value="">Unknown</option>}{range.map(r => <option key={r} value={r}>{choiceOf(c, r)}</option>)}</select>}</div>;
+};
+/** An empty name, or its first one, goes back to what the device calls it. */
+const nameSocket = (d: Device, c: Control, text: string) => {
+  const { [c.code]: _, ...rest } = d.labels ?? {}, t = text.trim();
+  patchDevice(d.device, { labels: t && t !== (c.first ?? labelOf(c)) ? { ...rest, [c.code]: t } : rest });
 };
 const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
   const s = live.value.get(d.device), v = s?.values ?? {}, off = !s?.online;
@@ -113,7 +123,11 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
         {usual.map(c => <ControlRow key={c.code} d={d} c={c} v={v[c.code]} off={off} />)}
         {more.length > 0 && <details><summary>More settings</summary><div class="hs-rows">{more.map(c => <ControlRow key={c.code} d={d} c={c} v={v[c.code]} off={off} />)}</div></details>}
       </div>
-      {makerOf(d.device) === 'tplink' && <Field label="Room" hint="Pick one of your rooms or type a new one"><input list="hs-room-names" maxLength={40} value={d.room} onChange={e => patchDevice(d.device, { place: e.currentTarget.value.trim() })} /></Field>}
+      <div class="row">
+        <Field label="Name" hint={d.called ? `${makerOf(d.device) === 'tplink' ? 'TP-Link' : 'Smart Life'} calls it ${d.first}. Empty this to go back.` : 'Changes it here, not in its own app'}><input maxLength={60} value={d.name} onChange={e => { const name = e.currentTarget.value.trim(); patchDevice(d.device, { called: name === (d.first ?? d.name) ? '' : name }); }} /></Field>
+        <Field label="Room" hint="Pick one of your rooms or type a new one"><input list="hs-room-names" maxLength={40} value={d.room} onChange={e => patchDevice(d.device, { place: e.currentTarget.value.trim() })} /></Field>
+      </div>
+      {sw.length > 1 && <details><summary>Name the sockets</summary><div class="hs-rows">{sw.map(c => <Field key={c.code} label={c.first ?? labelOf(c)}><input maxLength={40} value={labelOf(c)} onChange={e => nameSocket(d, c, e.currentTarget.value)} /></Field>)}</div></details>}
       <datalist id="hs-room-names">{roomNames().map(r => <option key={r} value={r} />)}</datalist>
       <Toggle label="Favourite" hint="Shown first, and on the home page" on={d.star} set={star => patchDevice(d.device, { star })} />
     </Dialog>
@@ -203,8 +217,11 @@ const Page = () => {
   const lit = lightsOn(shown).length, lamps = shown.filter(isLight).length;
   const joined = l.tuya || !!l.tplink, connected = joined || isDemo;
   const sceneMenu = (s: SceneRow): MenuItem[] => [{ label: 'Edit', run: () => setEdit({ row: s }) }, { label: 'Delete', danger: true, run: () => { removeScene(s.id); if (!isDemo) toastDeleted(s.data.name, s.id); } }];
+  const routineName = (r: Rec<Routine>) => r.data.called || r.data.name;
+  const routineMenu = (r: Rec<Routine>): MenuItem[] => [renameItem(routineName(r), n => routines.patch(r.id, { called: n === r.data.name ? '' : n }), { first: r.data.name })];
   const menu = (d: Device): MenuItem[] => [
     { label: 'Open', run: () => setOpen(d.device) },
+    renameItem(d.name, called => patchDevice(d.device, { called: called === (d.first ?? d.name) ? '' : called }), { first: d.first ?? d.name }),
     { label: d.star ? 'Remove from favourites' : 'Add to favourites', run: () => patchDevice(d.device, { star: !d.star }) },
     { label: 'Hide', run: () => { patchDevice(d.device, { hidden: true }); toast(`${d.name} hidden`, { label: 'Undo', run: () => patchDevice(d.device, { hidden: false }) }); } },
   ];
@@ -238,7 +255,7 @@ const Page = () => {
               <button type="button" class="icon-btn" aria-label={`More for ${s.data.name}`} onClick={e => openMenu(e, sceneMenu(s), s.data.name)}><Icon of="dots" size={14} /></button>
             </div>
           ))}
-          {l.alexa && !isDemo && routines.all.map(r => <div class="hs-scene alexa" key={r.id}><button type="button" disabled={!reach} title="Alexa routine" onClick={() => void pressRoutine(r.data.routine, r.data.name)}>{r.data.name}<small>Alexa</small></button></div>)}
+          {l.alexa && !isDemo && routines.all.map(r => <div class="hs-scene alexa" key={r.id} onContextMenu={e => openMenu(e, routineMenu(r), routineName(r))}><button type="button" disabled={!reach} title="Alexa routine" onClick={() => void pressRoutine(r.data.routine, routineName(r))}>{routineName(r)}<small>Alexa</small></button><button type="button" class="icon-btn" aria-label={`More for ${routineName(r)}`} onClick={e => openMenu(e, routineMenu(r), routineName(r))}><Icon of="dots" size={14} /></button></div>)}
           {connected && shown.some(d => targetsIn(d).length > 0) && <button type="button" class="chip new" onClick={() => setEdit({ row: null })}><Icon of="plus" size={12} />New scene</button>}
         </section>
       )}
@@ -267,7 +284,7 @@ const Widget = () => {
   useEffect(() => { if (ready && reach) void refresh({ only: ids.split(' ') }); }, [ready, reach, ids]);
   if (!ready) return null;
   return (
-    <section class="card hs-widget"><h2><button type="button" onClick={() => go('house')}>Smart home</button></h2>
+    <section class="card hs-widget"><h2><button type="button" onClick={() => go('house')}><CardName>Smart home</CardName></button></h2>
       <ul>{stars.map(d => <Row key={d.device} d={d} s={live.value.get(d.device)} open={() => go('house', recordId(d.device))} />)}</ul>
       {problem.value && <small>{SAY[problem.value]}</small>}
     </section>
@@ -277,9 +294,9 @@ const Widget = () => {
 export default definePage({
   id: 'house', title: 'Smart home', icon: HOUSE, group: 'home', position: 1, keywords: 'lights plugs smart life tuya tp-link kasa tapo alexa routines scenes heating curtains devices', component: Page, widget: Widget,
   kinds: {
-    'house-device': { label: 'Device', title: (d: Device) => (d.gone ? '' : d.name), text: (d: Device) => `${d.room} ${d.type}` },
+    'house-device': { label: 'Device', title: (d: Device) => (d.gone ? '' : d.called || d.name), text: (d: Device) => `${d.place ?? ''} ${d.room} ${d.name} ${d.type}` },
     'house-scene': { label: 'Scene', title: (d: Scene) => d.name },
-    'house-routine': { label: 'Alexa routine', title: d => d.name },
+    'house-routine': { label: 'Alexa routine', title: d => d.called || d.name },
     'house-link': { label: 'Smart home link', title: () => '', hidden: true },
   },
 });

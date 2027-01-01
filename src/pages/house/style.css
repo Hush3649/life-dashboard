@@ -3,7 +3,7 @@
 .hs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; } .hs-bar > span, .hs-bar > p { flex: 1 1 220px; }
 .hs-scenes { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; } .hs-scenes .chip { min-height: 42px; padding: 0 14px; background: none; }
 .hs-scene { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); } .hs-scene > button:first-child { min-height: 40px; padding: 0 2px 0 16px; font-size: .9375rem; font-weight: 500; } .hs-scene:hover { border-color: var(--accent-ink); } .hs-scene > button:first-child:active { translate: 0 1px; } .hs-scene .icon-btn { width: 36px; height: 40px; }
-.hs-scene.alexa > button { display: flex; align-items: baseline; gap: 8px; padding-right: 16px; } .hs-scene.alexa small { font-weight: 400; }
+.hs-scene.alexa > button:first-child { display: flex; align-items: baseline; gap: 8px; } .hs-scene.alexa small { font-weight: 400; }
 
 .hs-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 18px; align-items: start; }
 .hs-room { background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shine), var(--shadow); padding: 0 20px 10px; overflow: hidden; } .hs-room .hs-art { margin: 0 -20px; -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); }

@@ -1,14 +1,14 @@
 import { useState } from 'preact/hooks';
 import { fmtFull, fmtLong, today } from '../../core/dates';
-import { attempt, Empty, Field, openMenu, Segmented, toast, toastDeleted, Toggle } from '../../core/ui';
+import { attempt, Empty, Field, openMenu, Segmented, toast, toastDeleted, Toggle, Dialog, renameItem } from '../../core/ui';
 import { saveFile, toCsv } from '../../core/download';
 import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
-import { accounts, addCategory, addTx, allCategories, between, cat, categories, entries, fin, mainAccount, payPlan, setBudget, setCategory, setFin, shopKey, shopOf, totals, txs, type Cat, type Entry, type Tx } from './data';
+import { accounts, addCategory, addTx, allCategories, between, cat, categories, entries, fin, firstCatName, mainAccount, payPlan, renameShop, setBudget, setCategory, setFin, shopKey, shopOf, totals, txs, type Cat, type Entry, type Tx } from './data';
 import { byCategory } from './sums';
 import { money, pounds, type Pence } from './money';
 import { periodAt } from './pay';
-import { Amount, Card, CategorySelect, FormDialog, importing, MoneyField } from './parts';
+import { Amount, Card, CategorySelect, RowTools, FormDialog, importing, MoneyField } from './parts';
 
 export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) => {
   const entry = rec && entries.value.find(e => e.id === rec.id);
@@ -20,6 +20,7 @@ export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) =
   const [category, setCat] = useState(entry?.cat ?? '');
   const [whole, setWhole] = useState(rec ? rec.data.category === null : true);
   const [account, setAccount] = useState(rec?.data.account ?? mainAccount()?.id ?? '');
+  const [called, setCalled] = useState(entry?.shown ?? '');
   const fromFile = !!rec && rec.data.source !== 'typed';
   // Until a category is picked, show the one this shop already has.
   const shown = category || shopOf(shopKey(name))?.category || (out ? 'general' : 'income');
@@ -29,12 +30,13 @@ export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) =
     let r = rec;
     if (!r) r = addTx(data);
     else txs.patch(r.id, fromFile ? { notes } : data);
+    if (fromFile && entry && called.trim() !== entry.shown) renameShop(entry.key, called.trim() === name ? '' : called);
     if (category && (category !== entry?.cat || whole !== (rec?.data.category === null))) setCategory(txs.get(r.id)!, category, whole);
     close();
   };
   return (
     <FormDialog title={rec ? 'Payment' : 'Add a payment'} close={close} save={save} remove={rec && (() => { txs.remove(rec.id); toastDeleted('Payment', rec.id); })}>
-      {fromFile ? <div class="tx-head"><b>{entry?.shown}</b><Amount p={rec!.data.amount} /><small>{fmtLong(rec!.data.day)}{rec!.data.time && ` at ${rec!.data.time}`}{rec!.data.text && rec!.data.text !== name && ` · ${rec!.data.text}`}</small></div> : (
+      {fromFile ? <div class="tx-head"><b>{name}</b><Amount p={rec!.data.amount} /><small>{fmtLong(rec!.data.day)}{rec!.data.time && ` at ${rec!.data.time}`}{rec!.data.text && rec!.data.text !== name && ` · ${rec!.data.text}`}</small></div> : (
         <>
           <Segmented label="Direction" value={out ? 'out' : 'in'} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} set={v => setOut(v === 'out')} />
           <Field label="Shop or person"><input required autofocus value={name} onInput={e => setName(e.currentTarget.value)} /></Field>
@@ -42,12 +44,14 @@ export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) =
           {accounts.all.length > 1 && <Field label="Account"><select value={account} onChange={e => setAccount(e.currentTarget.value)}>{accounts.all.map(a => <option key={a.id} value={a.id}>{a.data.name}</option>)}</select></Field>}
         </>
       )}
+      {fromFile && entry && <Field label="Name" hint={called.trim() && called.trim() !== name ? `On every payment to them. Your bank calls it ${name}.` : 'Change it to anything you like. It shows on every payment to them.'}><input value={called} placeholder={name} onInput={e => setCalled(e.currentTarget.value)} /></Field>}
       <Field label="Category"><CategorySelect value={shown} set={setCat} /></Field>
       <Toggle label={`Use this for every payment to ${entry?.shown || name.trim() || 'this shop'}`} hint="Past ones change too, and new ones follow." on={whole} set={setWhole} />
       <Field label="Notes"><input value={notes} onInput={e => setNotes(e.currentTarget.value)} /></Field>
     </FormDialog>
   );
 };
+const removeCategory = (c: Cat) => { categories.remove(`category:${c.id}`); toastDeleted('Category', `category:${c.id}`); };
 const CategoryEditor = ({ c, close }: { c?: Cat; close: () => void }) => {
   const [name, setName] = useState(c?.name ?? '');
   const [budget, setB] = useState<Pence | null>(c?.budget ?? null);
@@ -57,16 +61,24 @@ const CategoryEditor = ({ c, close }: { c?: Cat; close: () => void }) => {
     close();
   };
   return (
-    <FormDialog title={c ? c.name : 'New category'} close={close} save={save} remove={c?.own ? () => { categories.remove(`category:${c.id}`); toastDeleted('Category', `category:${c.id}`); } : undefined}>
-      {(!c || c.own) && <Field label="Name"><input required value={name} onInput={e => setName(e.currentTarget.value)} /></Field>}
+    <FormDialog title={c ? c.name : 'New category'} close={close} save={save} remove={c?.own ? () => removeCategory(c) : undefined}>
+      <Field label="Name" hint={c && firstCatName(c.id) && name.trim() !== firstCatName(c.id) ? `It came as ${firstCatName(c.id)}.` : undefined}><input required value={name} onInput={e => setName(e.currentTarget.value)} /></Field>
       <MoneyField label="Limit for each month" value={budget} set={setB} hint="Leave it empty for no limit. When you look at a pay period, the limit is scaled to fit it." />
     </FormDialog>
   );
 };
 
+/** Every category, including those with nothing spent, so that any of them can be renamed. */
+const Categories = ({ edit, close }: { edit: (c: Cat | 'new') => void; close: () => void }) => (
+  <Dialog title="Categories" onClose={close}>
+    <ul class="lines">{allCategories().map(c => <li class="line" key={c.id}><button type="button" onClick={() => edit(c)}><span>{c.name}</span>{c.budget !== null && <small>{pounds(c.budget)} a month</small>}</button>{c.own ? <RowTools name={c.name} edit={() => edit(c)} remove={() => removeCategory(c)} /> : <button type="button" class="link shrink" aria-label={`Edit ${c.name}`} onClick={() => edit(c)}>Edit</button>}</li>)}</ul>
+    <footer><button type="button" class="btn" onClick={() => edit('new')}><Icon of="plus" size={12} />New category</button><button type="button" class="btn primary" onClick={close}>Done</button></footer>
+  </Dialog>
+);
 const TxRow = ({ e, edit }: { e: Entry; edit: () => void }) => {
   const menu = (ev: MouseEvent) => openMenu(ev, [
     { label: 'Edit', run: edit },
+    ...(e.source === 'typed' ? [] : [renameItem(e.shown, n => renameShop(e.key, n === e.name ? '' : n), { title: 'Name for this shop or person', first: e.name })]),
     { label: 'Category', children: allCategories().map(c => ({ label: c.name, off: c.id === e.cat, run: () => { setCategory(txs.get(e.id)!, c.id, true); toast(`${e.shown} is now ${c.name}`); } })) },
     { label: 'Delete', danger: true, run: () => { txs.remove(e.id); toastDeleted('Payment', e.id); } },
   ], e.shown);
@@ -84,7 +96,7 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
   const [pick, setPick] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [show, setShow] = useState(60);
-  const [catEdit, setCatEdit] = useState<Cat | 'new' | null>(null);
+  const [catEdit, setCatEdit] = useState<Cat | 'new' | null>(null), [allCats, setAllCats] = useState(false);
   const p = periodAt(t, mode, plan, back);
   const rows = byCategory(t, mode, back), sums = totals(between(p.from, p.to));
   const top = Math.max(1, ...rows.map(r => Math.max(r.spent, r.budget ?? 0, r.usual ?? 0)));
@@ -104,18 +116,18 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
         {plan && <Segmented label="Show by" value={mode} options={[{ value: 'month', label: 'Month' }, { value: 'pay', label: 'Pay period' }]} set={m => { setFin('period', m); setBack(0); }} />}
       </div>
       <div class="cards">
-        <Card title="Spent" action={<button type="button" class="link" onClick={() => setCatEdit('new')}>New category</button>}>
+        <Card title="Spent" action={<button type="button" class="link" onClick={() => setAllCats(true)}>Categories</button>}>
           <p class="hero">{money(sums.out)}</p>
           <ul class="cat-bars">{rows.map(r => {
             const overBudget = r.budget !== null && r.spent > r.budget;
             return (
-              <li key={r.id} class={pick === r.id ? 'on' : ''}>
+              <li key={r.id} class={pick === r.id ? 'on' : ''} onContextMenu={e => openMenu(e, [{ label: 'Name and limit', run: () => setCatEdit(cat(r.id)) }, { label: 'Show its payments', run: () => setPick(r.id) }], r.name)}>
                 <button type="button" aria-pressed={pick === r.id} onClick={() => setPick(pick === r.id ? null : r.id)}>
                   <span class="cat-line"><span>{r.name}</span><b>{money(r.spent)}</b></span>
                   <span class="track"><i class={overBudget ? 'over' : ''} style={{ width: `${Math.max(0, r.spent / top) * 100}%` }} />{r.budget !== null && <em style={{ left: `${(r.budget / top) * 100}%` }} />}</span>
                   <small>{r.budget !== null ? (overBudget ? `${money(r.spent - r.budget)} over the ${pounds(r.budget)} limit` : `${money(r.budget - r.spent)} left of ${pounds(r.budget)}`) : r.usual === null ? '' : Math.abs(r.spent - r.usual) < 100 ? 'Same as usual' : `${pounds(Math.abs(r.spent - r.usual))} ${r.spent > r.usual ? 'more' : 'less'} than usual${back === 0 ? ' by now' : ''}`}</small>
                 </button>
-                <button type="button" class="icon-btn" aria-label={`Limit for ${r.name}`} title="Set a limit" onClick={() => setCatEdit(cat(r.id))}><Icon of="gear" size={14} /></button>
+                <button type="button" class="icon-btn" aria-label={`Name and limit for ${r.name}`} title="Name and limit" onClick={() => setCatEdit(cat(r.id))}><Icon of="gear" size={14} /></button>
               </li>
             );
           })}</ul>
@@ -130,7 +142,8 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
         {!list.length && <p class="muted">{words ? 'No payment matches that.' : 'No payments here.'}</p>}
         {list.length > show && <button type="button" class="btn" onClick={() => setShow(show + 100)}>Show more ({list.length - show})</button>}
       </section>
-      {catEdit && <CategoryEditor c={catEdit === 'new' ? undefined : catEdit} close={() => setCatEdit(null)} />}
+      {allCats && <Categories edit={setCatEdit} close={() => setAllCats(false)} />}
+      {catEdit && <CategoryEditor key={catEdit === 'new' ? 'new' : catEdit.id} c={catEdit === 'new' ? undefined : catEdit} close={() => setCatEdit(null)} />}
     </>
   );
 };

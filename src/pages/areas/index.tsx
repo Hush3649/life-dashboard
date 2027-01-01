@@ -3,20 +3,20 @@ import { definePage, type Answer } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
-import { daysBetween, fmtShort, fmtStamp, relative, today, type Day } from '../../core/dates';
+import { daysBetween, fmtFull, fmtShort, fmtStamp, relative, today, type Day } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
 import { readFile } from '../../core/files';
 import { saveFile } from '../../core/download';
-import { attempt, confirmBox, Dialog, Empty, Field, FileImage, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
+import { attempt, confirmBox, Dialog, Empty, Field, FileImage, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem, renameItem } from '../../core/ui';
 import { allStops, goals, placeOf, progress, tasksAt } from '../goals/data';
 import { GoalBoard } from '../goals/parts';
 import { TaskList, useCarry } from '../goals/route';
 import { PlaceTag } from '../goals/places';
-import { openTodos, setDone } from '../todo/data';
+import { openTodos, setDone, todos } from '../todo/data';
 import { ClipChips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
-import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
+import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulses, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
 import { AREA_ICONS, areaIcon, STARTERS } from './icons';
 import './style.css';
 
@@ -56,6 +56,16 @@ const Rating = ({ a }: { a: Rec<Area> }) => {
     </div>
   );
 };
+/** Every rating given, each of which can be changed or taken out. */
+const Ratings = ({ a, close }: { a: Rec<Area>; close: () => void }) => (
+  <Dialog title={`How ${a.data.name} has felt`} onClose={close}>
+    <ul class="lines">{[...pulsesOf(a.id)].reverse().map(p => { const day = fmtFull(p.data.day); return (
+      <li class="line" key={p.id}><span class="grow">{day}</span>
+        <select class="feel-pick" aria-label={`Rating on ${day}`} value={p.data.score} onChange={e => pulses.patch(p.id, { score: +e.currentTarget.value })}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} of 5</option>)}</select>
+        <button type="button" class="icon-btn" aria-label={`Delete the rating on ${day}`} title="Delete" onClick={() => { pulses.remove(p.id); toastDeleted('Rating', p.id); }}><Icon of="trash" size={14} /></button></li>); })}</ul>
+    {!pulsesOf(a.id).length && <p class="muted">No ratings left.</p>}
+  </Dialog>
+);
 const FeelChart = ({ a }: { a: Rec<Area> }) => {
   const list = pulsesOf(a.id).slice(-30);
   if (list.length < 2) return null;
@@ -100,11 +110,18 @@ const Notes = ({ area, focus }: { area: string; focus: string | null }) => {
   useEffect(() => { if (focus) setEditing(focus); }, [focus]);
   const list = areaNotes.all.filter(n => n.data.area === area).sort((a, b) => Number(b.data.pinned) - Number(a.data.pinned) || b.updatedAt - a.updatedAt);
   const rec = editing && editing !== 'new' ? areaNotes.get(editing) : undefined;
+  const menu = (n: Rec<AreaNote>): MenuItem[] => [
+    { label: 'Edit', run: () => setEditing(n.id) },
+    renameItem(n.data.title, title => areaNotes.patch(n.id, { title })),
+    { label: n.data.pinned ? 'Unpin' : 'Keep at the top', run: () => areaNotes.patch(n.id, { pinned: !n.data.pinned }) },
+    { label: 'Move to', off: areas.all.length < 2, children: sortedAreas().filter(a => a.id !== area).map(a => ({ label: a.data.name, run: () => { areaNotes.patch(n.id, { area: a.id }); toast(`Moved to ${a.data.name}`, { label: 'Undo', run: () => areaNotes.patch(n.id, { area }) }); } })) },
+    { label: 'Delete', danger: true, run: () => { areaNotes.remove(n.id); toastDeleted('Note', n.id); } },
+  ];
   return (
     <section class="goal-board">
       <div class="board-head"><h2>Notes</h2><button type="button" class="btn primary" onClick={() => setEditing('new')}><Icon of="plus" size={12} />Note</button></div>
       <ul class="area-notes">{list.map(n => (
-        <li key={n.id}><button type="button" onClick={() => setEditing(n.id)}>
+        <li key={n.id} onContextMenu={e => openMenu(e, menu(n), n.data.title || 'Note')}><button type="button" onClick={() => setEditing(n.id)}>
           <b>{n.data.pinned && <Icon of="starred" size={12} />}{n.data.title || 'Untitled'}</b><p>{n.data.text}</p><small>{fmtStamp(n.updatedAt)}</small>
         </button></li>
       ))}</ul>
@@ -173,7 +190,7 @@ const Tasks = ({ a }: { a: Rec<Area> }) => {
       <div class="board-head"><h2>Tasks</h2></div>
       <div class="card"><TaskList at={a.id} name={a.data.name} title={`Just for ${a.data.name}`} /></div>
       {list.length > 0 && <div class="card"><h3>On its goals</h3><ul>{list.map(({ r }) => (
-        <li key={r.id} class="path-task" data-rec={r.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => openSheet({ do: 'edit', id: r.id }) }, { label: 'Move to', run: () => openSheet({ do: 'move', id: r.id }) }], r.data.text)}>
+        <li key={r.id} class="path-task" data-rec={r.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => openSheet({ do: 'edit', id: r.id }) }, { label: 'Move to', run: () => openSheet({ do: 'move', id: r.id }) }, { label: 'Delete', danger: true, run: () => { todos.remove(r.id); toastDeleted('Task', r.id); } }], r.data.text)}>
           <input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={false} onChange={() => setDone(r.id, true)} />
           <div class="todo-main"><button type="button" class="todo-text" onClick={() => openSheet({ do: 'edit', id: r.id })}>{r.data.text}</button><div class="meta">{r.data.due && <span class={r.data.due < t ? 'late' : ''}>{relative(r.data.due, t)}</span>}<PlaceTag id={r.data.at} /><ClipChips id={r.id} /></div></div>
         </li>
@@ -186,7 +203,7 @@ const Tasks = ({ a }: { a: Rec<Area> }) => {
 type Tab = 'path' | 'tasks' | 'notes' | 'files';
 const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: string | null }; back: () => void }) => {
   const [tab, setTab] = useState<Tab>(start.tab);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false), [ratings, setRatings] = useState(false);
   useEffect(() => { setTab(start.tab); }, [start]);
   const count = (l: readonly Rec<{ area: string | null }>[]) => l.filter(r => r.data.area === a.id).length;
   const mine = goals.all.filter(g => g.data.area === a.id);
@@ -200,7 +217,7 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
       </header>
       {a.data.vision && <p class="vision">{a.data.vision}</p>}
       <div class="area-stats">
-        <div class="card"><h2>How does it feel now?</h2><Rating a={a} /></div>
+        <div class="card"><h2>How does it feel now?</h2><Rating a={a} />{pulsesOf(a.id).length > 0 && <button type="button" class="link" onClick={() => setRatings(true)}>Earlier ratings</button>}</div>
         <FeelChart a={a} />
       </div>
       <Segmented label="Show" value={tab} set={setTab} options={[{ value: 'path', label: `Goals ${mine.length || ''}` }, { value: 'tasks', label: `Tasks ${tasks || ''}` }, { value: 'notes', label: `Notes ${count(areaNotes.all) || ''}` }, { value: 'files', label: `Files ${count(areaFiles.all) || ''}` }]} />
@@ -209,6 +226,7 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
       {tab === 'notes' && <Notes area={a.id} focus={start.id} />}
       {tab === 'files' && <Files area={a.id} focus={start.id} />}
       {editing && <AreaEditor rec={a} close={() => setEditing(false)} />}
+      {ratings && <Ratings a={a} close={() => setRatings(false)} />}
     </>
   );
 };

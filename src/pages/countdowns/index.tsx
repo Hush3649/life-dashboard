@@ -9,7 +9,7 @@ import { daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, 
 import { go } from '../../core/nav';
 import { saveFile, toCsv } from '../../core/download';
 import type { Rec } from '../../core/store';
-import { attempt, Tile, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
+import { CardName, attempt, Tile, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { asText, blankCountdown, countdownDates, countdowns, exportRows, history, saveCountdown, startOf, timeLeft, upcoming, type Countdown, type State } from './data';
 
 const icon = 'hourglass';
@@ -168,7 +168,7 @@ export default definePage({
     const next = upcoming(at).slice(0, 4);
     if (!next.length) return null;
     return (
-      <section class="card"><h2>Countdowns</h2>
+      <section class="card"><h2><CardName>Countdowns</CardName></h2>
         <ul class="mini">{next.map(({ r, s }) => {
           const n = daysBetween(toDay(new Date(at)), s.day);
           return <li key={r.id}><button type="button" onClick={() => go('countdowns', r.id)}><b class="cd-chip">{s.here ? 'Now' : n <= 0 ? 'Today' : n}</b><span>{r.data.title}</span><small>{s.here ? '' : n <= 0 ? r.data.time : n === 1 ? 'day' : 'days'}</small></button></li>;

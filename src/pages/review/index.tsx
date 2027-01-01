@@ -3,7 +3,7 @@ import { definePage, getPage } from '../../core/registry';
 import { addDays, fmtFull, fmtShort, fmtWeekday, fromDay, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { Icon } from '../../core/icons';
-import { PageHead, Tile, toast } from '../../core/ui';
+import { CardName, PageHead, Tile, toast, openMenu, renameItem, toastDeleted, type MenuItem } from '../../core/ui';
 import { tintOf } from '../../core/looks';
 import type { Rec } from '../../core/store';
 import { money, pounds } from '../finance/money';
@@ -77,9 +77,15 @@ const TrainedCard = ({ week }: { week: Day }) => {
   );
 };
 
-const Ticks = ({ list }: { list: readonly Rec<Priority>[] }) => (
-  <ul class="lines">{list.map(r => { const done = priorityDone(r.data); return <li key={r.id} id={`rec-${r.id}`} class={`line ${done ? 'done' : ''}`}><label class="rev-tick"><input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={done} onChange={e => setPriorityDone(r.id, e.currentTarget.checked)} /><span>{r.data.text}</span></label></li>; })}</ul>
-);
+const Ticks = ({ list }: { list: readonly Rec<Priority>[] }) => {
+  const menu = (r: Rec<Priority>): MenuItem[] => [
+    renameItem(r.data.text, text => savePriority(r.data.week, r.data.slot, text), { label: 'Edit', title: 'Change this priority' }),
+    { label: 'Delete', danger: true, run: () => { priorities.remove(r.id); toastDeleted('Priority', r.id); } },
+  ];
+  return (
+  <ul class="lines">{list.map(r => { const done = priorityDone(r.data); return <li key={r.id} id={`rec-${r.id}`} class={`line ${done ? 'done' : ''}`} onContextMenu={e => openMenu(e, menu(r), r.data.text)}><label class="rev-tick"><input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={done} onChange={e => setPriorityDone(r.id, e.currentTarget.checked)} /><span>{r.data.text}</span></label><button type="button" class="icon-btn" aria-label={`More for ${r.data.text}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></li>; })}</ul>
+  );
+};
 /** Saves shortly after typing stops, and at once on leaving, so nothing typed on a phone is lost. */
 const Slot = ({ week, slot }: { week: Day; slot: number }) => {
   const stored = prioritiesFor(week).find(r => r.data.slot === slot)?.data.text ?? '';
@@ -163,7 +169,7 @@ const Widget = () => {
   if (!due && !mine.length && !did && !spent && !trained) return null;
   return (
     <section class="card rev-card">
-      <header class="rev-head"><h2>Your week</h2><button type="button" class="link" aria-label="Open the weekly review" onClick={() => go('review')}>Open</button></header>
+      <header class="rev-head"><h2><CardName>Your week</CardName></h2><button type="button" class="link" aria-label="Open the weekly review" onClick={() => go('review')}>Open</button></header>
       {mine.length > 0 && <Ticks list={mine} />}
       <p class="muted">{[`${did} done`, spent && `${pounds(spent.total)} spent`, trained && many(trained.list.length, 'workout')].filter(Boolean).join(' · ')}</p>
       {due && <button type="button" class="btn primary" onClick={() => go('review')}>{due === week ? 'Review your week' : 'Review last week'}</button>}

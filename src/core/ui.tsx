@@ -1,13 +1,14 @@
 /** Shared building blocks: dialog, confirm, menu, toast, drag to reorder, and small form parts. */
 import { signal } from '@preact/signals';
-import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
 import { route } from './nav';
 import { photoOf, tintOf } from './looks';
 import { usePicture } from './pictures';
 import { dragOut } from './drag';
 import { getPage } from './registry';
+import { named, setName } from './names';
 import { readFile } from './files';
 import { restore } from './store';
 import type { Repeat, Unit } from './dates';
@@ -38,6 +39,37 @@ const asking = signal<Ask | null>(null);
 export const confirmBox = (o: Omit<Ask, 'done'>) => new Promise<boolean>(ok => {
   asking.value = { ...o, done: v => { asking.value = null; ok(v); } };
 });
+
+/* ---------- Rename ---------- */
+interface Renaming { title: string; value: string; /** The name it came with, offered back. */ first?: string; save: (text: string) => void }
+const renaming = signal<Renaming | null>(null);
+/** Asks for a new name. `save` gets it trimmed and never empty, and only when it changed. */
+export const renameBox = (o: Renaming) => { renaming.value = o; };
+/** "Rename" for a menu. `save` keeps the name on the record itself. */
+export const renameItem = (value: string, save: (text: string) => void, more: Partial<MenuItem & Renaming> = {}): MenuItem =>
+  ({ label: more.label ?? 'Rename', icon: more.icon, line: more.line, run: () => renameBox({ title: more.title ?? 'Rename', value, first: more.first, save }) });
+/** "Rename" for something that comes with the app, see names.ts. */
+export const renameNamed = (what: string, first: string, more: Partial<MenuItem & Renaming> = {}) => renameItem(named(what) ?? first, t => setName(what, t, first), { icon: 'pencil', first, ...more });
+const RenameView = ({ o }: { o: Renaming }) => {
+  const [text, setText] = useState(o.value);
+  const close = () => { renaming.value = null; };
+  const keep = (t: string) => { close(); if (t && t !== o.value) o.save(t); };
+  return (
+    <Dialog title={o.title} onClose={close}>
+      <form onSubmit={e => { e.preventDefault(); keep(text.trim()); }}>
+        <Field label="Name"><input autofocus required value={text} ref={el => { if (el && !el.dataset.met) { el.dataset.met = '1'; queueMicrotask(() => el.select()); } }} onInput={e => setText(e.currentTarget.value)} /></Field>
+        <footer>{o.first && o.value !== o.first && <button type="button" class="btn" onClick={() => keep(o.first!)}>Back to {o.first}</button>}<button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>
+      </form>
+    </Dialog>
+  );
+};
+/** Which home page card this is inside, set by the home page. */
+export const InCard = createContext('');
+/** The heading of a home page card, inside its h2, so that renaming the card or its page shows. `also` follows a name that was given, for a heading that says something. */
+export const CardName = ({ children, also }: { children: string; also?: string }) => {
+  const id = useContext(InCard), mine = id ? named(`card:${id}`) ?? named(id) : undefined;
+  return <span data-card-name>{mine ? `${mine}${also ? `, ${also}` : ''}` : children}</span>;
+};
 
 /* ---------- Toast ---------- */
 interface ToastMsg { text: string; action?: { label: string; run: () => void }; id: number }
@@ -133,6 +165,7 @@ export const Overlays = () => {
   return (
     <>
       <MenuView />
+      {renaming.value && <RenameView o={renaming.value} />}
       {a && (
         <Dialog title={a.title} onClose={() => a.done(false)}>
           {a.body && <p>{a.body}</p>}
@@ -287,6 +320,11 @@ export const RepeatField = ({ value, set }: { value: Repeat | null | undefined; 
     {value && <Field label="Until (optional)"><input type="date" value={value.until ?? ''} onInput={e => set({ ...value, until: e.currentTarget.value || null })} /></Field>}
   </div>
 );
+/** The visible way to change a row. Tapping the row itself does the same as Edit. */
+export const RowTools = ({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) => (
+  <span class="row-tools"><button type="button" class="link" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>
+    <button type="button" class="icon-btn" aria-label={`More for ${name}`} onClick={e => openMenu(e, [{ label: 'Edit', run: edit }, { label: 'Delete', danger: true, run: remove }], name)}><Icon of="dots" size={16} /></button></span>
+);
 export const Empty = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="empty"><h3>{title}</h3>{children}</div>;
 /**
  * A picture from src/art/photo that fades out behind a card. Put it first inside a `.card`.
@@ -301,7 +339,7 @@ export const Tile = ({ icon, page, tint, size = 18 }: { icon: string; page?: str
 /** The top of a page, with that page's symbol and photo from core/looks.ts. */
 export const PageHead = ({ title, children }: { title: string; children?: ComponentChildren }) => {
   const id = route.value.page, pic = photoOf(id), page = getPage(id);
-  return <header class="page-head">{pic && <Photo of={pic} name={`page:${id}`} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{title}</h1></div><div class="actions">{children}</div></header>;
+  return <header class="page-head">{pic && <Photo of={pic} name={`page:${id}`} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{named(`page:${id}`) ?? title}</h1></div><div class="actions">{children}</div></header>;
 };
 /** Shows a saved picture by its file id. */
 export const FileImage = ({ id, alt, class: cls }: { id: string; alt: string; class?: string }) => {

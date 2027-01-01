@@ -1,4 +1,4 @@
-import { collection } from '../../core/store';
+import { collection, patchMany } from '../../core/store';
 import { isDay, today, type Day } from '../../core/dates';
 import { emit } from '../../core/bus';
 
@@ -10,6 +10,12 @@ export const PRIORITIES: Priority[] = ['high', 'medium', 'low'];
 export const bucket = collection<Bucket>('bucket-item');
 export const blankItem = (title = ''): Bucket => ({ title, category: '', target: null, priority: 'medium', place: '', notes: '', stage: 'dreaming', achievedOn: null });
 export const categories = () => [...new Set(bucket.all.map(r => r.data.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+/** Renames a category on everything in it. An empty name leaves them with none. Returns the way back. */
+export const changeCategory = (from: string, to: string) => {
+  const ids = bucket.all.filter(r => r.data.category === from).map(r => r.id), put = (category: string) => patchMany(ids.map(id => ({ id, data: { category } })));
+  put(to);
+  return () => put(from);
+};
 export const setStage = (id: string, stage: Stage) => {
   const r = bucket.get(id);
   if (!r || r.data.stage === stage) return;

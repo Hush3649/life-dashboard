@@ -8,7 +8,7 @@ import { files, readFile } from '../../core/files';
 import { saveFile } from '../../core/download';
 import { go } from '../../core/nav';
 import { newId, type Rec } from '../../core/store';
-import { attempt, Dialog, Empty, Field, FileImage, openMenu, PageHead, safeUrl, Tile, toast, toastDeleted, type MenuItem } from '../../core/ui';
+import { CardName, attempt, Dialog, Empty, Field, FileImage, openMenu, PageHead, safeUrl, Tile, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { allRenewals, attachScan, blankRenewal, leftText, nextEnd, pressing, renew, renewalDates, renewalNotices, renewals, SORTS, sortOf, sweepScans, tipFor, type Renewal, type SortId, type State } from './data';
 
 const LEADS: [number, string][] = [[270, '9 months'], [180, '6 months'], [90, '3 months'], [60, '2 months'], [28, '4 weeks'], [14, '2 weeks'], [7, '1 week'], [3, '3 days'], [1, '1 day']];
@@ -194,7 +194,7 @@ export default definePage({
     const list = allRenewals(today.value).slice(0, 4);
     if (!list.length) return null;
     return (
-      <section class="card"><h2>Renewals</h2>
+      <section class="card"><h2><CardName>Renewals</CardName></h2>
         <ul class="mini">{list.map(s => <li key={s.r.id}><button type="button" onClick={() => go('renewals', s.r.id)}><Tile icon={sortOf(s.r.data).icon} tint={`var(--${sortOf(s.r.data).tint})`} size={16} /><span>{s.r.data.title}</span>{s.inHand ? <small>In hand</small> : <LeftBadge s={s} />}</button></li>)}</ul>
       </section>
     );

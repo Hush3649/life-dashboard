@@ -1,6 +1,7 @@
 /* Shared list rows, then each page. A new page can keep its own styles next to its index.tsx. */
 .lines { display: grid; } .line { display: flex; align-items: center; gap: 12px; min-height: 46px; } .line + .line { border-top: 1px solid var(--line); }
 .line > .icon { color: var(--muted); } .line > .tile { width: 28px; height: 28px; } .line button { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; overflow-wrap: anywhere; } .line.done span { color: var(--muted); text-decoration: line-through; }
+.row-tools { display: flex; align-items: center; flex: none; gap: 2px; } .line .row-tools button { flex: none; width: auto; } .line .row-tools .icon-btn { display: grid; place-content: center; width: 44px; min-height: 44px; padding: 0; } .line > .icon-btn { flex: none; display: grid; padding: 0; }
 .card h2 + *, .card h3 + * { margin-top: 10px; } .card h3 { margin-top: 20px; color: var(--muted); }
 
 .hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; } .hello h1 { font-size: 2.75rem; } .hello p { color: var(--muted); font-size: 1.125rem; margin-top: 4px; }

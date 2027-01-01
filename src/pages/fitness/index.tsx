@@ -7,7 +7,7 @@ import { DaysLeft } from '../../core/DaysLeft';
 import { Icon } from '../../core/icons';
 import { clearFocus, go, route } from '../../core/nav';
 import { getRec, revision, type Rec } from '../../core/store';
-import { confirmBox, Empty, openMenu, PageHead, Photo, Segmented, toast, toastDeleted } from '../../core/ui';
+import { CardName, confirmBox, Empty, openMenu, PageHead, Photo, Segmented, toast, toastDeleted } from '../../core/ui';
 import { BarChart, LineChart, Ring } from './charts';
 import {
   autoKcal, byNewest, exerciseNames, fmtMins, fmtNum, fmtPace, foods, foodsOn, goals, knownFoods, logSleep, logSteps, logWeight, mealAt, MEALS, onDay, pace, parseFood, perWeek, plans, sessions, setText, sleeps, SPORTS, steps, target, targetsChosen, totals, trackOf, volume, weekWorkouts, weights, workingSets, workouts,
@@ -392,7 +392,7 @@ const Widget = () => {
   if (isEmpty()) return null;
   const t = today.value, due = liveSessions().filter(s => s.data.day === t && !s.data.skipped);
   return (
-    <section class="card fit"><div class="fit-head"><h2>Fitness</h2><button type="button" class="link" onClick={() => go('fitness')}>Open</button></div>
+    <section class="card fit"><div class="fit-head"><h2><CardName>Fitness</CardName></h2><button type="button" class="link" onClick={() => go('fitness')}>Open</button></div>
       <Rings open={f => f.f !== 'view' && setForm(f)} small />
       <Endings />
       {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={f => f.f !== 'view' && setForm(f)} />)}</ul>}
