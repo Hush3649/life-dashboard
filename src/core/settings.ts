@@ -19,6 +19,8 @@ export interface Settings {
   sidebar: 'full' | 'slim';
   name: string;
   calendarHidden: string[];
+  /** Colours switched off in the key above the calendar. */
+  calendarTypesOff: string[];
   /** Which night the dark theme shows. */
   night: 'rain' | 'snow' | 'still';
   banner: 'map' | 'street' | 'own' | 'none';
@@ -39,7 +41,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
-  sidebar: 'full', name: '', calendarHidden: [],
+  sidebar: 'full', name: '', calendarHidden: [], calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false,
 };
 const KIND = 'setting';

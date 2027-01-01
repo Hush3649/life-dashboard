@@ -85,6 +85,37 @@ describe('Google Calendar', () => {
     await google.push(ctx, [{ ...a, title: 'Dentist 2' }], '2027-07-10', '2027-11-07');
     expect([...there.values()].map(e => e.summary ?? e.id).sort()).toEqual(['Dentist 2', 'mine']);
   });
+  it('changes or deletes one date or a whole series, and only when allowed', async () => {
+    const sent: any[] = [];
+    const inst = { id: 's_20270712T080000Z', recurringEventId: 's', summary: 'Gym', start: { dateTime: '2027-07-12T08:00:00Z' }, end: { dateTime: '2027-07-12T09:00:00Z' }, organizer: { self: true } };
+    web((u, init) => {
+      if (init.method === 'PATCH' || init.method === 'DELETE') { sent.push([init.method, u.pathname.split('/events/')[1], init.body && JSON.parse(init.body as string)]); return init.method === 'DELETE' ? '' : {}; }
+      if (u.pathname.endsWith('/calendarList')) return { items: [{ id: 'me', summary: 'Me', primary: true, accessRole: 'owner' }, { id: 'hols', summary: 'Holidays', accessRole: 'reader' }] };
+      if (u.pathname.endsWith('/events/s')) return { start: { dateTime: '2027-07-05T08:00:00Z' }, end: { dateTime: '2027-07-05T09:00:00Z' } };
+      return { items: [inst, { ...inst, id: 'their', recurringEventId: undefined, summary: 'Their party', organizer: { self: false } }], nextSyncToken: 't' };
+    });
+    const { ctx, rows } = world(live, { scope: 'https://www.googleapis.com/auth/calendar.readonly' });
+    await google.sync(ctx);
+    expect([...rows.values()].map(r => [r.data.gid, r.data.series, r.data.can, r.data.at[0][4]])).toEqual([['s', true, 'edit', '20270712T080000Z'], ['their', false, 'delete', undefined]]);
+    expect((await google.edit(ctx, { cal: 'me', id: 's', title: 'X' })).error).toMatch(/Allow changes/);
+    expect(sent).toEqual([]);
+    ctx.state.scope += ' https://www.googleapis.com/auth/calendar.events';
+    expect(await google.edit(ctx, { cal: 'me', id: 's', on: '20270712T080000Z', title: 'Gym, legs', when: { day: '2027-07-13', time: '23:45' } })).toEqual({});
+    expect(await google.edit(ctx, { cal: 'me', id: 's', clock: { time: '18:00', endTime: '19:00' } })).toEqual({});
+    await google.edit(ctx, { cal: 'me', id: 's', when: { day: '2027-07-13', endDay: '2027-07-14' } });
+    await google.edit(ctx, { cal: 'me', id: 's', on: '=q_20270712', remove: true });
+    expect(sent[0].slice(0, 2)).toEqual(['PATCH', 's_20270712T080000Z']);
+    expect([sent[0][2].summary, sent[0][2].start.dateTime, sent[0][2].end.dateTime, 'description' in sent[0][2]]).toEqual(['Gym, legs', '2027-07-13T23:45:00', '2027-07-14T00:15:00', false]);
+    expect([sent[1][1], sent[1][2].start.dateTime, sent[1][2].end.dateTime]).toEqual(['s', '2027-07-05T18:00:00', '2027-07-05T19:00:00']);
+    expect([sent[2][2].start.date, sent[2][2].end.date, sent[2][2].start.dateTime]).toEqual(['2027-07-13', '2027-07-15', null]);
+    expect(sent[3].slice(0, 2)).toEqual(['DELETE', 'q_20270712']);
+  });
+  it('says so when Google refuses a change, and treats an event that is already gone as deleted', async () => {
+    const { ctx } = world(live, { scope: 'https://www.googleapis.com/auth/calendar.events' });
+    web((u, init) => (init.method === 'PATCH' ? 403 : init.method === 'DELETE' ? 410 : { items: [] }));
+    expect((await google.edit(ctx, { cal: 'me', id: 'a', title: 'X' })).error).toMatch(/organiser/);
+    expect(await google.edit(ctx, { cal: 'me', id: 'a', remove: true })).toEqual({});
+  });
   it('asks for a new sign-in when Google refuses to renew', async () => {
     const { ctx } = world({ ...live, exp: 0 });
     web(() => 400);

@@ -1,16 +1,20 @@
 /**
- * Google Calendar. Reads the calendars James picks, and writes only to a calendar of its own called "Life dashboard".
- * The permission asked for (calendar.app.created) makes that a fact, not a promise: it cannot change his other calendars.
+ * Google Calendar. Reads the calendars James picks, and sends dates to a calendar of its own called "Life dashboard".
+ * It changes one of his own events only when he edits or deletes that event in the dashboard (see `edit`), and only if he
+ * ticked the box for it (calendar.events) when signing in. Without that box everything else still works.
  */
 import { addDays, bearer, call, form, hash, local, Refused, SignIn, writeAll, ZONE, type Ctx, type Json, type Row } from './shared.ts';
 
 const API = 'https://www.googleapis.com/calendar/v3';
+const EDIT = 'https://www.googleapis.com/auth/calendar.events';
+/** Needed. Changing events is asked for too, but can be turned down. */
 const SCOPES = ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/calendar.app.created'];
 export const PUSH_NAME = 'Life dashboard';
 const BACK = 30, AHEAD = 365;
 
 export const signInUrl = (id: string, redirect: string, state: string) =>
-  `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: id, redirect_uri: redirect, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent', state })}`;
+  `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: id, redirect_uri: redirect, response_type: 'code', scope: [...SCOPES, EDIT].join(' '), access_type: 'offline', prompt: 'consent', state })}`;
+export const canEdit = (s: Json): boolean => String(s.scope ?? '').split(' ').includes(EDIT);
 const tokens = async (ctx: Ctx, more: Record<string, string>) => {
   const s = ctx.secret;
   try {
@@ -41,7 +45,8 @@ const api = async (ctx: Ctx, path: string, init: { method?: string; body?: Json 
 };
 
 /* ---------- Reading ---------- */
-type When = [day: string, time: string | null, endDay: string | null, endTime: string | null];
+/** `on` tells one date of a repeating event from the others: Google's id for it is `<series>_<on>`, or after a split series, `=` and the whole id. */
+type When = [day: string, time: string | null, endDay: string | null, endTime: string | null, on?: string];
 export const whenOf = (e: Json): When | null => {
   if (e.start?.date) {
     const last = addDays(e.end?.date ?? addDays(e.start.date, 1), -1);
@@ -55,16 +60,23 @@ export const whenOf = (e: Json): When | null => {
 };
 const plain = (s?: string) => (s ?? '').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
 const wanted = (e: Json) => e.status !== 'cancelled' && e.eventType !== 'workingLocation' && !e.attendees?.some((a: Json) => a.self && a.responseStatus === 'declined');
+/** What may be done to it from here. Guests can always take an event off their own calendar. */
+const rights = (e: Json, role?: string): 'edit' | 'delete' | null => {
+  if (role !== 'owner' && role !== 'writer') return null;
+  if (e.eventType === 'birthday') return null;
+  return e.eventType !== 'fromGmail' && (e.organizer?.self !== false || e.guestsCanModify) ? 'edit' : 'delete';
+};
 /** One row for each event, and one for a whole repeating series, however many dates it has. */
-export const toRows = async (items: Json[], cal: { id: string; name: string; colour?: string }): Promise<Row[]> => {
+export const toRows = async (items: Json[], cal: { id: string; name: string; colour?: string; role?: string }): Promise<Row[]> => {
   const rows = new Map<string, Json>();
   for (const e of items.filter(wanted)) {
     const when = whenOf(e);
     if (!when) continue;
+    if (e.recurringEventId) when.push(e.id.startsWith(`${e.recurringEventId}_`) ? e.id.slice(e.recurringEventId.length + 1) : `=${e.id}`);
     const title = e.summary?.trim() || 'Busy', key = `${e.recurringEventId ?? e.id}|${e.recurringEventId ? title : ''}`;
     const old = rows.get(key);
     if (old) old.at.push(when);
-    else rows.set(key, { title, notes: plain(e.description), place: e.location ?? '', link: e.htmlLink ?? '', cal: cal.id, calName: cal.name, colour: cal.colour ?? '', at: [when] });
+    else rows.set(key, { title, notes: plain(e.description), place: e.location ?? '', link: e.htmlLink ?? '', cal: cal.id, calName: cal.name, colour: cal.colour ?? '', gid: e.recurringEventId ?? e.id, series: !!e.recurringEventId, can: rights(e, cal.role), guests: (e.attendees ?? []).some((a: Json) => !a.self && !a.resource), at: [when] });
   }
   const from = (await hash(cal.id)).slice(0, 10);
   return Promise.all([...rows].map(async ([key, data]) => {
@@ -72,7 +84,7 @@ export const toRows = async (items: Json[], cal: { id: string; name: string; col
     return { id: `gcal:${from}:${(await hash(key)).slice(0, 24)}`, kind: 'google-event', data, mirror: true };
   }));
 };
-const FIELDS = 'items(id,status,summary,description,location,start,end,recurringEventId,htmlLink,eventType,attendees(self,responseStatus)),nextPageToken,nextSyncToken';
+const FIELDS = 'items(id,status,summary,description,location,start,end,recurringEventId,htmlLink,eventType,guestsCanModify,organizer(self),attendees(self,resource,responseStatus)),nextPageToken,nextSyncToken';
 const list = async (ctx: Ctx, cal: string, q: Record<string, string>) => {
   const items: Json[] = [];
   let page = '', token = '';
@@ -96,9 +108,11 @@ export const sync = async (ctx: Ctx) => {
   const s = ctx.state, today = local(ctx.now()).day;
   const cals = ((await api(ctx, '/users/me/calendarList?maxResults=250&fields=items(id,summary,summaryOverride,backgroundColor,primary,accessRole)')).items ?? [])
     .filter((c: Json) => c.id !== s.pushCal && c.accessRole !== 'freeBusyReader')
-    .map((c: Json) => ({ id: c.id, name: c.summaryOverride ?? c.summary, colour: c.backgroundColor, main: !!c.primary }));
+    .map((c: Json) => ({ id: c.id, name: c.summaryOverride ?? c.summary, colour: c.backgroundColor, main: !!c.primary, role: c.accessRole }));
   const on: string[] = s.chosen ?? cals.filter((c: Json) => c.main).map((c: Json) => c.id);
   s.calendars = cals.map((c: Json) => ({ ...c, on: on.includes(c.id) }));
+  // Raise this when the rows hold something new, so that every calendar is read again once.
+  if (s.rows !== 2) { s.seen = {}; s.rows = 2; }
   s.seen ??= {};
   const have = await ctx.read(['google-event']);
   const gone = have.filter(r => !on.includes(r.data.cal) || !cals.some((c: Json) => c.id === r.data.cal)).map(r => ({ id: r.id, gone: true }));
@@ -116,6 +130,58 @@ export const sync = async (ctx: Ctx) => {
   }
   for (const id of Object.keys(s.seen)) if (!on.includes(id)) delete s.seen[id];
   await writeAll(ctx, gone);
+};
+
+/* ---------- Changing one event, because he asked ---------- */
+export interface Edit {
+  cal: string; id: string;
+  /** Just this date of a repeating event. Left out, the whole series. */
+  on?: string;
+  remove?: boolean;
+  title?: string; notes?: string; place?: string;
+  /** New dates, for one event. */
+  when?: { day: string; endDay?: string; time?: string; endTime?: string };
+  /** New times, for a whole series. Its dates stay as they are. */
+  clock?: { time: string; endTime: string };
+}
+const minutes = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+const clockOf = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Google keeps whatever is not mentioned, so the other form of the date is cleared by name. */
+const span = (day: string, time: string | undefined, endDay: string, endTime: string | undefined): Json => time
+  ? { start: { date: null, dateTime: `${day}T${time}:00`, timeZone: ZONE }, end: { date: null, dateTime: `${endDay}T${endTime}:00`, timeZone: ZONE } }
+  : { start: { date: day, dateTime: null, timeZone: null }, end: { date: addDays(endDay, 1), dateTime: null, timeZone: null } };
+export const edit = async (ctx: Ctx, e: Edit): Promise<{ error?: string }> => {
+  if (!canEdit(ctx.state)) return { error: 'Allow changes to your Google events first, on the Connections page.' };
+  const path = `/calendars/${encodeURIComponent(e.cal)}/events/${encodeURIComponent(!e.on ? e.id : e.on[0] === '=' ? e.on.slice(1) : `${e.id}_${e.on}`)}`;
+  try {
+    if (e.remove) await api(ctx, `${path}?sendUpdates=none`, { method: 'DELETE' });
+    else {
+      const change: Json = { ...(e.title !== undefined && { summary: e.title }), ...(e.notes !== undefined && { description: e.notes }), ...(e.place !== undefined && { location: e.place }) };
+      if (e.when) {
+        const w = e.when;
+        let endDay = w.endDay ?? w.day, endTime = w.endTime;
+        if (w.time && !endTime) { const m = minutes(w.time) + 30; endTime = clockOf(m); if (m >= 1440) endDay = addDays(endDay, 1); } else if (w.time && endDay === w.day && endTime! < w.time) endDay = addDays(endDay, 1);
+        Object.assign(change, span(w.day, w.time, endDay, endTime));
+      } else if (e.clock) {
+        const old = await api(ctx, `${path}?fields=start,end`);
+        if (!old.start?.dateTime) return { error: 'This lasts all day, so it has no time to change.' };
+        const a = local(Date.parse(old.start.dateTime)).day, b = local(Date.parse(old.end.dateTime)).day;
+        const nights = Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+        Object.assign(change, span(a, e.clock.time, addDays(a, nights > 1 ? nights : e.clock.endTime > e.clock.time ? 0 : 1), e.clock.endTime));
+      }
+      await api(ctx, `${path}?sendUpdates=none`, { method: 'PATCH', body: change });
+    }
+  } catch (x) {
+    // Already gone is what he wanted.
+    if (!(x instanceof Refused) || (e.remove && (x.status === 404 || x.status === 410))) { if (!(x instanceof Refused)) throw x; } else {
+      console.error('google edit', x.status);
+      return { error: x.status === 403 ? 'Google does not let you change this one. You may not be its organiser.' : x.status === 404 || x.status === 410 ? 'That event is no longer in Google.' : x.status === 400 ? 'Google did not accept that change.' : 'Google had a problem, so nothing was changed. Try again in a moment.' };
+    }
+  }
+  // It is done in Google. If reading it back fails, the next run brings it in.
+  if (ctx.state.seen) delete ctx.state.seen[e.cal];
+  await sync(ctx).catch(() => {});
+  return {};
 };
 
 /* ---------- Sending ---------- */

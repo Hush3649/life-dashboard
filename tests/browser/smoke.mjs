@@ -82,6 +82,28 @@ try {
   await page.keyboard.press('Enter');
   await wait(100);
   assert((await texts('.day-panel .line')).some(t => t.includes('Added from the calendar')));
+  // Tapping something in the month opens it: an event to edit, anything else to rename or delete.
+  await page.evaluate(() => [...document.querySelectorAll('.pip[data-type=event]')].find(b => b.textContent.includes('Added from')).click());
+  await wait(100);
+  assert.equal(await page.$eval('.dialog h2', e => e.textContent), 'Edit event');
+  await click('Cancel');
+  await page.evaluate(() => document.querySelector('.pip[data-type=task]').click());
+  await wait(100);
+  await shot('calendar-peek');
+  await page.$eval('.dialog input', e => { e.value = 'Renamed here'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await click('Save');
+  await wait(100);
+  assert((await texts('.pip[data-type=task]')).includes('Renamed here'));
+  await page.evaluate(() => [...document.querySelectorAll('.pip')].find(b => b.textContent === 'Renamed here').click());
+  await wait(100);
+  await click('Delete');
+  await wait(100);
+  assert(!(await texts('.pip')).includes('Renamed here'));
+  await click('Undo');
+  await wait(100);
+  await click('Tasks');
+  assert.equal((await texts('.pip[data-type=task]')).length, 0);
+  await click('Tasks');
   await shot('calendar-month');
   await click('Week');
   await shot('calendar-week');

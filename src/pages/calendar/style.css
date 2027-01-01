@@ -1,0 +1,18 @@
+/* One colour for each sort of date. Every place that shows one also names it, so colour is never the only clue. */
+:root { --type-event: #82440c; --type-google: #1a5fb4; --type-exercise: #17604f; --type-bill: #9c2733; --type-pay: #4b6b12; --type-task: #2c4c9c; --type-goal: #6d5300; --type-countdown: #94296e; --type-home: #5b3a9c; --type-other: #47515f; }
+:root[data-theme='dark'] { --type-event: #f2b066; --type-google: #6cc9f2; --type-exercise: #7fdcb0; --type-bill: #f5808a; --type-pay: #b9dc6e; --type-task: #93b2ff; --type-goal: #ecd35f; --type-countdown: #f191cb; --type-home: #bfa3f7; --type-other: #a5afca; }
+[data-type=event] { --type: var(--type-event); } [data-type=google] { --type: var(--type-google); } [data-type=exercise] { --type: var(--type-exercise); } [data-type=bill] { --type: var(--type-bill); } [data-type=pay] { --type: var(--type-pay); }
+[data-type=task] { --type: var(--type-task); } [data-type=goal] { --type: var(--type-goal); } [data-type=countdown] { --type: var(--type-countdown); } [data-type=home] { --type: var(--type-home); } [data-type=other] { --type: var(--type-other); }
+
+.cell { position: relative; cursor: pointer; } .cell.picked { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.cell-day { display: block; width: 100%; } .cell-day::after { content: ''; position: absolute; inset: 0; } .cell-day:focus-visible { outline: 0; } .cell-day:focus-visible::after { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.cell .pip { display: block; width: 100%; } .cell .pip[data-type] { position: relative; z-index: 1; padding: 1px 6px; border-left-color: var(--type); background: color-mix(in srgb, var(--type) 20%, var(--panel)); border-radius: min(var(--radius), 6px); cursor: pointer; }
+.cell .pip[data-type]:hover { background: color-mix(in srgb, var(--type) 36%, var(--panel)); } .cell .pip.done { opacity: .7; }
+.line[data-type] > .icon { color: var(--type); } .line[data-type] { box-shadow: inset 3px 0 var(--type); padding-left: 12px; }
+.type-key { display: flex; flex-wrap: wrap; gap: 4px 6px; } .type-key button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; font-size: .8125rem; border-radius: var(--radius); } .type-key button:hover { background: var(--raised); }
+.type-key i, .peek-type i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--type); box-shadow: inset 0 0 0 2px var(--type); } .type-key [aria-pressed=false] { color: var(--muted); text-decoration: line-through; } .type-key [aria-pressed=false] i { background: none; }
+.peek-type { display: flex; align-items: center; gap: 8px; color: var(--muted); } .google-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .grid-month .cell .pip[data-type] { width: 8px; height: 8px; padding: 0; background: var(--type); border-radius: 50%; pointer-events: none; }
+  .type-key { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; } .type-key button { flex: none; min-height: 40px; }
+}

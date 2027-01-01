@@ -20,7 +20,10 @@ export interface CalEvent {
 export interface GoogleEvent {
   title: string; notes: string; place: string; link: string;
   cal: string; calName: string; colour: string;
-  at: [day: Day, time: string | null, endDay: Day | null, endTime: string | null][];
+  /** `on` names one date of a repeating event to Google. */
+  at: [day: Day, time: string | null, endDay: Day | null, endTime: string | null, on?: string][];
+  /** Google's own id, and what may be done to it from here. Missing until the server has read it again. */
+  gid?: string; series?: boolean; can?: 'edit' | 'delete' | null; guests?: boolean;
 }
 export const googleEvents = collection<GoogleEvent>('google-event');
 export const googleDates = (from: Day, to: Day): DateItem[] =>

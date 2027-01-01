@@ -47,6 +47,7 @@ const api = createServer(async (req, res) => {
     asked.push(b);
     if (b.do === 'keys' && b.key === 'bad') return send(200, { error: 'Garmin did not accept the key. Make a new one and paste it in.' });
     if (b.do === 'sync' && b.service === 'garmin') { link('garmin', { info: { done: true } }); put('steps:' + day(0), 'fit-steps', { day: day(0), steps: 6543, source: 'garmin' }); }
+    if (b.do === 'edit') { const r = rows.get('gcal:1'); if (b.event.remove) put('gcal:1', 'google-event', { ...r.data, at: [] }); else put('gcal:1', 'google-event', { ...r.data, title: b.event.title }); }
     return send(200, b.do === 'push' ? { changed: b.items.length, more: false } : {});
   }
   if (p.endsWith('/records')) { const after = +url.searchParams.get('seq').slice(3); return send(200, alive ? [...rows.values()].filter(r => r.seq > after).sort((a, b) => a.seq - b.seq).slice(0, 500) : []); }
@@ -90,7 +91,7 @@ try {
   await go('fitness');
   assert.match(await text('main'), /6,543/);
 
-  // Google: its events show on the calendar and open read-only; a chosen event goes back the other way.
+  // Google: its events show on the calendar and can be changed there once that is allowed; a chosen event goes back the other way.
   link('google', { info: { calendars: [{ id: 'me', name: 'James', main: true, on: true }, { id: 'fam', name: 'Family', main: false, on: false }], pushed: 0 } });
   put('gcal:1', 'google-event', { title: 'Dinner with Sam', notes: 'Table for two', place: 'The Lantern', link: 'https://calendar.google.com/x', cal: 'me', calName: 'James', colour: '', at: [[day(0), '19:00', null, '21:00']] });
   await sync();
@@ -99,7 +100,20 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('.day-panel .line button')].find(b => b.textContent.includes('Dinner')).click());
   await wait(150);
   assert.match(await text('dialog'), /The Lantern/);
+  assert.match(await text('dialog'), /Allow changes/);
   await page.click('dialog header button');
+  link('google', { info: { calendars: [{ id: 'me', name: 'James', main: true, on: true }, { id: 'fam', name: 'Family', main: false, on: false }], pushed: 0, canEdit: true } });
+  put('gcal:1', 'google-event', { ...rows.get('gcal:1').data, gid: 'g1', series: false, can: 'edit', guests: false });
+  await sync();
+  await page.click('.cell.today .pip[data-type=google]');
+  await wait(150);
+  await shot('google-edit');
+  await page.$eval('dialog input', e => { e.value = 'Supper with Sam'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('dialog footer .primary');
+  await wait(600);
+  assert.deepEqual(asked.find(b => b.do === 'edit').event, { cal: 'me', id: 'g1', title: 'Supper with Sam' }, 'only what changed is sent');
+  await sync();
+  assert.match(await text('.day-panel'), /Supper with Sam/);
   await page.evaluate(() => [...document.querySelectorAll('.page-head button')].find(b => b.textContent.trim() === 'Event').click());
   await wait(150);
   await page.type('dialog input', 'Dentist');
