@@ -1,14 +1,15 @@
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
-import { definePage } from '../../core/registry';
+import { DaysLeft } from '../../core/DaysLeft';
+import { allPages, definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { useJump } from '../../core/focus';
 import { daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
 import { saveFile, toCsv } from '../../core/download';
 import type { Rec } from '../../core/store';
-import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
+import { attempt, Tile, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { asText, blankCountdown, countdownDates, countdowns, exportRows, history, saveCountdown, startOf, timeLeft, upcoming, type Countdown, type State } from './data';
 
 const icon = 'hourglass';
@@ -102,6 +103,7 @@ const Page = () => {
     { label: 'Edit', run: () => setEdit({ id: r.id, start: r.data }) },
     { label: 'Delete', danger: true, run: () => void removeCountdown(r.id) },
   ];
+  const ends = allPages().flatMap(page => (page.endings?.() ?? []).map(e => ({ ...e, page }))).sort((a, b) => a.to.localeCompare(b.to));
   const fresh = () => setEdit({ start: blankCountdown(today.value) });
   return (
     <>
@@ -129,7 +131,8 @@ const Page = () => {
           ))}
         </ul>
       )}
-      {view !== 'history' && !list.length && <Empty title="Nothing to count down to"><p>A trip, a birthday, a race. Add a date and watch it get closer.</p><button type="button" class="btn primary" onClick={fresh}>New countdown</button></Empty>}
+      {view !== 'history' && ends.length > 0 && <section class="card"><h2>Goals and plans</h2><ul class="cd-ends">{ends.map(e => <li key={e.id}><button type="button" onClick={() => go(e.page.id, e.id)}><Tile icon={e.page.icon} page={e.page.id} /><span>{e.title}<small>{fmtFull(e.to)}</small></span><DaysLeft to={e.to} from={e.from} /></button></li>)}</ul></section>}
+      {view !== 'history' && !list.length && !ends.length && <Empty title="Nothing to count down to"><p>A trip, a birthday, a race. Add a date and watch it get closer.</p><button type="button" class="btn primary" onClick={fresh}>New countdown</button></Empty>}
       {view === 'history' && (past.length ? (
         <ul class="cd-past">
           {past.slice(0, 200).map(({ r, day }, i) => (

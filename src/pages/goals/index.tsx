@@ -195,6 +195,7 @@ const Widget = () => {
 
 export default definePage({
   id: 'goals', title: 'Goals', icon, group: 'grow', position: 1, keywords: 'side quests xp level game milestones path target', component: Page, widget: Widget,
+  endings: () => openGoals().filter(g => g.data.target).map(g => ({ id: g.id, title: g.data.title, from: g.data.start, to: g.data.target! })),
   kinds: {
     goal: { label: 'Goal', title: (d: Goal) => d.title, text: (d: Goal) => d.why },
     milestone: { label: 'Milestone', title: (d: Milestone) => d.title, text: (d: Milestone) => `${d.notes} ${d.steps.map(s => s.text).join(' ')}` },

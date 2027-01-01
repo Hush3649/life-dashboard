@@ -1,6 +1,6 @@
 import './style.css';
 import { useEffect, useState } from 'preact/hooks';
-import { definePage, type CheckIn, type DateItem } from '../../core/registry';
+import { definePage, type CheckIn, type DateItem, type Ending } from '../../core/registry';
 import { emit } from '../../core/bus';
 import { addDays, daysBetween, fmtFull, fmtShort, fmtWeekday, now, relative, relativeIn, today, weekStart, type Day } from '../../core/dates';
 import { DaysLeft } from '../../core/DaysLeft';
@@ -20,6 +20,7 @@ import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints
 import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
 import { nextLoad } from './plan';
 import { RouteShape, WorkoutView } from './track';
+import { linkOn } from '../connections/data';
 import { SyncLine } from '../connections/line';
 
 const ICON = 'dumbbell';
@@ -37,13 +38,13 @@ const Rings = ({ open, small }: { open: Open; small?: boolean }) => {
   const eaten = foodsOn(t), sum = totals(eaten);
   const night = onDay(sleeps.all, t)?.data.minutes ?? null;
   const done = weekWorkouts(workouts.all, t).length, walked = onDay(steps.all, t)?.data.steps ?? null;
-  const kcal = kcalFor(t);
+  const kcal = kcalFor(t), log = linkOn('garmin') ? 'Not in from Garmin yet' : 'Tap to log';
   return (
     <div class="fit-rings">
-      <Ring label="Steps" tone="steps" value={walked} target={target('steps')} show={n => fmtNum(n)} onClick={() => open({ f: 'steps', day: t })} note={walked === null ? 'Tap to log' : `${fmtNum(target('steps') - walked)} to go`} />
+      <Ring label="Steps" tone="steps" value={walked} target={target('steps')} show={n => fmtNum(n)} onClick={() => open({ f: 'steps', day: t })} note={walked === null ? log : `${fmtNum(target('steps') - walked)} to go`} />
       <Ring label="Calories" tone="eaten" value={eaten.length ? sum.kcal : null} target={kcal} show={n => fmtNum(n)} limit onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} note={eaten.length ? `${fmtNum(kcal - sum.kcal)} left` : 'Tap to add food'} />
       {!small && <Ring label="Protein" tone="protein" value={eaten.length ? sum.protein : null} target={target('protein')} show={n => `${fmtNum(n)}g`} onClick={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} />}
-      <Ring label="Sleep" tone="sleep" value={night} target={target('sleep') * 60} show={fmtMins} onClick={() => open({ f: 'sleep', day: t })} note={night === null ? 'Tap to log' : undefined} />
+      <Ring label="Sleep" tone="sleep" value={night} target={target('sleep') * 60} show={fmtMins} onClick={() => open({ f: 'sleep', day: t })} note={night === null ? log : undefined} />
       <Ring label="Workouts" tone="move" value={done} target={target('workouts')} show={n => String(n)} onClick={() => open({ f: 'workout', start: blankWorkout(t) })} note="This week" />
     </div>
   );
@@ -79,6 +80,15 @@ const SessionRow = ({ s, open, flash, full }: { s: Rec<Session>; open: Open; fla
       <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, menu, d.title)}><Icon of="dots" size={16} /></button>
     </li>
   );
+};
+/** How long each running plan and dated goal has left. */
+const endings = (t: Day): Ending[] => [
+  ...activePlans(t).map(p => ({ id: p.id, title: p.data.name, from: p.data.start, to: p.data.end })),
+  ...goals.all.filter(g => g.data.by && g.data.by >= t && !g.data.doneDay).map(g => ({ id: g.id, title: g.data.title, from: g.data.startDay, to: g.data.by! })),
+].sort((a, b) => a.to.localeCompare(b.to));
+const Endings = () => {
+  const list = endings(today.value).slice(0, 3);
+  return list.length ? <ul class="fit-ends">{list.map(e => <li key={e.id}><button type="button" onClick={() => go('fitness', e.id)}><span>{e.title}</span><DaysLeft to={e.to} small /></button></li>)}</ul> : null;
 };
 const Tips = () => <>{allTips(today.value).map(({ plan, tip }) => (
   <div class="stuck fit-tipbox" key={tip.key}><Icon of="clock" /><span><b>{tip.title}</b> {tip.why}</span>
@@ -122,6 +132,7 @@ const TodayTab = ({ open, flash, setTab }: P) => {
         <section class="card"><h2>{due.length ? 'To train today' : next.length ? 'Rest day' : 'Training plan'}</h2>
           {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} full />)}</ul>}
           {next.length > 0 && <><h3>Coming up</h3><ul class="todos">{next.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} />)}</ul></>}
+          <Endings />
           {!due.length && !next.length && <><p class="muted">A plan starts from what you have logged and ticks itself off as you train.</p><button type="button" class="btn primary" onClick={() => open({ f: 'plan' })}>Make a plan</button></>}
         </section>
         <section class="card"><div class="fit-head"><h2>Latest workouts</h2><button type="button" class="link" onClick={() => setTab('workouts')}>See all</button></div>
@@ -180,8 +191,7 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
   return (
     <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`}><Photo of="road" top />
       <div class="fit-head"><h2>{d.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${d.name}`} onClick={e => openMenu(e, menu, d.name)}><Icon of="dots" size={16} /></button></div>
-      <p class="muted">{fmtShort(d.start)} to {fmtFull(d.end)}. {past.length ? `${done.length} of ${past.length} sessions done so far.` : `${count(mine.length, 'session')}.`}</p>
-      {d.end >= t && <DaysLeft to={d.end} from={d.start} small />}
+      <div class="fit-row"><p class="muted">{fmtShort(d.start)} to {fmtFull(d.end)}. {past.length ? `${done.length} of ${past.length} sessions done so far.` : `${count(mine.length, 'session')}.`}</p>{d.end >= t && <DaysLeft to={d.end} from={d.start} />}</div>
       <ol class="fit-path" aria-label="Weeks">{weeks.map((w, i) => {
         const l = mine.filter(s => weekStart(s.data.day) === w && !s.data.skipped), n = l.filter(sessionDone).length;
         const state = l.length > 0 && n === l.length ? 'done' : w === here ? 'now' : w < here ? (n ? 'part' : 'miss') : '';
@@ -384,6 +394,7 @@ const Widget = () => {
   return (
     <section class="card fit"><div class="fit-head"><h2>Fitness</h2><button type="button" class="link" onClick={() => go('fitness')}>Open</button></div>
       <Rings open={f => f.f !== 'view' && setForm(f)} small />
+      <Endings />
       {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={f => f.f !== 'view' && setForm(f)} />)}</ul>}
       <Forms form={form} close={() => setForm(null)} made={() => go('fitness')} />
     </section>
@@ -437,7 +448,7 @@ export default definePage({
     'fit-profile': { label: 'About you', title: () => 'About you', hidden: true },
     'fit-target': { label: 'Fitness target', title: () => 'Target', hidden: true },
   },
-  dates, checkins,
+  dates, checkins, endings: () => endings(today.value),
   notices: () => allTips(today.value).map(({ tip }) => ({ key: tip.key, title: tip.title, body: tip.why, since: today.value, recordId: 'tips' })),
   quickAdd: [{ label: 'Log food', run: text => {
     const f = parseFood(text);

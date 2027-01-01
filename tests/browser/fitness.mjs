@@ -70,7 +70,7 @@ try {
   await field('Training for', '10');
   await shot('plan-form');
   await click('Make this plan');
-  assert.match(await body(), /10 km plan/);
+  assert.match(await body(), /10 km plan.*days to go/);
   const boxes = () => page.$$eval('.fit-session .tick', l => l.filter(x => x.checked).length);
   assert.equal(await boxes(), 0);
   await click('Log'); await click('Workout', '.menu');
@@ -107,6 +107,12 @@ try {
   await click('Import', 'dialog');
   await click('Workouts', '.fit nav');
   assert.match(await body(), /From Hevy/);
+
+  // The plan and the goal count down on their own page too.
+  await page.evaluate(() => { location.hash = 'countdowns'; });
+  await wait(200);
+  assert.match(await body(), /Goals and plans.*10 km plan.*days to go/);
+  await shot('countdowns');
 
   // Everything above is on the calendar, and survives a reload.
   await page.evaluate(() => { location.hash = 'calendar'; });

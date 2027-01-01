@@ -31,6 +31,7 @@
 .fit-key { display: flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--muted); } .fit-key i { width: 20px; border-top: 2px dashed var(--muted); } .fit-head + .muted { margin-top: 8px; }
 
 /* Rows */
+.fit-ends { display: grid; gap: 2px; margin-top: 12px; } .fit-ends button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; } .fit-ends button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fit-note { margin-top: 6px; font-size: .9375rem; } .fit-session .todo-main > .btn { margin-top: 10px; } .fit-work { padding-left: 14px; }
 .fit-loads { display: grid; gap: 8px; margin-top: 10px; } .fit-loads li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; } .fit-loads b { font-weight: 500; } .fit-loads small { grid-column: 1 / -1; }
 .fit-sets summary { cursor: pointer; font-size: .875rem; color: var(--muted); padding: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fit-sets[open] summary { white-space: normal; } .fit-sets li { display: grid; padding: 4px 0; font-size: .875rem; } .fit-sets b { font-weight: 600; }
