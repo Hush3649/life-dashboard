@@ -21,7 +21,7 @@ const SAY: Record<DayIs, string> = { done: 'done', skip: 'skipped', missed: 'mis
 const Cell = ({ r, day, label }: { r: Rec<Habit>; day: Day; label?: string }) => {
   const t = today.value, is = dayIs(r, day, t), auto = historyOf(r.id).auto.get(day);
   return (
-    <button type="button" class={`hab-cell ${is} ${day === t ? 'now' : ''}`} disabled={is === 'later'} aria-pressed={is === 'done'} aria-label={`${r.data.title}, ${fmtLong(day)}: ${SAY[is]}`} title={is === 'done' && auto ? auto : undefined}
+    <button type="button" class={`hab-cell is-${is} ${day === t ? 'hab-now' : ''}`} disabled={is === 'later'} aria-pressed={is === 'done'} aria-label={`${r.data.title}, ${fmtLong(day)}: ${SAY[is]}`} title={is === 'done' && auto ? auto : undefined}
       onClick={() => setHabit(r, day, is !== 'done')} onContextMenu={e => { if (is !== 'later') openMenu(e, dayMenu(r, day), fmtLong(day)); }}>
       {label && is !== 'done' && is !== 'skip' ? <span>{label}</span> : is === 'done' ? <Icon of="check" size={16} /> : is === 'skip' ? <Icon of="minus" size={14} /> : null}
     </button>
@@ -47,7 +47,7 @@ const Detail = ({ r, edit, close }: { r: Rec<Habit>; edit: () => void; close: ()
       <div class="hab-month-head"><button type="button" class="icon-btn" aria-label="Month before" onClick={() => setMonth(addMonths(month, -1))}><Icon of="left" /></button><h3 aria-live="polite">{fmtMonth(month)}</h3><button type="button" class="icon-btn" aria-label="Month after" disabled={month >= monthStart(t)} onClick={() => setMonth(addMonths(month, 1))}><Icon of="right" /></button></div>
       <div class="hab-month">{weekDays(weekStart(t)).map(d => <small key={d} aria-hidden="true">{fmtWeekday(d)[0]}</small>)}{Array.from({ length: lead }, (_, i) => <i key={`x${i}`} />)}{days.map(d => <Cell key={d} r={r} day={d} label={String(fromDay(d).getDate())} />)}</div>
       {why.length > 0 && <ul class="lines">{why.map(d => <li class="line" key={d}><Icon of="zap" size={14} /><span class="hab-grow">{historyOf(r.id).auto.get(d)}</span><small>{fmtShort(d)}</small></li>)}</ul>}
-      <p class="muted">Counted from {fmtFull(r.data.start)}. Right click a day, or hold it on your phone, to skip it without breaking your run.</p>
+      <p class="muted">Counted from {fmtFull(r.data.start)}. Right click a day, or hold it on your phone, to skip it without breaking your streak.</p>
       <footer><button type="button" class="btn" onClick={edit}>Edit</button><button type="button" class="btn primary" onClick={close}>Done</button></footer>
     </Dialog>
   );
@@ -182,10 +182,10 @@ export type HabitView = 'list' | 'week' | 'ticks';
 export const HabitCard = ({ view = 'list' }: { view?: HabitView }) => {
   const t = today.value, all = liveHabits(), list = habitsOn(t);
   if (!all.length) return null;
-  const done = list.filter(r => isDone(r.id, t)).length;
+  const count = list.filter(r => r.data.plan.on === 'days' || isDone(r.id, t)), done = count.filter(r => isDone(r.id, t)).length;
   return (
     <section class="card hab-card">
-      <header class="hab-head"><h2><CardName>Habits</CardName></h2>{list.length > 0 && <span class="muted">{done} of {list.length}</span>}<button type="button" class="link" aria-label="Open habits" onClick={() => go('habits')}>Open</button></header>
+      <header class="hab-head"><h2><CardName>Habits</CardName></h2>{count.length > 0 && <span class="muted">{done} of {count.length}</span>}<button type="button" class="link" aria-label="Open habits" onClick={() => go('habits')}>Open</button></header>
       {!list.length && view !== 'week' && <p class="muted">None meant for today.</p>}
       {view === 'ticks' && <HabitTicks day={t} quiet />}
       {view === 'week' && <ul class="hab-mini">{all.map(r => <li key={r.id} data-rec={r.id}><button type="button" class="hab-name" onClick={() => go('habits', r.id)}>{r.data.title}</button><Week r={r} week={weekStart(t)} /></li>)}</ul>}

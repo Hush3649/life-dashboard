@@ -1,6 +1,7 @@
 /** How well everything is being kept up, one line for each thing: habits, writing, workouts, sleep, tasks. Nothing here is stored except the aims. */
+import { computed } from '@preact/signals';
 import { collection, trash, type Rec } from '../../core/store';
-import { addDays, toDay, weekStart, type Day } from '../../core/dates';
+import { addDays, today, toDay, weekStart, type Day } from '../../core/dates';
 import { notes } from '../notes/data';
 import { notTodos, slipsOf } from '../not-todo/data';
 import { prioritiesFor, priorityDone } from '../review/data';
@@ -8,7 +9,7 @@ import { fmtNum, onDay, setTarget, sleeps, steps, target, workouts } from '../fi
 import { liveSessions, sessionDone } from '../fitness/live';
 import { milestones } from '../goals/data';
 import { todos, type Todo } from '../todo/data';
-import { habitWeek, lastWeeks, liveHabits, share, sum, weekDays, weekScore, type Score } from './data';
+import { budgetDays, habitWeek, lastWeeks, liveHabits, share, sum, weekDays, weekScore, type Score } from './data';
 
 export interface Keeping { writing: number; hidden: string[] }
 const kept = collection<Keeping>('keeping');
@@ -29,7 +30,7 @@ export interface Track {
 const on = (at: number | null) => (at ? toDay(new Date(at)) : null);
 const firstDay = (l: readonly Rec<{ day: Day }>[]) => l.reduce<Day | null>((m, r) => (!m || r.data.day < m ? r.data.day : m), null);
 
-export const allTracks = (t: Day): Track[] => {
+const build = (t: Day): Track[] => {
   const weeks = lastWeeks(t, WEEKS), out: Track[] = [];
   const add = (id: string, name: string, page: string, aim: string, score: (week: Day) => Score, edit?: Track['edit']) => {
     const list = weeks.map(week => ({ week, ...score(week) }));
@@ -58,6 +59,9 @@ export const allTracks = (t: Day): Track[] => {
   const nights = sleeps.all.filter(r => r.data.minutes !== null);
   add('sleep', 'Sleep', 'fitness', `${fmtNum(sleepAim, 1)} hours a night`, w => readings(nights, w, d => d.minutes! >= sleepAim * 60), { label: 'Hours of sleep a night', value: sleepAim, max: 14, set: n => setTarget('sleep', n) });
 
+  const money = budgetDays();
+  add('budget', 'Daily budget', 'finance', 'Days within it, leaving out bills', w => { const l = money.filter(d => inWeek(d.day, w)); return { kept: l.filter(d => d.ok).length, aimed: l.length }; });
+
   const dated = [
     ...[...todos.all, ...trash.value.filter((r): r is Rec<Todo> => r.kind === 'todo' && r.data.done)].map(r => r.data),
     ...milestones.all.map(r => r.data),
@@ -71,6 +75,9 @@ export const allTracks = (t: Day): Track[] => {
   add('not-todo', 'Not to do', 'not-todo', 'Days without a slip', w => sum(stops.flatMap(s => weekDays(w).filter(d => d >= s.start && d <= t).map(d => ({ kept: s.slips.has(d) ? 0 : 1, aimed: 1 })))));
   return out;
 };
+/** The home page asks several times in one drawing, so the answer is kept until something changes. */
+const current = computed(() => build(today.value));
+export const allTracks = (t: Day) => (t === today.value ? current.value : build(t));
 export const tracks = (t: Day) => { const off = keeping().hidden; return allTracks(t).filter(x => !off.includes(x.id)); };
 
 export type Word = 'On top of it' | 'Getting there' | 'Slipping';

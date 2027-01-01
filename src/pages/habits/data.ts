@@ -6,11 +6,13 @@
  * and tasks themselves, and a mark made by hand always wins over them.
  */
 import { computed } from '@preact/signals';
-import { allRecords, collection, getRec, purge, trash, type Rec } from '../../core/store';
+import { allRecords, collection, getRec, purge, recordsOf, trash, type Rec } from '../../core/store';
 import { byOrder, nextOrder, type Ordered } from '../../core/order';
 import { addDays, daysBetween, today, toDay, weekStart, type Day } from '../../core/dates';
 import { emit } from '../../core/bus';
 import { foods, fmtMins, fmtNum, sleeps, SPORTS, steps, target, weights, workouts, type Sport } from '../fitness/data';
+import { entries, knownTo, mainAccount } from '../finance/data';
+import { dayMoney } from '../finance/today';
 import { notes, TYPE_NAMES } from '../notes/data';
 import { goals, milestones, placeOf, xp } from '../goals/data';
 import { todos, type Todo } from '../todo/data';
@@ -25,6 +27,8 @@ export type Auto =
   | { by: 'food' } | { by: 'weight' }
   | { by: 'note'; type: 'any' | 'daily' | 'diary' }
   | { by: 'tag' }
+  /** Spending at or under the day's budget, once the day is over. */
+  | { by: 'budget' }
   /** A goal or life area id, or null for any task at all. */
   | { by: 'task'; at: string | null }
   | { by: 'quest'; id: string | null };
@@ -72,6 +76,7 @@ export const autoDays = (id: string, a: Auto | null): Map<Day, string> => {
   if (a.by === 'weight') for (const { data: w } of weights.all) add(w.day, `${fmtNum(w.kg, 1)} kg`);
   if (a.by === 'note') for (const { data: n } of notes.all) if (a.type === 'any' || n.type === a.type) add(n.day, TYPE_NAMES[n.type]);
   if (a.by === 'tag') for (const d of taggedDays(id)) add(d, 'A note tagged with it');
+  if (a.by === 'budget') for (const d of budgetDays()) if (d.ok) add(d.day, 'Within the budget');
   if (a.by === 'task') {
     // Clearing away done tasks must not undo the day, so the ones in recently deleted count too.
     const tasks = [...todos.all, ...trash.value.filter((r): r is Rec<Todo> => r.kind === 'todo')];
@@ -81,6 +86,12 @@ export const autoDays = (id: string, a: Auto | null): Map<Day, string> => {
   if (a.by === 'quest') for (const r of xp.all) if (r.data.from === 'quest' && (!a.id || r.id === `xp:quest:${a.id}` || r.id.startsWith(`xp:quest:${a.id}:`))) add(r.data.day, r.data.title);
   return out;
 };
+/** Each finished day with a budget, and whether it held. A day the bank has not reported on yet is left out. */
+const budgets = computed(() => {
+  const main = mainAccount(), known = main ? knownTo(main) : entries.value[0]?.day ?? '', t = today.value;
+  return recordsOf('fin-day').map(r => r.id.slice(8)).filter(d => d < t && d <= known).flatMap(day => { const m = dayMoney(day); return m ? [{ day, ok: m.spent <= m.budget }] : []; });
+});
+export const budgetDays = (): { day: Day; ok: boolean }[] => budgets.value;
 const taggedDays = (id: string): Day[] => notes.all.filter(r => (r.data as { tags?: string[] }).tags?.includes(id)).map(r => r.data.day);
 
 /* ---------- Days ---------- */
@@ -193,6 +204,7 @@ export const autoText = (a: Auto | null): string => {
     case 'weight': return 'when your weight is logged';
     case 'note': return a.type === 'any' ? 'when you write a daily note or diary entry' : a.type === 'daily' ? 'when you write the daily note' : 'when you write in the diary';
     case 'tag': return 'when a note is tagged with it';
+    case 'budget': return 'after a day within your budget';
     case 'task': return a.at ? `when a task for ${nameAt(a.at)} is done` : 'when any task is done';
     case 'quest': return 'when a side quest is done';
   }

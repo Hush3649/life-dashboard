@@ -6,12 +6,12 @@
 .hab-week { display: grid; grid-template-columns: repeat(7, 36px); gap: 6px; flex: none; }
 .hab-cell { display: grid; place-items: center; height: 36px; border-radius: min(var(--radius), 11px); background: var(--raised); color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; transition: background .15s, scale .1s; }
 .hab-cell:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 18%, transparent); } .hab-cell:active:not(:disabled) { scale: .92; }
-.hab-cell.done { background: var(--green); color: var(--bg); } .hab-cell.done:hover { background: color-mix(in srgb, var(--green) 85%, #fff) !important; }
-.hab-cell.off, .hab-cell.later { background: none; box-shadow: inset 0 0 0 1px var(--line); } .hab-cell.now { box-shadow: inset 0 0 0 2px var(--accent-ink); }
-.hab-cell.missed { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.hab-cell.is-done { background: var(--green); color: var(--bg); } .hab-cell.is-done:hover { background: color-mix(in srgb, var(--green) 85%, #fff) !important; }
+.hab-cell.is-off, .hab-cell.is-later { background: none; box-shadow: inset 0 0 0 1px var(--line); } .hab-cell.hab-now { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.hab-cell.is-missed { background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .hab-ticks { display: flex; flex-wrap: wrap; gap: 8px; }
 .hab-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 11px; background: var(--raised); border-radius: var(--radius); font-size: .9375rem; transition: background .15s; } .hab-tick span { overflow-wrap: anywhere; }
-.hab-tick:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); } .hab-tick[aria-pressed=true] { background: color-mix(in srgb, var(--green) 24%, transparent); } .hab-tick[aria-pressed=true] .icon { color: var(--green); } .hab-tick.skip { opacity: .55; }
+.hab-tick:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); } .hab-tick[aria-pressed=true] { background: color-mix(in srgb, var(--green) 24%, transparent); } .hab-tick[aria-pressed=true] .icon { color: var(--green); } .hab-tick.passed { opacity: .55; }
 .quiet .hab-tick { width: 44px; height: 44px; padding: 0; justify-content: center; } .quiet .hab-tick[aria-pressed=true] { background: var(--green); } .quiet .hab-tick[aria-pressed=true] .icon { color: var(--bg); }
 .hab-days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .hab-days button { min-height: 42px; text-align: center; background: var(--raised); border-radius: min(var(--radius), 11px); font-size: .875rem; }
 .hab-days [aria-pressed=true], .hab-symbols [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }

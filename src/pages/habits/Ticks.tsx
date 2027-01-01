@@ -22,7 +22,7 @@ export const HabitTicks = ({ day, quiet }: { day: Day; /** Symbols only. */ quie
   return (
     <div class={`hab-ticks ${quiet ? 'quiet' : ''}`} role="group" aria-label={day === today.value ? 'Habits today' : `Habits on ${fmtShort(day)}`}>
       {list.map(r => { const done = isDone(r.id, day), why = historyOf(r.id).auto.get(day); return (
-        <button type="button" key={r.id} class={`hab-tick ${historyOf(r.id).skip.has(day) ? 'skip' : ''}`} aria-pressed={done} title={quiet ? r.data.title : done && why ? `Ticked by: ${why}` : undefined} aria-label={r.data.title}
+        <button type="button" key={r.id} class={`hab-tick ${historyOf(r.id).skip.has(day) ? 'passed' : ''}`} aria-pressed={done} title={quiet ? r.data.title : done && why ? `Ticked by: ${why}` : undefined} aria-label={r.data.title}
           onClick={() => setHabit(r, day, !done)} onContextMenu={e => openMenu(e, dayMenu(r, day), r.data.title)}>
           <Icon of={done ? 'check' : r.data.icon} size={16} />{!quiet && <span>{r.data.title}</span>}
         </button>); })}
