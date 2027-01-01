@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, test } from 'vitest';
 import { collection, getRec, remove, wipeDevice, type Rec } from '../src/core/store';
 import { addDays, daysBetween, weekStart } from '../src/core/dates';
 import { importHevy, parseHevy, parseWhen, statusOf } from '../src/pages/fitness/hevy';
-import { buildPlan, learn, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
+import { buildPlan, changeOf, learn, moveDays, restOf, toCome, longRuns, matchSessions, nextLoad, tipsFor, weeksToRun, type Ask } from '../src/pages/fitness/plan';
 import { outlook, reachedOn, slope, type Log } from '../src/pages/fitness/goals';
 import { encodeLine } from '../supabase/functions/links/fit.ts';
 import { burnFor, forecasts, meets, needFor, resting, usual, weeklyAim, type Facts } from '../src/pages/fitness/energy';
@@ -249,5 +249,31 @@ describe('a route', () => {
     expect(p[1]).toBeCloseTo(333, 0);
     expect(p[7]).toBe(null);
     expect(inZones([0, 10, 30, 60], [90, 110, 150, 185], 200)).toEqual([10, 0, 20, 0, 30]);
+  });
+});
+
+describe('changing a plan under way', () => {
+  const a = ask({ start: '2027-02-22', end: '2027-05-30', raceKm: 10 });
+  it('knows what needs rebuilding', () => {
+    expect(changeOf(a, { ...a, weekdays: [3, 1, 6] })).toBe('none');
+    expect(changeOf(a, { ...a, weekdays: [0, 3, 6] })).toBe('move');
+    expect(changeOf(a, { ...a, weekdays: [1, 3] })).toBe('rebuild');
+    expect(changeOf(a, { ...a, end: null })).toBe('rebuild');
+  });
+  it('moves sessions to the new days of the same week, never into the past, and leaves the event alone', () => {
+    const l = [sess({ day: '2027-03-11' }), sess({ day: '2027-03-16' }), sess({ day: '2027-03-18', effort: 'race' }), sess({ day: '2027-03-19' })];
+    // T is a Wednesday. Thursday to Monday would be in the past this week.
+    expect(moveDays(l, [1, 3], [0, 0 + 2], T)).toEqual([{ id: l[0].id, data: { day: '2027-03-10' } }, { id: l[1].id, data: { day: '2027-03-15' } }]);
+    expect(moveDays([sess({ day: '2027-03-11' })], [3], [0], T)).toEqual([]);
+  });
+  it('works out the rest again from today, keeping week numbers and days already done', () => {
+    const r = restOf({ ...a, end: '2027-04-25' }, learn([], T), a.start, ['2027-03-11'], T);
+    expect(r.sessions.every(s => s.day >= T && s.day <= '2027-04-25' && s.day !== '2027-03-11')).toBe(true);
+    expect(r.sessions[0]).toMatchObject({ day: '2027-03-14', week: 3 });
+    expect(r.sessions.at(-1)).toMatchObject({ day: '2027-04-25', effort: 'race' });
+  });
+  it('counts only what is still to come', () => {
+    const l = [sess({ day: '2027-03-09' }), sess({ day: T, done: true }), sess({ day: T, skipped: true }), sess({ day: '2027-03-12' })];
+    expect(toCome(l, new Map(), T)).toEqual([l[3]]);
   });
 });

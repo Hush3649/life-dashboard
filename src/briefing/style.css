@@ -1,0 +1,10 @@
+.brief { container-type: inline-size; }
+.brief-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 14px; }
+.brief-block { grid-column: span 2; display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: var(--radius); background: var(--raised); min-width: 0; } .brief-block.big { grid-column: span 3; display: flex; gap: 14px; } .brief-block > div { flex: 1; min-width: 0; }
+.brief .brief-block h3 { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--muted); } .brief .brief-block h3 + * { margin-top: 4px; }
+.brief-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; text-align: left; } .brief-lead b { font: 620 1.5rem/1.25 var(--font-display); letter-spacing: -.025em; overflow-wrap: anywhere; } .brief-lead span { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; } .brief-sky { align-items: center; }
+.brief-sky .wx-icon { flex: none; } :root:not([data-theme=dark]) .brief-sky .wx-icon { padding: 3px; border-radius: 10px; background: #3f6d9e; }
+.brief-next, .brief-none { color: var(--muted); font-size: .9375rem; } .brief-next button { text-align: left; font-weight: 550; color: var(--ink); } .brief-next button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.brief-block li { display: flex; align-items: center; gap: 10px; min-height: 40px; } .brief-block li + li { border-top: 1px solid var(--line); } .brief-block li button { flex: 1; display: grid; padding: 5px 0; text-align: left; overflow-wrap: anywhere; } .brief-block li span { font-weight: 550; } .brief-block li small { color: var(--muted); } .brief-block li.done span { color: var(--muted); text-decoration: line-through; }
+.brief-runs div { flex: 1; display: grid; padding: 6px 0; } .brief-runs small { color: var(--muted); } .brief-runs .line .btn { flex: none; display: inline-flex; padding: 0 14px; } .brief-form { display: grid; gap: 14px; margin-top: 14px; }
+@container (max-width: 560px) { .brief-block, .brief-block.big { grid-column: 1 / -1; display: flex; gap: 14px; } }

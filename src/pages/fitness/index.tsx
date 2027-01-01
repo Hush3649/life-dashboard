@@ -28,7 +28,7 @@ const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['
 type Tab = (typeof TABS)[number][0];
 type Form =
   | { f: 'workout'; rec?: Rec<Workout>; start: Workout } | { f: 'food'; rec?: Rec<Food>; day: Day; meal: Meal } | { f: 'weight' | 'steps' | 'sleep'; day: Day }
-  | { f: 'targets' | 'import' | 'about' } | { f: 'goal'; rec?: Rec<Goal> } | { f: 'plan'; preset?: Parameters<typeof PlanForm>[0]['preset'] } | { f: 'session'; rec?: Rec<Session>; start: Session };
+  | { f: 'targets' | 'import' | 'about' } | { f: 'goal'; rec?: Rec<Goal> } | { f: 'plan'; rec?: Rec<Plan>; preset?: Parameters<typeof PlanForm>[0]['preset'] } | { f: 'session'; rec?: Rec<Session>; start: Session };
 type Open = (f: Form | { f: 'view'; id: string }) => void;
 const count = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`;
 
@@ -60,7 +60,7 @@ const SessionRow = ({ s, open, flash, full }: { s: Rec<Session>; open: Open; fla
   const late = d.day < t && !done && !d.skipped;
   const menu = [
     ...(done ? [] : [{ label: 'Log it', run: () => open({ f: 'workout', start: logFrom(d, t) }) }]),
-    { label: 'Edit', run: () => open({ f: 'session', rec: s, start: d }) },
+    { label: 'Edit or rename', run: () => open({ f: 'session', rec: s, start: d }) },
     ...(done ? [] : [
       { label: 'Move', children: [0, 1, 2, 3].map(n => addDays(t, n)).filter(x => x !== d.day).map(day => ({ label: relative(day, t), run: () => sessions.patch(s.id, { day, skipped: false }) })) },
       { label: d.skipped ? 'Put it back' : 'Skip it', run: () => sessions.patch(s.id, { skipped: !d.skipped }) },
@@ -101,7 +101,7 @@ const workoutLine = (w: Workout) => [
 ].filter(Boolean) as string[];
 const WorkoutRow = ({ w, open, flash }: { w: Rec<Workout>; open: Open; flash?: boolean }) => {
   const edit = () => open({ f: 'workout', rec: w, start: w.data }), view = () => open({ f: 'view', id: w.id }), line = trackOf(w)?.line;
-  const menu = [{ label: 'Details', run: view }, { label: 'Edit', run: edit }, { label: 'Do it again today', run: () => open({ f: 'workout', start: { ...w.data, day: today.value, time: null, minutes: null, kcal: null, hr: null, notes: '', source: 'manual' } }) }, { label: 'Delete', danger: true, run: () => { workouts.remove(w.id); toastDeleted('Workout', w.id); } }];
+  const menu = [{ label: 'Details', run: view }, { label: 'Edit or rename', run: edit }, { label: 'Do it again today', run: () => open({ f: 'workout', start: { ...w.data, day: today.value, time: null, minutes: null, kcal: null, hr: null, notes: '', source: 'manual' } }) }, { label: 'Delete', danger: true, run: () => { workouts.remove(w.id); toastDeleted('Workout', w.id); } }];
   return (
     <li id={`rec-${w.id}`} class={`todo fit-work ${flash ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu, w.data.title)}>
       {line && <RouteShape line={line} />}
@@ -182,15 +182,17 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
   const shown = wk && weeks.includes(wk) ? wk : weeks.find(w => w >= here) ?? weeks.at(-1);
   const at = weeks.indexOf(shown!);
   const list = mine.filter(s => weekStart(s.data.day) === shown);
+  const edit = () => open({ f: 'plan', rec: p });
   const menu = [
+    { label: 'Edit or rename', run: edit },
     { label: 'Add a session', run: () => open({ f: 'session', start: { ...blankSession(shown && shown > t ? shown : t, p.id), week: at + 1, time: d.time } }) },
     { label: d.onCalendar ? 'Take it off my calendar' : 'Put it on my calendar', run: () => plans.patch(p.id, { onCalendar: !d.onCalendar }) },
     { label: d.remind ? 'Stop reminders' : 'Remind me on the day', run: () => plans.patch(p.id, { remind: !d.remind, ...(d.remind ? {} : { onCalendar: true }) }) },
     { label: 'Delete plan', danger: true, run: () => void confirmBox({ title: `Delete ${d.name}?`, body: 'Its sessions go too. Your logged workouts stay. You can restore it for 30 days.', yes: 'Delete plan', danger: true }).then(ok => { if (ok) { plans.remove(p.id); toastDeleted('Plan', p.id); } }) },
   ];
   return (
-    <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`}><Photo of="road" top />
-      <div class="fit-head"><h2>{d.name}</h2><button type="button" class="icon-btn" aria-label={`More for ${d.name}`} onClick={e => openMenu(e, menu, d.name)}><Icon of="dots" size={16} /></button></div>
+    <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu, d.name)}><Photo of="road" top />
+      <div class="fit-head"><h2><button type="button" class="fit-name" onClick={edit}>{d.name}</button></h2><button type="button" class="icon-btn" aria-label={`More for ${d.name}`} onClick={e => openMenu(e, menu, d.name)}><Icon of="dots" size={16} /></button></div>
       <div class="fit-row"><p class="muted">{fmtShort(d.start)} to {fmtFull(d.end)}. {past.length ? `${done.length} of ${past.length} sessions done so far.` : `${count(mine.length, 'session')}.`}</p>{d.end >= t && <DaysLeft to={d.end} from={d.start} />}</div>
       <ol class="fit-path" aria-label="Weeks">{weeks.map((w, i) => {
         const l = mine.filter(s => weekStart(s.data.day) === w && !s.data.skipped), n = l.filter(sessionDone).length;
@@ -222,9 +224,11 @@ const PlanTab = ({ open, flash }: P) => {
 const GoalCard = ({ g, open, flash }: { g: Rec<Goal>; open: Open; flash: boolean }) => {
   const t = today.value, d = g.data, value = currentValue(d, log(), t), part = progress(d, value), o = d.doneDay ? null : outlook(d, log(), t);
   const late = !d.doneDay && d.by && d.by < t;
+  const edit = () => open({ f: 'goal', rec: g });
+  const menu = [{ label: 'Edit or rename', run: edit }, { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } }];
   return (
-    <section id={`rec-${g.id}`} class={`card fit-goal ${flash ? 'flash' : ''}`}>
-      <div class="fit-head"><h2>{d.title}</h2><button type="button" class="icon-btn" aria-label={`Edit ${d.title}`} onClick={() => open({ f: 'goal', rec: g })}><Icon of="dots" size={16} /></button></div>
+    <section id={`rec-${g.id}`} class={`card fit-goal ${flash ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu, d.title)}>
+      <div class="fit-head"><h2><button type="button" class="fit-name" onClick={edit}>{d.title}</button></h2><button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, menu, d.title)}><Icon of="dots" size={16} /></button></div>
       <span class="progress" role="img" aria-label={`${Math.round(part * 100)}% there`}><i style={{ width: `${part * 100}%` }} /></span>
       {d.doneDay ? <p class="fit-won"><Icon of="check" />Reached {relativeIn(d.doneDay, t)}</p> : (
         <>
@@ -270,7 +274,11 @@ const FoodTab = ({ open, flash }: P) => {
         const l = list.filter(f => f.data.meal === m);
         return (
           <section class="card" key={m}><div class="fit-head"><h2>{m}</h2><small>{l.length > 0 && `${fmtNum(totals(l).kcal)} kcal`}</small></div>
-            <ul class="lines">{l.map(f => <li class={`line ${flash === f.id ? 'flash' : ''}`} id={`rec-${f.id}`} key={f.id}><button type="button" onClick={() => open({ f: 'food', rec: f, day, meal: m })}><span>{f.data.name}</span><small>{fmtNum(f.data.kcal)} kcal{f.data.protein ? `, ${fmtNum(f.data.protein)}g protein` : ''}</small></button></li>)}</ul>
+            <ul class="lines">{l.map(f => <li class={`line ${flash === f.id ? 'flash' : ''}`} id={`rec-${f.id}`} key={f.id} onContextMenu={e => openMenu(e, [
+              { label: 'Edit or rename', run: () => open({ f: 'food', rec: f, day, meal: m }) },
+              { label: 'Move to', children: MEALS.filter(x => x !== m).map(x => ({ label: x, run: () => foods.patch(f.id, { meal: x }) })) },
+              { label: 'Delete', danger: true, run: () => { foods.remove(f.id); toastDeleted('Food', f.id); } },
+            ], f.data.name)}><button type="button" onClick={() => open({ f: 'food', rec: f, day, meal: m })}><span>{f.data.name}</span><small>{fmtNum(f.data.kcal)} kcal{f.data.protein ? `, ${fmtNum(f.data.protein)}g protein` : ''}</small></button></li>)}</ul>
             <button type="button" class="link" onClick={() => open({ f: 'food', day, meal: m })}>Add to {m.toLowerCase()}</button></section>
         );
       })}</div>
@@ -281,6 +289,22 @@ const FoodTab = ({ open, flash }: P) => {
   );
 };
 
+/** Every reading, to put right or take out. */
+const Readings = ({ what, open }: { what: 'weight' | 'steps'; open: Open }) => {
+  const [shown, setShown] = useState(30);
+  const c = what === 'weight' ? weights : steps;
+  const list = [...new Map([...c.all].sort((a, b) => a.updatedAt - b.updatedAt).map(r => [r.data.day, r])).values()].sort((a, b) => b.data.day.localeCompare(a.data.day));
+  if (!list.length) return null;
+  return (
+    <details class="done-list"><summary>Edit {what === 'weight' ? 'weights' : 'steps'}</summary>
+      <ul class="lines">{list.slice(0, shown).map(r => {
+        const edit = () => open({ f: what, day: r.data.day }), text = 'kg' in r.data ? `${fmtNum(r.data.kg, 1)} kg` : fmtNum(r.data.steps);
+        return <li class="line" key={r.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: edit }, { label: 'Delete', danger: true, run: () => { c.remove(r.id); toastDeleted(what === 'weight' ? 'Weight' : 'Steps', r.id); } }], `${fmtFull(r.data.day)}, ${text}`)}><button type="button" onClick={edit}><span>{fmtFull(r.data.day)}</span><small>{text}</small></button></li>;
+      })}</ul>
+      {list.length > shown && <button type="button" class="btn" onClick={() => setShown(shown + 60)}>Show more</button>}
+    </details>
+  );
+};
 const RANGES = [['30', '30 days'], ['90', '3 months'], ['365', 'Year'], ['0', 'All']] as const;
 const BodyTab = ({ open }: P) => {
   const t = today.value;
@@ -299,10 +323,12 @@ const BodyTab = ({ open }: P) => {
         <div class="buttons"><button type="button" class="btn" onClick={() => open({ f: 'weight', day: t })}>Log weight</button><button type="button" class="btn" onClick={() => open({ f: 'steps', day: t })}>Log steps</button></div></div>
       <section class="card"><h2>Weight</h2>
         {from.length ? <><p class="muted">Latest {fmtNum(from.at(-1)!.value, 1)} kg.{change !== null && ` The seven-day average ${Math.abs(change) < 0.1 ? 'is steady' : `is ${change < 0 ? 'down' : 'up'} ${fmtNum(Math.abs(change), 1)} kg`} over this time.`} Each dot is one reading.</p>
-          <LineChart name="Weight" dots={from} line={line} goal={aim ? { value: aim, label: `Goal ${fmtNum(aim, 1)} kg` } : undefined} show={x => `${fmtNum(x, 1)} kg`} /></> : <p class="muted">{all.length ? 'No readings in this time.' : 'Log your weight to start the chart.'}</p>}</section>
+          <LineChart name="Weight" dots={from} line={line} goal={aim ? { value: aim, label: `Goal ${fmtNum(aim, 1)} kg` } : undefined} show={x => `${fmtNum(x, 1)} kg`} /></> : <p class="muted">{all.length ? 'No readings in this time.' : 'Log your weight to start the chart.'}</p>}
+        <Readings what="weight" open={open} /></section>
       <WeightForecast about={() => open({ f: 'about' })} />
       <section class="card"><h2>Steps, last {span} days</h2>
-        {walked.length ? <><p class="muted">{fmtNum(walked.reduce((a, b) => a + b.value, 0) / walked.length)} a day on average, over {count(walked.length, 'logged day')}.</p><BarChart name="Steps" bars={bars} goal={{ value: target('steps'), label: `Target ${fmtNum(target('steps'))}` }} show={x => fmtNum(x)} tip={p => (p.value ? '' : 'Not logged')} /></> : <p class="muted">No steps logged in this time.</p>}</section>
+        {walked.length ? <><p class="muted">{fmtNum(walked.reduce((a, b) => a + b.value, 0) / walked.length)} a day on average, over {count(walked.length, 'logged day')}.</p><BarChart name="Steps" bars={bars} goal={{ value: target('steps'), label: `Target ${fmtNum(target('steps'))}` }} show={x => fmtNum(x)} tip={p => (p.value ? '' : 'Not logged')} /></> : <p class="muted">No steps logged in this time.</p>}
+        <Readings what="steps" open={open} /></section>
     </>
   );
 };
@@ -320,7 +346,7 @@ const SleepTab = ({ open, flash }: P) => {
       {list.length > 0 && <section class="card fit-sums"><Photo of="stars" /><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section>}
       {bars.some(b => b.value) && <section class="card"><h2>Sleep, last 30 nights</h2><BarChart name="Sleep" bars={bars} goal={{ value: target('sleep'), label: `Target ${target('sleep')}h` }} show={h => fmtMins(h * 60)} axis={h => `${fmtNum(h, 1)}h`} tip={p => { const q = onDay(sleeps.all, p.day)?.data.quality; return q ? QUALITY[q] : p.value ? '' : 'Not logged'; }} /></section>}
       {list.length > 0 && <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, 60).map(s => (
-        <li class={`line ${flash === s.id ? 'flash' : ''}`} id={`rec-${s.id}`} key={s.id}><button type="button" onClick={() => open({ f: 'sleep', day: s.data.day })}><span>{fmtWeekday(s.data.day)} {fmtShort(s.data.day)}{s.data.notes && <small class="fit-block">{s.data.notes}</small>}</span>
+        <li class={`line ${flash === s.id ? 'flash' : ''}`} id={`rec-${s.id}`} key={s.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => open({ f: 'sleep', day: s.data.day }) }, { label: 'Delete', danger: true, run: () => { sleeps.remove(s.id); toastDeleted('Sleep', s.id); } }], fmtFull(s.data.day))}><button type="button" onClick={() => open({ f: 'sleep', day: s.data.day })}><span>{fmtWeekday(s.data.day)} {fmtShort(s.data.day)}{s.data.notes && <small class="fit-block">{s.data.notes}</small>}</span>
           <span class="fit-night">{s.data.minutes ? fmtMins(s.data.minutes) : ''}{s.data.quality && <span class="fit-pips" role="img" aria-label={QUALITY[s.data.quality]}>{[1, 2, 3, 4, 5].map(q => <i key={q} class={q <= s.data.quality! ? 'on' : ''} />)}</span>}</span></button></li>
       ))}</ul></section>}
     </>
@@ -340,7 +366,7 @@ const Forms = ({ form, close, made }: { form: Form | null; close: () => void; ma
     case 'about': return <ProfileForm close={close} />;
     case 'import': return <ImportForm close={close} />;
     case 'goal': return <GoalForm rec={form.rec} close={close} />;
-    case 'plan': return <PlanForm preset={form.preset} close={close} made={made} />;
+    case 'plan': return <PlanForm rec={form.rec} preset={form.preset} close={close} made={made} />;
     case 'session': return <SessionForm rec={form.rec} start={form.start} close={close} />;
   }
 };

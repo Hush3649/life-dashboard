@@ -42,7 +42,7 @@ const Page = () => {
   const examples = mine.filter(r => r.id.startsWith(EXAMPLE));
   return (
     <>
-      <header class="hello"><div><h1>{hello}{name && `, ${name}`}</h1><p>{fmtLong(today.value)}</p></div>
+      <header class="hello"><div><h1>{hello}{name && `, ${name}`}</h1>{!isOn('own:weather') && <p>{fmtLong(today.value)}</p>}</div>
         <div class="actions"><button type="button" class="btn" onClick={() => { choosingCards.value = true; }}><Icon of="plus" size={16} />Add cards</button><button type="button" class={`btn ${arranging.value ? 'primary' : ''}`} aria-pressed={arranging.value} onClick={() => { arranging.value = !arranging.value; }}><Icon of={arranging.value ? 'check' : 'layout-grid'} size={16} />{arranging.value ? 'Done' : 'Arrange'}</button></div></header>
       {setting('homeCheckins') && <CheckIns />}
       {!mine.length && <Empty title="This is your dashboard"><p>Start with a task, or see it filled in first.</p><p><button type="button" class="btn primary" onClick={() => go('todo')}>Add a task</button> <button type="button" class="btn" onClick={addExamples}>Show me examples</button></p></Empty>}

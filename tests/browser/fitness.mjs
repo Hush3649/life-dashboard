@@ -80,6 +80,27 @@ try {
   assert.match(await body(), /Ticked by Run/);
   await shot('plan-real');
 
+  // The plan can be renamed, moved to other days and given another finish, and a change can be undone.
+  const planned = () => page.$$eval('.fit-session .todo-text', l => l.length);
+  await click('10 km plan', 'main');
+  await field('Name', 'Spring 10K');
+  await click('Save', 'dialog');
+  assert.match(await body(), /Spring 10K/);
+  await (await page.$('#' + (await page.$eval('section[id^=rec-]', e => e.id)) + ' h2')).click({ button: 'right' });
+  await wait(120);
+  await click('Edit or rename', '.menu');
+  for (const n of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) await click(n, 'dialog');
+  await field('Date of the event', await day(70));
+  await shot('plan-edit');
+  if (shots) { await page.setViewport({ width: 390, height: 1100 }); await shot('phone-plan-edit'); await page.setViewport({ width: 1360, height: 900 }); }
+  assert.match(await page.$eval('dialog', e => e.textContent), /What you have done stays.*still to come are replaced/);
+  await click('Save', 'dialog');
+  assert.match(await body(), /Spring 10K.*70days to go/);
+  assert(await planned() <= 3, 'fewer days a week');
+  await click('Undo');
+  assert.doesNotMatch(await body(), /70days to go/);
+  assert.equal(await boxes(), 1, 'the finished run is still ticked');
+
   // A goal that is already within reach ticks itself off when it happens.
   await click('Goals', '.fit nav');
   await click('New goal');
@@ -111,7 +132,7 @@ try {
   // The plan and the goal count down on their own page too.
   await page.evaluate(() => { location.hash = 'countdowns'; });
   await wait(200);
-  assert.match(await body(), /Goals and plans.*10 km plan.*days to go/);
+  assert.match(await body(), /Goals and plans.*Spring 10K.*days to go/);
   await shot('countdowns');
 
   // Everything above is on the calendar, and survives a reload.

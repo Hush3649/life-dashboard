@@ -57,6 +57,16 @@ try {
   await packed();
   await shot('home');
 
+  // The wide cards at the top come off, which leaves plain columns for the rest of this.
+  for (const id of ['own:weather', 'own:briefing']) {
+    assert((await card(id)).w > 700);
+    await menu(`[data-card="${id}"] > .card`, { x: 200, y: 8 });
+    await click('Remove from Home', '.menu');
+    assert(!(await card(id)));
+  }
+  await wait(450);
+  await packed();
+
   // Drag a card to the top of another column. It stays there after a reload, and the click that ends a drag opens nothing.
   const other = (await card('page:inbox')).x ? 0 : 398;
   await show('[data-card="page:inbox"] h2');
