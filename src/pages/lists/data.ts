@@ -4,7 +4,7 @@ import { emit } from '../../core/bus';
 import { batch } from '@preact/signals';
 
 export type ListStyle = 'ticks' | 'bullets' | 'numbers';
-export interface List extends Ordered { name: string; style: ListStyle; starred: boolean }
+export interface List extends Ordered { name: string; style: ListStyle; starred: boolean; /** The record this checklist is attached to. */ on?: string | null }
 export interface Item extends Ordered { list: string; text: string; note: string; done: boolean }
 export const lists = collection<List>('list');
 export const items = collection<Item>('list-item');

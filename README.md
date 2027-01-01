@@ -13,9 +13,11 @@ npm install
 npm run dev          # local only, no account needed
 npm test             # logic
 node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
+node tests/browser/home.mjs                     # home cards, dragging, pictures, right-click menus
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
 node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
+node tests/browser/paths.mjs                    # milestones inside milestones, moving tasks, stickies and pins
 node tests/browser/fitness.mjs                  # fitness and sleep
 node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
@@ -54,6 +56,13 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Shapes: `--radius` for controls, `--radius-card` for cards, `--radius-small` for small marks. Progress is `<span class="progress"><i style="width:40%" /></span>`, tinted with `--tint`. Big numbers are `.figure`, small labels above them `.eyebrow`.
 - No square meters, hard borders, dashed boxes or coloured stripes down one side.
 
+## Home and menus
+
+- `src/pages/home`: `cards.tsx` says what can be a card (built-in ones in `builtin.ts`, page widgets, sidebar sections, pinned things), `layout.ts` packs them into columns, `Grid.tsx` moves them. A widget that returns nothing is hidden, unless the card was added by hand: then a plain card for that page shows.
+- Right click: give a row its own menu with `openMenu(e, items, title)`. Anything without one gets the page's menu from `src/shell/Menus.tsx`. Mark rows with `id="rec-<id>"` or `data-rec="<id>"`, and choices added once with `menuExtras` show up on all of them.
+- Pictures: `<Photo>` and home cards can be changed or removed by right click. Choices are `card-picture` records, uploads are ordinary files.
+- `data-out="<card id>"` inside the sidebar lets a thing be dragged onto the home page.
+
 ## Add a page
 
 Make `src/pages/<id>/index.tsx` that default-exports `definePage({...})`. Nothing else needs editing, so pages can be built side by side. `src/core/registry.ts` documents every option and `src/pages/todo` is a full example.
@@ -66,6 +75,7 @@ Make `src/pages/<id>/index.tsx` that default-exports `definePage({...})`. Nothin
 | `notices()` | Inbox lines that are not simply "a date is near" |
 | `checkins()` | Daily question cards on the home page; `save` writes the answer to your records |
 | `widget` | A card on the home page |
+| `homeCards()` | More home page cards, one for each thing pinned there |
 | `quickAdd`, `addOnDay` | "Add ..." in search and in the calendar's day panel |
 
 Rules that keep it working:
@@ -82,4 +92,6 @@ Rules that keep it working:
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
 
-Kind names in use: `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `review`, `priority`.
+**Paths and pins.** A goal has a main path and any others (`goal-path`). A `milestone` sits on a path or, with `parent`, inside another milestone. Tasks are always `todo` records: `at` is the goal, path, milestone or area they belong to, so they show in To do and on the calendar too. `placeOf(id)` in `src/pages/goals/data.ts` says where an id points. `src/pins` hangs stickies (`quick-note`), checklists (`list`) and reminders (`reminder`) on any record through their `on`, and pins any record to the top of a page or to Home. Give a row `id="rec-<id>"` or `data-rec="<id>"` and its right-click menu gets those choices; `<ClipChips id />` shows what hangs on it.
+
+Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `review`, `priority`.

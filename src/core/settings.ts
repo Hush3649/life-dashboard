@@ -39,12 +39,28 @@ export interface Settings {
   googleNewEvents: boolean;
   /** Draws streets under a route, fetched from OpenStreetMap. Off until asked for, because it tells them the area. */
   mapStreets: boolean;
+  /** The home page's cards in order, once anything there has been moved, added or resized. */
+  homeCards: HomeSpot[];
+  /** Cards that come with the app and were taken off the home page. */
+  homeOff: string[];
+  homeCheckins: boolean;
+}
+export interface HomeSpot {
+  /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
+  id: string;
+  /** How many columns wide. */
+  size?: number;
+  /** Which column it is in, by how many columns the screen has room for. */
+  at?: Record<string, number>;
+  /** Added by hand, so it shows even when it has nothing in it. */
+  mine?: boolean;
 }
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 14, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [], calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
+  homeCards: [], homeOff: [], homeCheckins: true,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

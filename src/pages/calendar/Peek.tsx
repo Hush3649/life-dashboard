@@ -10,7 +10,7 @@ import { TYPES, typeOf } from './types';
 
 /** Where each kind keeps its name and, if it happens once, its date. Anything not listed is edited on its own page. */
 const FIELDS: Record<string, { name: string; day?: string }> = {
-  todo: { name: 'text', day: 'due' }, 'fit-session': { name: 'title', day: 'day' }, goal: { name: 'title', day: 'target' }, milestone: { name: 'title', day: 'due' }, 'bucket-item': { name: 'title', day: 'target' },
+  todo: { name: 'text', day: 'due' }, reminder: { name: 'text', day: 'day' }, 'fit-session': { name: 'title', day: 'day' }, goal: { name: 'title', day: 'target' }, milestone: { name: 'title', day: 'due' }, 'bucket-item': { name: 'title', day: 'target' },
   countdown: { name: 'title' }, maintenance: { name: 'title' }, renewal: { name: 'title', day: 'expires' }, subscription: { name: 'name' }, 'fin-income': { name: 'name' }, 'fin-planned': { name: 'name' }, 'fin-debt': { name: 'name' }, 'fin-goal': { name: 'name' },
 };
 /** These stand for more than the one date, so deleting asks first. */

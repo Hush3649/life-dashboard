@@ -8,8 +8,12 @@ import { Icon } from '../core/icons';
 import { naming } from '../creature/state';
 import { AllPages, BottomBar, Sidebar } from './Sidebar';
 import { QuickLinks } from './QuickLinks';
+import { Menus } from './Menus';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
+import { PinStrip } from '../pins/Pins';
+import { Sheets } from '../pins/Sheets';
+import { openSheet } from '../pins/data';
 import { NameDialog, Roaming } from '../creature/Creature';
 import { Capture } from '../capture/Capture';
 import { capturing, openCapture } from '../capture/state';
@@ -32,12 +36,14 @@ export const App = () => {
       <div class="top-bar">
         <QuickLinks />
         <button type="button" class={`sync ${syncState.value}`} title={SYNC_TEXT[syncState.value]} aria-label={SYNC_TEXT[syncState.value]} onClick={() => go('preferences', 'sync')}><i /></button>
+        <button type="button" class="btn add-here" aria-label="Add a sticky, checklist or reminder here" title="Add a sticky, checklist or reminder here" onClick={() => openSheet({ do: 'new', type: 'sticky', on: null, pin: true })}><Icon of="sticky" /></button>
         <button type="button" class="btn primary capture-btn" aria-label="Quick capture" title="Quick capture (Alt N)" onClick={() => openCapture()}><Icon of="pencil" size={16} /><span>Capture</span></button>
         <button type="button" class="btn search-btn" aria-label="Search" onClick={() => { searchOpen.value = true; }}><Icon of="search" /></button>
       </div>
       <main tabIndex={-1} data-scroll>
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
         {page.banner && <page.banner />}
+        <PinStrip page={page.id} />
         <div class="page" key={page.id}><Page /></div>
       </main>
       <BottomBar more={() => setMore(true)} />
@@ -46,7 +52,9 @@ export const App = () => {
       {capturing.value !== null && <Capture />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      <Sheets />
       {naming.value && <NameDialog />}
+      <Menus />
       <Overlays />
     </div>
   );

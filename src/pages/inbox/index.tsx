@@ -5,8 +5,10 @@ import { patchMany, restore, type Rec } from '../../core/store';
 import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { confirmBox, Empty, openMenu, PageHead, Segmented, Tile, toast } from '../../core/ui';
+import { confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
 import { addTodo } from '../todo/data';
+import { homePins } from '../../pins/Pins';
+import { addReminder, openSheet, reminders, setReminderDone, type Reminder } from '../../pins/data';
 import { addQuick as addNote, quickNotes as notes, type QuickNote } from '../notes/data';
 
 const liveNotes = () => notes.all.filter(r => !r.data.cleared).filter(r => !r.data.snoozedUntil || r.data.snoozedUntil <= today.value);
@@ -51,8 +53,14 @@ const Row = ({ e }: { e: Entry }) => {
     if (!e.read) setRead([e], true);
     if (e.type === 'reminder') (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
   };
+  const menu: MenuItem[] = [
+    ...(e.type === 'reminder' ? [{ label: 'Open', icon: 'arrow-up-right', run: open }] : []),
+    { label: e.read ? 'Mark unread' : 'Mark read', icon: 'check', run: () => setRead([e], !e.read) },
+    { label: 'Snooze', icon: 'clock', children: [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }] },
+    { label: 'Delete', icon: 'trash', danger: true, line: true, run: () => drop([e], e.type === 'note' ? 'Note' : 'Reminder') },
+  ];
   return (
-    <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`}>
+    <li class={`mail ${e.read ? 'read' : ''}`} id={`rec-${e.key}`} onContextMenu={x => openMenu(x, menu, title)}>
       <Tile page={e.type === 'note' ? 'notes' : e.item.page.id} icon={e.type === 'note' ? 'note' : e.item.page.icon} />
       <button type="button" class="mail-main" onClick={open}>
         <span class="mail-title">{title}</span>
@@ -76,6 +84,7 @@ const Page = () => {
   useEffect(() => {
     if (!focus) return;
     clearFocus();
+    if (reminders.get(focus)) return openSheet({ do: 'edit', id: focus });
     setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 30);
   }, [focus]);
   return (
@@ -97,7 +106,12 @@ const Page = () => {
 };
 export default definePage({
   id: 'inbox', title: 'Inbox', icon: 'inbox', group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
-  kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
+  kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true }, reminder: { label: 'Reminder', title: (d: Reminder) => d.text }, pin: { label: 'Pin', title: () => '', hidden: true } },
+  dates: (from, to) => reminders.all.filter(r => r.data.day >= from && r.data.day <= to).map(r => ({
+    id: r.id, title: r.data.text, day: r.data.day, time: r.data.time ?? undefined, done: r.data.done, mustDo: true, remind: [0], toggle: () => setReminderDone(r.id, !r.data.done), open: () => openSheet({ do: 'edit', id: r.id }),
+  })),
+  homeCards: homePins,
+  addOnDay: { label: 'Reminder', run: (title, day) => { addReminder(title, day); } },
   quickAdd: [{ label: 'Save note', run: t => { addNote(t); } }],
   widget: () => {
     const list = entries().filter(e => !e.read).slice(0, 4);

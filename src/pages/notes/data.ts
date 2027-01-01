@@ -14,7 +14,7 @@ export type Parts = Record<string, Value>;
 /** Daily and diary notes. */
 export interface Note { type: 'daily' | 'diary'; day: Day; title: string; parts: Parts }
 /** Quick notes. They also show in the inbox until cleared from it. */
-export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean }
+export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean; /** The record this sticky is attached to. */ on?: string | null; tint?: string }
 export const notes = collection<Note>('note');
 export const quickNotes = collection<QuickNote>('quick-note');
 

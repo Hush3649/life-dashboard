@@ -58,10 +58,10 @@ try {
   await click('Plan the path');
   for (const [m, d] of [['Update the CV', -20], ['Finish the leadership course', 25], ['Apply for three roles', 70]]) {
     await fill('New milestone for', m);
-    await fill('Milestone due date', day(d));
-    await click('Add');
+    await fill('Due date for the new milestone', day(d));
+    await click('Add milestone');
   }
-  assert.equal((await texts('.stop')).length, 3);
+  assert.equal((await page.$$('button.route-stop')).length, 3);
   await click('Done: Update the CV');
   await click('Finish the leadership course');
   await fill('Add a step', 'Week one');
@@ -69,7 +69,7 @@ try {
   await page.keyboard.press('Enter');
   await fill('Add a step', 'Week two');
   await click('Save');
-  await page.click('.steps input');
+  await page.click('.stop-panel .steps input');
   await wait(80);
   assert(await has('.path-flip', '1 of 3 milestones, 50%'), 'steps count towards progress');
   await page.click('.feel-pips button:nth-child(4)');
@@ -151,7 +151,7 @@ try {
   await wait(100);
   await page.keyboard.press('Enter');
   await wait(200);
-  assert(await has('.stop', 'Apply for three roles'), 'search opens the path');
+  assert(await has('.stop-panel', 'Apply for three roles'), 'search opens the path');
 
   // Bucket list.
   await tab('bucket');
@@ -227,6 +227,7 @@ try {
   await click('1 of 3 milestones, 50%');
   await page.evaluate(() => document.querySelector('.big-goal').scrollIntoView());
   await shot('phone-path');
+  await page.evaluate(() => document.querySelector('main').scrollTo(0, 0));
   await click('Timeline');
   assert(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth), 'the timeline scrolls inside its card');
   await shot('phone-timeline');
