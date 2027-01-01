@@ -8,12 +8,14 @@ export type Value = boolean | number | string;
 /** One thing a device can do or report, as the device itself describes it. */
 export interface Control { code: string; name: string; type: 'bool' | 'enum' | 'value' | 'string'; write: boolean; min?: number; max?: number; step?: number; scale?: number; unit?: string; range?: string[] }
 /** What is kept: names and abilities. Whether something is on is always asked for afresh, never kept. */
-export interface Device { device: string; name: string; room: string; home: string; category: string; type: string; controls: Control[] | null; star: boolean; hidden: boolean; gone: boolean }
+export interface Device { device: string; name: string; room: string; home: string; category: string; type: string; controls: Control[] | null; star: boolean; hidden: boolean; gone: boolean; /** The room the person chose, for a service that has none. */ place?: string }
 export interface Step { device: string; values: Record<string, Value> }
 export interface Scene { name: string; steps: Step[] }
 export interface Routine { name: string; routine: string }
 /** Which services have been connected. The keys themselves are only on the server. */
-export interface Link { tuya: boolean; alexa: boolean }
+export interface Link { tuya: boolean; alexa: boolean; tplink?: boolean }
+export type Maker = 'tuya' | 'tplink';
+export const makerOf = (id: string): Maker => (/^tp-[kt]:/.test(id) ? 'tplink' : 'tuya');
 
 export const savedDevices = collection<Device>('house-device');
 export const savedScenes = collection<Scene>('house-scene');
@@ -22,13 +24,18 @@ const links = collection<Link>('house-link');
 export const link = (): Link => { links.all; return links.get('house-link')?.data ?? { tuya: false, alexa: false }; };
 export const setLink = (p: Partial<Link>) => {
   const old = link(), next = { ...old, ...p };
-  if (old.tuya !== next.tuya || old.alexa !== next.alexa || !links.get('house-link')) put('house-link', 'house-link', next);
+  if (old.tuya !== next.tuya || old.alexa !== next.alexa || !!old.tplink !== !!next.tplink || !links.get('house-link')) put('house-link', 'house-link', next);
 };
 
 /** A pretend house to look round before connecting. Nothing in it is ever saved. */
 export const demo = signal(false);
 
-export const devices = (): Device[] => (demo.value ? demoDevices.value : savedDevices.all.map(r => r.data)).filter(d => !d.gone);
+export const devices = (): Device[] => (demo.value ? demoDevices.value : savedDevices.all.map(r => (r.data.place ? { ...r.data, room: r.data.place } : r.data))).filter(d => !d.gone);
+/** The devices of the services that are connected now. */
+export const active = (): Device[] => devices().filter(d => demo.value || link()[makerOf(d.device)]);
+export const roomNames = () => [...new Set(devices().map(d => d.room).filter(Boolean))].sort();
+/** TP-Link knows no rooms, so a plug called “Bedroom fan” starts in the one bedroom there is. */
+const guessRoom = (name: string) => { const kind = roomKind(name), fits = kind === 'other' ? [] : roomNames().filter(r => roomKind(r) === kind); return fits.length === 1 ? fits[0] : ''; };
 export const deviceOf = (id: string) => devices().find(d => d.device === id);
 export const recordId = (id: string) => `house:${id}`;
 export const patchDevice = (id: string, p: Partial<Device>) => {
@@ -49,15 +56,15 @@ export const removeScene = (id: string) => {
 
 export type Found = Pick<Device, 'name' | 'room' | 'home' | 'category' | 'type'> & { id: string };
 /** Takes in the list from Smart Life, writing only what changed. Stars and hiding are the person's own and stay. */
-export const takeDevices = (found: readonly Found[]) => {
+export const takeDevices = (found: readonly Found[], missed: readonly Maker[] = []) => {
   const seen = new Set(found.map(f => f.id));
   for (const f of found) {
     const old = savedDevices.get(recordId(f.id))?.data;
     const fresh = { name: f.name, room: f.room, home: f.home, category: f.category, type: f.type, gone: false };
-    if (!old) put<Device>('house-device', recordId(f.id), { device: f.id, controls: null, star: false, hidden: false, ...fresh });
+    if (!old) put<Device>('house-device', recordId(f.id), { device: f.id, controls: null, star: false, hidden: false, ...fresh, ...(makerOf(f.id) === 'tplink' && { place: guessRoom(f.name) }) });
     else if (Object.entries(fresh).some(([k, v]) => old[k as keyof Device] !== v)) savedDevices.patch(recordId(f.id), fresh);
   }
-  for (const r of savedDevices.all) if (!seen.has(r.data.device) && !r.data.gone) savedDevices.patch(r.id, { gone: true });
+  for (const r of savedDevices.all) if (!seen.has(r.data.device) && !r.data.gone && !missed.includes(makerOf(r.data.device)) && link()[makerOf(r.data.device)]) savedDevices.patch(r.id, { gone: true });
 };
 export const takeRoutines = (found: readonly { id: string; name: string }[]) => {
   const old = new Map(routines.all.map(r => [r.data.routine, r] as [string, Rec<Routine>]));

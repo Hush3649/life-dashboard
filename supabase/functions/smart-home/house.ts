@@ -1,9 +1,11 @@
 /**
- * Talks to Smart Life (Tuya's personal-key service) and to Alexa routines (Voice Monkey).
+ * Talks to Smart Life (Tuya's personal-key service) and to Alexa routines (Voice Monkey). TP-Link's plugs are in tplink.ts.
  * Plain functions with no Deno in them, so tests/house.test.ts can run them.
  * Smart Life's rules: https://github.com/tuya/tuya-openclaw-skills. Alexa's: https://voicemonkey.io/docs/api
  */
-export type Service = 'tuya' | 'alexa';
+import { findPlugs, isTplink, readPlugs, setPlug, signedIn, signIn, type Tplink } from './tplink.ts';
+
+export type Service = 'tuya' | 'alexa' | 'tplink';
 /** `key`: refused or run out. `busy`: asked too often. `down`: no answer. `gone`: no such device. `no`: refused for another reason. */
 export type Why = 'key' | 'busy' | 'down' | 'gone' | 'no' | 'not-connected';
 export class HouseError extends Error {
@@ -154,31 +156,54 @@ const ids = (v: unknown, max: number): string[] => {
   return v;
 };
 export const MAX_AT_ONCE = 30;
-export const answer = async (body: any, keys: Keys, f: Fetch): Promise<unknown> => {
-  const service = (): Service => { if (body?.service !== 'tuya' && body?.service !== 'alexa') throw bad(); return body.service; };
+export const answer = async (body: any, keys: Keys, f: Fetch, plugs?: Pick<Tplink, 'fetch' | 'apps'>): Promise<unknown> => {
+  const tp: Tplink | null = plugs ? { ...plugs, load: () => keys.get('tplink'), save: v => keys.set('tplink', v) } : null;
+  const needTp = () => { if (!tp) throw new HouseError('no', 'TP-Link is not set up on the server'); return tp; };
+  const service = (): Service => { if (!['tuya', 'alexa', 'tplink'].includes(body?.service)) throw bad(); return body.service; };
   const need = async (which: Service) => {
     const k = await keys.get(which);
     if (!k) throw new HouseError('not-connected', 'Not connected yet');
     return k;
   };
   switch (body?.do) {
-    case 'status': return { tuya: !!(await keys.get('tuya')), alexa: !!(await keys.get('alexa')) };
+    case 'status': return { tuya: !!(await keys.get('tuya')), alexa: !!(await keys.get('alexa')), tplink: signedIn(await keys.get('tplink')) };
     case 'connect': {
-      const which = service(), key = typeof body.key === 'string' ? body.key.trim() : '';
+      const which = service();
+      if (which === 'tplink') {
+        const { email, password, code, app } = body, text = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max;
+        if (!text(email, 200) || !text(password, 200) || (code !== undefined && (!text(code, 20) || (app !== 'kasa' && app !== 'tapo')))) throw bad();
+        return signIn(needTp(), { email, password, code, app });
+      }
+      const key = typeof body.key === 'string' ? body.key.trim() : '';
       if (!key || key.length > 500 || /\s/.test(key)) throw new HouseError('key', 'That does not look like a key');
       if (which === 'tuya') await checkTuya(f, key); else await alexa(f, key, '/devices');
       await keys.set(which, key);
       return { ok: true };
     }
     case 'disconnect': await keys.set(service(), null); return { ok: true };
-    case 'devices': return { devices: await findDevices(f, await need('tuya')) };
-    case 'read': { const list = ids(body.ids, MAX_AT_ONCE), learn = ids(body.learn ?? [], MAX_AT_ONCE); return { states: await readDevices(f, await need('tuya'), list, learn) }; }
+    case 'devices': {
+      const withPlugs = tp && signedIn(await keys.get('tplink'));
+      if (!withPlugs) return { devices: await findDevices(f, await need('tuya')) };
+      const missed: { service: Service; why: Why }[] = [];
+      const miss = (which: Service) => (e: unknown): Found[] => { missed.push({ service: which, why: e instanceof HouseError ? e.why : 'down' }); return []; };
+      const key = await keys.get('tuya');
+      const [a, b] = await Promise.all([key ? findDevices(f, key).catch(miss('tuya')) : [], findPlugs(tp).catch(miss('tplink'))]);
+      return { devices: [...a, ...b], missed };
+    }
+    case 'read': {
+      const list = ids(body.ids, MAX_AT_ONCE), learn = ids(body.learn ?? [], MAX_AT_ONCE), theirs = list.filter(isTplink), rest = list.filter(i => !isTplink(i));
+      if (!theirs.length) return { states: await readDevices(f, await need('tuya'), rest, learn) };
+      // One service in trouble does not hide what the other has to say.
+      const failed = (l: string[]) => (e: unknown): State[] => l.map(id => ({ id, error: e instanceof HouseError ? e.why : 'down' }));
+      const [a, b] = await Promise.all([rest.length ? need('tuya').then(k => readDevices(f, k, rest, learn)).catch(failed(rest)) : [], (async () => readPlugs(needTp(), theirs, learn))().catch(failed(theirs))]);
+      return { states: [...a, ...b] };
+    }
     case 'set': {
       const [id] = ids([body.id], 1), v = body.values;
       if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad();
       const all = Object.entries(v);
       if (!all.length || all.length > 10 || !all.every(([k, x]) => /^\w{1,64}$/.test(k) && (typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)) || (typeof x === 'string' && x.length <= 255)))) throw bad();
-      await setDevice(f, await need('tuya'), id, v);
+      if (isTplink(id)) await setPlug(needTp(), id, v); else await setDevice(f, await need('tuya'), id, v);
       return { ok: true };
     }
     case 'routines': return { routines: await findRoutines(f, await need('alexa')) };

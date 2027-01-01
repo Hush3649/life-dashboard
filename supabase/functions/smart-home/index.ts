@@ -1,6 +1,7 @@
 // The private link between the dashboard and the house. The keys stay here: the page can hand one over, never read it back.
 // Deploy it with "verify JWT" on. It also asks am_i_signed_in, so a device that was signed out is refused at once.
 import { answer, HouseError, type Keys } from './house.ts';
+import { CA } from './tplink-ca.ts';
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type', 'access-control-allow-methods': 'POST' };
 const json = (code: number, data: unknown) => new Response(JSON.stringify(data), { status: code, headers: { ...cors, 'content-type': 'application/json' } });
@@ -28,6 +29,17 @@ const ownerOf = async (req: Request): Promise<string | null> => {
   } catch { return null; }
 };
 
+/** TP-Link signs its own certificates, so its roots are trusted here, for its addresses only. Without the TPLINK_APPS setting this part is off. */
+const plugs = (() => {
+  const apps = Deno.env.get('TPLINK_APPS');
+  if (!apps) return undefined;
+  // A fault here must never take Smart Life down with it.
+  try {
+    const client = Deno.createHttpClient({ caCerts: CA });
+    return { apps: JSON.parse(apps), fetch: ((u: string, i: RequestInit) => fetch(u, { ...i, client } as RequestInit)) as typeof fetch };
+  } catch { console.error('TP-Link is not set up properly'); return undefined; }
+})();
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json(405, { why: 'no', message: 'POST only' });
@@ -38,7 +50,7 @@ Deno.serve(async req => {
     set: async (which, value) => { await rpc('set_connection_key', { owner, which, value }, serverKey()); },
   };
   try {
-    return json(200, await answer(await req.json().catch(() => null), keys, fetch));
+    return json(200, await answer(await req.json().catch(() => null), keys, fetch, plugs));
   } catch (e) {
     if (e instanceof HouseError) return json(200, { why: e.why, message: e.message });
     console.error(e instanceof Error ? e.message : 'Unknown problem');

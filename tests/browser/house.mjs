@@ -38,6 +38,19 @@ const tuya = async (url, init) => {
   return say({});
 };
 
+/* A pretend TP-Link: one Kasa plug, and a code asked for once */
+const fan = { relay_state: 0 };
+const tplink = { apps: { kasa: ['a', 'b'], tapo: ['c', 'd'] }, fetch: async (url, init) => {
+  const u = new URL(url), b = JSON.parse(init.body), kasa = url.includes('Kasa'), say = (error_code, result) => new Response(JSON.stringify({ error_code, result }));
+  if (u.pathname.endsWith('getAccountStatusAndUrl')) return say(0, {});
+  if (u.pathname.endsWith('/login')) return b.cloudPassword !== 'right' ? say(-20601) : kasa ? say(-20677, {}) : say(0, { token: 't', refreshToken: 'r' });
+  if (u.pathname.endsWith('checkMFACodeAndLogin')) return b.code === '123456' ? say(0, { token: 't', refreshToken: 'r' }) : say(-1);
+  if (b.method === 'getDeviceList') return say(0, { deviceList: kasa ? [{ deviceId: 'F', alias: 'Kitchen fan', deviceType: 'IOT.SMARTPLUGSWITCH', deviceModel: 'HS100(UK)', status: 1 }] : [] });
+  const q = JSON.parse(b.params.requestData).system;
+  if (q.set_relay_state) fan.relay_state = q.set_relay_state.state;
+  return say(0, { responseData: JSON.stringify({ system: q.set_relay_state ? { set_relay_state: { err_code: 0 } } : { get_sysinfo: fan } }) });
+} };
+
 /* The server the app signs in to */
 const rows = new Map(), kept = {};
 let seq = 0;
@@ -54,7 +67,7 @@ const api = createServer(async (req, res) => {
   if (p.endsWith('/rpc/push_records')) { for (const r of JSON.parse(body).rows) rows.set(r.id, { ...r, seq: ++seq }); return send(204); }
   if (p.endsWith('/records')) return send(200, [...rows.values()].filter(r => r.seq > +url.searchParams.get('seq').slice(3)).sort((a, b) => a.seq - b.seq));
   if (p.endsWith('/functions/v1/smart-home')) {
-    try { return send(200, await answer(JSON.parse(body), { get: async w => kept[w] ?? null, set: async (w, v) => { if (v) kept[w] = v; else delete kept[w]; } }, tuya)); } catch (e) {
+    try { return send(200, await answer(JSON.parse(body), { get: async w => kept[w] ?? null, set: async (w, v) => { if (v) kept[w] = v; else delete kept[w]; } }, tuya, tplink)); } catch (e) {
       if (e instanceof HouseError) return send(200, { why: e.why, message: e.message });
       throw e;
     }
@@ -155,6 +168,35 @@ try {
   const words = await page.$eval('dialog[open]', e => e.textContent);
   assert(words.includes('After a power cut') && !/\p{Script=Han}/u.test(words), 'nothing is left in Chinese');
   await click('Close');
+
+  // TP-Link plugs join the same rooms, after a code.
+  await click('Connections');
+  const fill = async (sel, text) => { await page.$eval(sel, e => { e.value = ''; }); await page.type(sel, text); };
+  await fill('.hs-setup input[type=email]', 'me@example.com');
+  await fill('.hs-setup:nth-of-type(2) input[type=password]', 'wrong');
+  await click('Sign in to TP-Link');
+  await wait(300);
+  assert.match(await page.$eval('.hs-setup .error', e => e.textContent), /did not accept that email/);
+  await fill('.hs-setup:nth-of-type(2) input[type=password]', 'right');
+  await shot('house-tplink');
+  await click('Sign in to TP-Link');
+  await wait(300);
+  await fill('.hs-setup input[inputmode=numeric]', '123456');
+  await click('Send code');
+  await wait(900);
+  assert.doesNotMatch(JSON.stringify([kept, ...rows.values()]), /right"|me@example/, 'the password and email were not kept');
+  await click('Close');
+  assert.equal(await status('Kitchen fan'), 'Off');
+  assert.deepEqual(await page.$$eval('.hs-room', l => l.filter(r => r.textContent.includes('Kitchen fan')).map(r => r.querySelector('h2').textContent)), ['Kitchen'], 'its name put it in the kitchen');
+  await click('Kitchen fan');
+  await wait(200);
+  assert.equal(fan.relay_state, 1, 'the plug really came on');
+  await click('Kitchen fan, On. Open');
+  await shot('house-plug');
+  await fill('dialog[open] input[list]', 'Living room');
+  await page.keyboard.press('Tab');
+  await click('Close');
+  assert.deepEqual(await page.$$eval('.hs-room', l => l.filter(r => r.textContent.includes('Kitchen fan')).map(r => r.querySelector('h2').textContent)), ['Living room'], 'and it moved');
 
   // A scene, and a favourite on the home page.
   await click('New scene');

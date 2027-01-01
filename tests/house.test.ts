@@ -150,3 +150,86 @@ describe('the picture of a room', () => {
     }
   });
 });
+
+describe('TP-Link plugs', () => {
+  const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  /** A pretend TP-Link with a Kasa plug, a Kasa strip, a Tapo plug, and a camera that must never be seen. */
+  const cloud = (o: { code?: boolean; dead?: boolean } = {}) => {
+    const plug = { relay_state: 1 }, strip = { children: [{ id: 'c0', alias: 'Kettle', state: 0 }, { id: 'c1', alias: 'Internet', state: 1 }] }, tapo = { relay_state: 0 };
+    const asked: string[] = [], good: Record<string, string> = { kasa: 'K1', tapo: 'T1' };
+    const f = (async (url: string, init: any) => {
+      const u = new URL(url), b = JSON.parse(init.body), app = u.searchParams.get('appName')!.includes('Tapo') ? 'tapo' : 'kasa', say = (error_code: number, result?: unknown) => new Response(JSON.stringify({ error_code, result }));
+      asked.push(`${u.origin}${u.pathname} ${b.method ?? ''}`.trim());
+      expect(u.hostname.endsWith('.tplinkcloud.com')).toBe(true);
+      expect(init.headers['x-authorization']).toMatch(new RegExp(`AccessKey=${app}-id, Signature=[0-9a-f]{40}$`));
+      if (u.pathname.endsWith('getAccountStatusAndUrl')) return say(0, { appServerUrl: app === 'kasa' ? 'https://n-euw1-wap.tplinkcloud.com' : 'https://evil.example' });
+      if (u.pathname.endsWith('/login')) return b.cloudPassword !== 'right' ? say(-20601) : o.code ? say(-20677, {}) : say(0, { token: good[app], refreshToken: 'R' });
+      if (u.pathname.endsWith('checkMFACodeAndLogin')) return b.code === '123' ? say(0, { token: good[app], refreshToken: 'R' }) : say(-20674);
+      if (u.pathname.endsWith('refreshToken')) { if (o.dead) return say(-20655); good[app] += '+'; return say(0, { token: good[app], refreshToken: 'R2' }); }
+      if (u.searchParams.get('token') !== good[app]) return say(-20651);
+      if (b.method === 'getDeviceList') return say(0, { deviceList: app === 'kasa'
+        ? [{ deviceId: 'P', alias: 'Lamp', deviceType: 'IOT.SMARTPLUGSWITCH', deviceModel: 'HS100(UK)', status: 1, appServerUrl: 'https://n-euw1-wap.tplinkcloud.com' }, { deviceId: 'S', alias: 'Strip', deviceType: 'IOT.SMARTPLUGSWITCH', deviceModel: 'KP303(UK)', status: 1 }]
+        : [{ deviceId: 'P', alias: b64('Lamp'), deviceType: 'IOT.SMARTPLUGSWITCH', status: 1 }, { deviceId: 'T', alias: b64('Bedroom fan é'), deviceType: 'SMART.TAPOPLUG', deviceModel: 'P100', status: 1 }, { deviceId: 'C', alias: b64('Camera'), deviceType: 'SMART.IPCAMERA', status: 1 }] });
+      const { deviceId, requestData } = app === 'kasa' ? b.params : b, q = JSON.parse(requestData), it: any = { P: plug, S: strip, T: tapo }[deviceId as string];
+      if (!it) return say(-20571);
+      if (q.system.get_sysinfo === null) return say(0, { responseData: JSON.stringify({ system: { get_sysinfo: it } }) });
+      const state = q.system.set_relay_state.state, child = q.context?.child_ids[0];
+      if (child) it.children.find((c: any) => c.id === child).state = state; else it.relay_state = state;
+      return say(0, { responseData: JSON.stringify({ system: { set_relay_state: { err_code: 0 } } }) });
+    }) as unknown as typeof fetch;
+    return { f, asked, good, plug, strip, tapo };
+  };
+  const apps = { kasa: ['kasa-id', 'x'], tapo: ['tapo-id', 'y'] } as any;
+  const none = (async () => { throw new Error('Smart Life was asked'); }) as unknown as typeof fetch;
+  const go = (body: unknown, keys: Keys, c: ReturnType<typeof cloud>) => answer(body, keys, none, { fetch: c.f, apps }) as Promise<any>;
+  const join = { do: 'connect', service: 'tplink', email: 'a@example.com', password: 'right' };
+
+  it('signs in, lists only plugs, reads and switches them, and keeps no password', async () => {
+    const c = cloud(), keys = store();
+    expect(await go(join, keys, c)).toEqual({ ok: true });
+    expect(keys.kept.tplink).not.toMatch(/right|example|evil/);
+    expect(await go({ do: 'status' }, keys, c)).toEqual({ tuya: false, alexa: false, tplink: true });
+    const { devices, missed } = await go({ do: 'devices' }, keys, c);
+    expect(missed).toEqual([]);
+    expect(devices.map((d: any) => [d.id, d.name, d.online])).toEqual([['tp-k:P', 'Lamp', true], ['tp-k:S', 'Strip', true], ['tp-t:T', 'Bedroom fan é', true]]);
+    const { states } = await go({ do: 'read', ids: ['tp-k:P', 'tp-k:S', 'tp-t:T'], learn: ['tp-k:S'] }, keys, c);
+    expect(states.map((s: any) => s.values)).toEqual([{ switch_1: true }, { switch_1: false, switch_2: true }, { switch_1: false }]);
+    expect(states[1].controls.map((x: any) => x.name)).toEqual(['Kettle', 'Internet']);
+    await go({ do: 'set', id: 'tp-k:S', values: { switch_1: true } }, keys, c);
+    await go({ do: 'set', id: 'tp-t:T', values: { switch_1: true } }, keys, c);
+    expect([c.strip.children.map(x => x.state), c.tapo.relay_state, c.plug.relay_state]).toEqual([[1, 1], 1, 1]);
+    await expect(go({ do: 'set', id: 'tp-k:S', values: { switch_9: true } }, keys, c)).rejects.toMatchObject({ why: 'no' });
+    await expect(go({ do: 'set', id: 'tp-t:C', values: { switch_1: true } }, keys, c)).rejects.toMatchObject({ why: 'no' });
+  });
+  it('stops after one wrong password, and keeps what was there', async () => {
+    const c = cloud(), keys = store({ tplink: 'old' });
+    await expect(go({ ...join, password: 'wrong' }, keys, c)).rejects.toMatchObject({ why: 'key' });
+    expect(c.asked.filter(a => a.endsWith('/login'))).toHaveLength(1);
+    expect(keys.kept.tplink).toBe('old');
+  });
+  it('asks for a code for each app', async () => {
+    const c = cloud({ code: true }), keys = store();
+    expect(await go(join, keys, c)).toEqual({ need: 'code', app: 'kasa' });
+    expect(await go({ do: 'status' }, keys, c)).toMatchObject({ tplink: false });
+    await expect(go({ ...join, code: '9', app: 'kasa' }, keys, c)).rejects.toMatchObject({ why: 'key' });
+    expect(await go({ ...join, code: '123', app: 'kasa' }, keys, c)).toEqual({ need: 'code', app: 'tapo' });
+    expect(await go({ ...join, code: '123', app: 'tapo' }, keys, c)).toEqual({ ok: true });
+    expect((await go({ do: 'devices' }, keys, c)).devices).toHaveLength(3);
+  });
+  it('renews an old sign-in once, and says when it cannot', async () => {
+    const c = cloud(), keys = store();
+    await go(join, keys, c);
+    c.good.kasa = 'K2';
+    c.asked.length = 0;
+    const { states } = await go({ do: 'read', ids: ['tp-k:P', 'tp-k:S'], learn: [] }, keys, c);
+    expect(states.every((s: any) => s.online)).toBe(true);
+    expect(c.asked.filter(a => a.endsWith('refreshToken'))).toHaveLength(1);
+    const d = cloud({ dead: true });
+    d.good.kasa = 'gone';
+    expect((await go({ do: 'devices' }, keys, d)).missed).toEqual([{ service: 'tplink', why: 'key' }]);
+    expect((await go({ do: 'read', ids: ['tp-k:P'] }, keys, d)).states).toEqual([{ id: 'tp-k:P', error: 'key' }]);
+  });
+  it('is off until the server has its setting', async () => {
+    await expect(answer(join, store(), none)).rejects.toMatchObject({ why: 'no' });
+  });
+});
