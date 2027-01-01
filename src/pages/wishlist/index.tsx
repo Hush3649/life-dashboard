@@ -124,7 +124,7 @@ const Page = () => {
 };
 
 export default definePage({
-  id: 'wishlist', title: 'Wishlist', icon, group: 'money', position: 3, keywords: 'buy want gifts shopping price', component: Page,
+  id: 'wishlist', title: 'Wishlist', icon, group: 'money', position: 4, keywords: 'buy want gifts shopping price', component: Page,
   kinds: { wish: { label: 'Wish', title: (d: Wish) => d.name, text: (d: Wish) => `${d.notes} ${d.link}` } },
   quickAdd: [{ label: 'Add to wishlist', run: text => { addWish(text); } }],
   checkins: () => {

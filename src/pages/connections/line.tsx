@@ -20,7 +20,7 @@ export const SyncLine = ({ service }: { service: Service }) => {
         : st.step === 'approve' ? <><span>{name} is not connected yet: approve the request in the {name} app on your phone.</span>{open('See connection')}</>
         : st.step === 'signin' ? <><span>{st.error ?? `${name} needs you to sign in.`}</span>{open('Fix it')}</>
         : <>
-          <span>{busy ? `Updating from ${name}…` : st.error ? `${name}: ${st.error}` : `${name} updated ${st.at ? ago(st.at, now.value) : 'soon'}, and by itself every ${service === 'garmin' ? 'hour' : 'half hour'}`}</span>
+          <span>{busy ? `Updating from ${name}…` : st.error ? `${name}: ${st.error}` : `${name} updated ${st.at ? ago(st.at, now.value) : 'soon'}, and by itself every ${service === 'garmin' || service === 'bright' ? 'hour' : 'half hour'}`}</span>
           <button type="button" class="btn" disabled={busy} title={service === 'garmin' ? 'The watch has to sync with the Garmin app on your phone first' : undefined} onClick={() => void attempt(async () => { await refresh(service); toast(`${name} is up to date`); })}>Update now</button>
         </>}
     </div>
