@@ -45,8 +45,16 @@ const api = createServer(async (req, res) => {
     if (!alive) return send(401, { error: 'Not signed in' });
     const b = JSON.parse(body);
     asked.push(b);
-    if (b.do === 'keys' && b.key === 'bad') return send(200, { error: 'Garmin did not accept the key. Make a new one and paste it in.' });
+    if (b.do === 'keys' && b.service === 'garmin' && b.key === 'bad') return send(200, { error: 'Garmin did not accept the key. Make a new one and paste it in.' });
     if (b.do === 'sync' && b.service === 'garmin') { link('garmin', { info: { done: true } }); put('steps:' + day(0), 'fit-steps', { day: day(0), steps: 6543, source: 'garmin' }); }
+    if (b.do === 'keys' && b.service === 'bright') {
+      if (b.key === 'bad') return send(200, { error: 'Bright did not accept that email and password.' });
+      link('bright', { info: { done: true } });
+      for (let n = 0; n < 75; n++) for (const fuel of ['elec', 'gas']) {
+        const hours = Array.from({ length: 24 }, (_, h) => (fuel === 'gas' ? 0.6 : 0.2) * (h > 16 && h < 22 ? 3 : 1) * (1 + (n * 7 % 5) / 10)), kwh = hours.reduce((a, c) => a + c, 0);
+        put(`energy:${fuel}:${day(-n)}`, 'energy-day', { day: day(-n), fuel, kwh, pence: Math.round(kwh * (fuel === 'gas' ? 6 : 26)), hours, slots: n ? 48 : 20 });
+      }
+    }
     if (b.do === 'edit') { const r = rows.get('gcal:1'); if (b.event.remove) put('gcal:1', 'google-event', { ...r.data, at: [] }); else put('gcal:1', 'google-event', { ...r.data, title: b.event.title }); }
     return send(200, b.do === 'push' ? { changed: b.items.length, more: false } : {});
   }
@@ -150,6 +158,28 @@ try {
   link('monzo', { expires: day(5) });
   await sync(); await wait(1800);
   assert(rows.get('t1').deleted_at && rows.get('tx:9').data.category === 'eating_out');
+  // The smart meter: a wrong password says so, then the page fills in beside what was paid.
+  await go('energy');
+  await page.click('.empty .btn');
+  await wait(200);
+  const meter = async k => { for (const [n, v] of [[1, 'me@example.com'], [2, k]]) { await page.$eval(`[data-link=bright] .field:nth-of-type(${n}) input`, e => { e.value = ''; }); await page.type(`[data-link=bright] .field:nth-of-type(${n}) input`, v); } await page.click('[data-link=bright] .key-form .btn'); await wait(500); };
+  await meter('bad');
+  assert.match(await text('.toasts'), /Bright did not accept/);
+  await meter('good');
+  pay('tx:10', 'bank', { name: 'E.ON Next', day: day(-35), amount: -11200, category: 'bills' });
+  await sync();
+  assert.match(await text('[data-link=bright] h2'), /Connected/);
+  assert.equal(await page.$('[data-link=bright] .key-form'), null);
+  await go('energy');
+  assert.match(await text('main'), /Use beside your bills/);
+  assert.match(await text('.energy-table'), /£112\.00/);
+  assert.match(await text('main'), /On course for£\d+/);
+  await shot('energy');
+  await page.$eval('.energy-table', e => e.scrollIntoView({ block: 'end' }));
+  await shot('energy-bills');
+  await page.evaluate(() => [...document.querySelectorAll('.energy-pick button')].find(b => b.textContent === 'Gas').click());
+  await wait(100);
+  assert.match(await text('main'), /Average gas/);
   await go('inbox');
   assert.match(await text('main'), /Renew your Monzo connection/);
   await go('connections');
@@ -158,6 +188,10 @@ try {
   await wait(200);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
   await shot('connections-phone');
+  await go('energy');
+  await page.evaluate(() => scrollTo(0, 0));
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'energy fits a phone');
+  await shot('energy-phone');
   assert.deepEqual(errors, []);
   console.log('ok');
 } finally {

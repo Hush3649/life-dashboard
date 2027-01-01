@@ -1,0 +1,5 @@
+@import '../finance/finance.css';
+.energy-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.energy-hours { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--line); } .energy-hours i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: var(--yellow); opacity: .5; } .energy-hours i.top { opacity: 1; }
+.energy-clock { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; margin-top: 6px !important; }
+.energy-table { overflow-x: auto; }
