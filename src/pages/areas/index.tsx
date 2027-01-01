@@ -5,6 +5,7 @@ import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { daysBetween, fmtShort, fmtStamp, relative, today, type Day } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
+import { DaysLeft } from '../../core/DaysLeft';
 import { readFile } from '../../core/files';
 import { saveFile } from '../../core/download';
 import { attempt, confirmBox, Dialog, Empty, Field, FileImage, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
@@ -148,7 +149,7 @@ const Files = ({ area, focus }: { area: string; focus: string | null }) => {
   };
   const rec = naming ? areaFiles.get(naming) : undefined;
   return (
-    <section class={`goal-board drop ${over ? 'over' : ''}`}
+    <section class={`goal-board area-drop ${over ? 'over' : ''}`}
       onDragOver={e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={e => { e.preventDefault(); setOver(false); void take(e.dataTransfer?.files); }}>
@@ -212,7 +213,7 @@ const AreaCard = ({ a, i, n, open }: { a: Rec<Area>; i: number; n: number; open:
     <li class="area" onContextMenu={menu}>
       <div class="area-head"><button type="button" class="area-name" onClick={open}><Icon of={areaIcon(a.data.icon)} size={24} /><span>{a.data.name}</span></button><button type="button" class="icon-btn" aria-label={`More for ${a.data.name}`} onClick={menu}><Icon of="dots" size={16} /></button></div>
       <Rating a={a} />
-      <ul class="area-goals">{live.slice(0, 3).map(g => <li key={g.id}><span>{g.data.title}</span><div class="track" role="img" aria-label={`${Math.round(progress(g) * 100)}% of the way`}><i><b style={{ width: `${progress(g) * 100}%` }} /></i></div></li>)}</ul>
+      <ul class="area-goals">{live.slice(0, 3).map(g => <li key={g.id}><span>{g.data.title}{g.data.target && <small><DaysLeft to={g.data.target} small /></small>}</span><div class="goal-parts" role="img" aria-label={`${Math.round(progress(g) * 100)}% of the way`}><i><b style={{ width: `${progress(g) * 100}%` }} /></i></div></li>)}</ul>
       <p class="area-foot"><small>{next ? <>Next: {next.data.title}, <span class={next.data.due! < t ? 'late' : ''}>{when(next.data.due!, t)}</span></> : live.length ? `${live.length} open ${live.length === 1 ? 'goal' : 'goals'}` : mine.length ? 'Every goal finished' : 'No goals yet'}</small></p>
       {editing && <AreaEditor rec={a} close={() => setEditing(false)} />}
     </li>

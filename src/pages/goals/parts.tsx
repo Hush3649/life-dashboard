@@ -5,6 +5,7 @@ import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { addMonths, daysBetween, fmtFull, fmtShort, monthStart, relative, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
+import { DaysLeft } from '../../core/DaysLeft';
 import { Dialog, Empty, Field, openMenu, Segmented, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
 import { liveArea, sortedAreas } from '../areas/data';
 import { addGoal, addMilestone, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, progress, setGoalDone, setMilestoneDone, setStep, type Goal, type Milestone } from './data';
@@ -117,6 +118,7 @@ const Path = ({ g, edit }: { g: Rec<Goal>; edit: (id: string) => void }) => {
                   <button type="button" class="todo-text" onClick={() => edit(m.id)}>{d.title}</button>
                   {(d.due || d.steps.length > 0 || d.notes) && <p class="meta">
                     {d.due && <span class={!d.done && d.due < t ? 'late' : ''}>{relative(d.due, t)}</span>}
+                    {d.due && m.id === now && d.due >= t && <DaysLeft to={d.due} small />}
                     {d.steps.length > 0 && <span>{d.steps.filter(s => s.done).length} of {d.steps.length} steps</span>}
                     {d.notes && <span class="clip">{d.notes}</span>}
                   </p>}
@@ -147,7 +149,7 @@ const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea }: { 
     { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } },
   ];
   return (
-    <li id={`rec-${g.id}`} class={`goal ${d.done ? 'done' : ''} ${flash ? 'flash' : ''}`} data-sort-id={sortable ? g.id : undefined}>
+    <li id={`rec-${g.id}`} class={`big-goal ${d.done ? 'done' : ''} ${flash ? 'flash' : ''}`} data-sort-id={sortable ? g.id : undefined}>
       <div class="goal-head" onContextMenu={e => openMenu(e, items, d.title)}>
         {sortable && <span class="grip" data-grip aria-hidden="true"><Icon of="grip" size={14} /></span>}
         <input type="checkbox" class="tick" aria-label={`Done: ${d.title}`} checked={d.done} onChange={e => setGoalDone(g.id, e.currentTarget.checked)} />
@@ -155,15 +157,16 @@ const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea }: { 
           <button type="button" class="todo-text goal-title" onClick={edit}>{d.title}</button>
           <p class="meta">
             {area && !inArea && <button type="button" class="link-quiet" onClick={() => go('areas', area.id)}>{area.data.name}</button>}
-            {d.done ? <span>Finished {d.doneAt ? fmtFull(doneDay(d.doneAt)!) : ''}</span> : d.target && <span class={d.target < t ? 'late' : d.target === t ? 'now' : ''}>{relative(d.target, t)}</span>}
+            {d.done ? <span>Finished {d.doneAt ? fmtFull(doneDay(d.doneAt)!) : ''}</span> : d.target && <span>{d.target < t ? 'Was due' : 'By'} {d.target.slice(0, 4) === t.slice(0, 4) ? fmtShort(d.target) : fmtFull(d.target)}</span>}
             <span>{GOAL_XP} XP</span>
             {d.why && <span class="clip">{d.why}</span>}
           </p>
         </div>
+        {!d.done && d.target && <DaysLeft to={d.target} from={d.start} />}
         <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, items, d.title)}><Icon of="dots" size={16} /></button>
       </div>
       <div class="goal-track">
-        {path.length > 0 && <div class="track" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m.data)) }} /></i>)}</div>}
+        {path.length > 0 && <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m.data)) }} /></i>)}</div>}
         <button type="button" class="path-flip" aria-expanded={open} onClick={flip}><span>{path.length ? `${path.filter(m => m.data.done).length} of ${path.length} milestones, ${pct(at)}` : 'Plan the path'}</span><Icon of={open ? 'down' : 'right'} size={12} /></button>
       </div>
       {open && <Path g={g} edit={editStop} />}
@@ -200,7 +203,7 @@ export const Timeline = ({ list, pick }: { list: readonly Rec<Goal>[]; pick: (id
             <i class="gantt-line now" style={{ left: x(t) }}><em>Today</em></i>
             {dated.map(({ g, path, from: a, to: b }) => (
               <div class="gantt-row" key={g.id}>
-                <button type="button" class="gantt-name" onClick={() => pick(g.id)}>{g.data.title} <small>{pct(progress(g))}{g.data.target ? `, ${fmtShort(g.data.target)}` : ''}</small></button>
+                <button type="button" class="gantt-name" onClick={() => pick(g.id)}>{g.data.title} <small>{pct(progress(g))}{g.data.target && !g.data.done && <>, <DaysLeft to={g.data.target} small /></>}</small></button>
                 <div class="gantt-lane">
                   <div class="gantt-bar" style={{ left: x(a), width: `max(8px, ${(daysBetween(a, b!) / span) * 100}%)` }}><b style={{ width: pct(progress(g)) }} /></div>
                   {path.map(m => {
