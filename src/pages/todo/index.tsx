@@ -6,48 +6,13 @@ import { byOrder, nextOrder, reorder, shuffled } from '../../core/order';
 import { addDays, relative, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { saveFile, toCsv } from '../../core/download';
-import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, toast, toastDeleted, Toggle, useSortable, type MenuItem } from '../../core/ui';
-import { addTodo, asText, lists, mostStuck, newSubtask, openTodos, setDone, setSubtask, stuckDays, todos, type Todo, type TodoList } from './data';
+import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { ClipChips } from '../../pins/Pins';
+import { openSheet } from '../../pins/data';
+import { PlaceTag } from '../goals/places';
+import { TaskEditor } from './Editor';
+import { addTodo, asText, lists, mostStuck, openTodos, setDone, setSubtask, stuckDays, todos, type Todo, type TodoList } from './data';
 
-const Editor = ({ rec, close }: { rec: Rec<Todo>; close: () => void }) => {
-  const [d, setD] = useState<Todo>(rec.data);
-  const [step, setStep] = useState('');
-  const set = (x: Partial<Todo>) => setD({ ...d, ...x });
-  const withStep = () => (step.trim() ? [...d.subtasks, newSubtask(step)] : d.subtasks);
-  const save = (e: Event) => {
-    e.preventDefault();
-    if (!d.text.trim()) return;
-    todos.patch(rec.id, { text: d.text.trim(), notes: d.notes, due: d.due, list: d.list, starred: d.starred, subtasks: withStep().filter(s => s.text.trim()) });
-    close();
-  };
-  return (
-    <Dialog title="Edit task" onClose={close}>
-      <form onSubmit={save}>
-        <Field label="Task"><input required value={d.text} onInput={e => set({ text: e.currentTarget.value })} /></Field>
-        <div class="row">
-          <Field label="Due"><input type="date" value={d.due ?? ''} onInput={e => set({ due: e.currentTarget.value || null })} /></Field>
-          <Field label="List"><select value={d.list ?? ''} onChange={e => set({ list: e.currentTarget.value || null })}><option value="">Tasks</option>{[...lists.all].sort(byOrder).map(l => <option key={l.id} value={l.id}>{l.data.name}</option>)}</select></Field>
-        </div>
-        <fieldset><legend>Subtasks</legend>
-          {d.subtasks.map(s => (
-            <div class="step" key={s.id}>
-              <input type="checkbox" aria-label={`Done: ${s.text}`} checked={s.done} onChange={e => set({ subtasks: d.subtasks.map(x => (x.id === s.id ? { ...x, done: e.currentTarget.checked } : x)) })} />
-              <input aria-label="Subtask" value={s.text} onInput={e => set({ subtasks: d.subtasks.map(x => (x.id === s.id ? { ...x, text: e.currentTarget.value } : x)) })} />
-              <button type="button" class="icon-btn" aria-label={`Remove ${s.text}`} onClick={() => set({ subtasks: d.subtasks.filter(x => x.id !== s.id) })}><Icon of="close" size={14} /></button>
-            </div>
-          ))}
-          <div class="step"><Icon of="plus" size={14} />
-            <input aria-label="Add a subtask" placeholder="Add a subtask" value={step} onInput={e => setStep(e.currentTarget.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && step.trim()) { e.preventDefault(); set({ subtasks: withStep() }); setStep(''); } }} />
-          </div>
-        </fieldset>
-        <Field label="Notes"><textarea rows={3} value={d.notes} onInput={e => set({ notes: e.currentTarget.value })} /></Field>
-        <Toggle label="Starred" on={d.starred} set={v => set({ starred: v })} />
-        <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>
-      </form>
-    </Dialog>
-  );
-};
 const ListEditor = ({ rec, close, made }: { rec?: Rec<TodoList>; close: () => void; made?: (id: string) => void }) => {
   const [name, setName] = useState(rec?.data.name ?? '');
   const save = (e: Event) => {
@@ -81,6 +46,7 @@ const rowMenu = (r: Rec<Todo>, edit: () => void): MenuItem[] => {
           .filter(l => l.id !== r.data.list).map(l => ({ label: `To ${l.name}`, run: () => todos.patch(r.id, { list: l.id }) })),
       ],
     },
+    { label: 'Put on a goal or area', run: () => openSheet({ do: 'move', id: r.id }) },
     { label: 'Delete', danger: true, run: () => removeTodo(r) },
   ];
 };
@@ -95,13 +61,13 @@ const Row = ({ r, sortable, edit, flash }: { r: Rec<Todo>; sortable: boolean; ed
       <input type="checkbox" class="tick" aria-label={`Done: ${d.text}`} checked={d.done} onChange={e => setDone(r.id, e.currentTarget.checked)} />
       <div class="todo-main">
         <button type="button" class="todo-text" onClick={edit}>{d.text}</button>
-        {(d.due || d.subtasks.length > 0 || d.notes) && (
-          <p class="meta">
+        <div class="meta">
             {d.due && <span class={!d.done && d.due < t ? 'late' : d.due === t ? 'now' : ''}>{relative(d.due, t)}</span>}
             {d.subtasks.length > 0 && <span>{d.subtasks.length - left} of {d.subtasks.length} steps</span>}
+            <PlaceTag id={d.at} />
             {d.notes && <span class="clip">{d.notes}</span>}
-          </p>
-        )}
+            <ClipChips id={r.id} />
+        </div>
         {!d.done && left > 0 && <div class="steps">{d.subtasks.map(s => <label key={s.id}><input type="checkbox" checked={s.done} onChange={e => setSubtask(r.id, s.id, e.currentTarget.checked)} /><span>{s.text}</span></label>)}</div>}
       </div>
       <button type="button" class="icon-btn star" aria-label={`Star: ${d.text}`} aria-pressed={d.starred} onClick={() => todos.patch(r.id, { starred: !d.starred })}><Icon of={d.starred ? 'starred' : 'star'} size={16} /></button>
@@ -218,7 +184,7 @@ const Page = () => {
           <button type="button" class="link" onClick={() => void clearDone()}>Delete all done tasks</button>
         </details>
       )}
-      {editRec && <Editor key={editRec.id} rec={editRec} close={() => setEditing(null)} />}
+      {editRec && <TaskEditor key={editRec.id} rec={editRec} close={() => setEditing(null)} />}
       {listEdit && <ListEditor rec={listEdit === 'new' ? undefined : listEdit} made={setView} close={() => setListEdit(null)} />}
     </>
   );

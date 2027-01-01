@@ -9,8 +9,13 @@ import { DaysLeft } from '../../core/DaysLeft';
 import { readFile } from '../../core/files';
 import { saveFile } from '../../core/download';
 import { attempt, confirmBox, Dialog, Empty, Field, FileImage, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
-import { goals, pathOf, progress } from '../goals/data';
+import { allStops, goals, placeOf, progress, tasksAt } from '../goals/data';
 import { GoalBoard } from '../goals/parts';
+import { TaskList, useCarry } from '../goals/route';
+import { PlaceTag } from '../goals/places';
+import { openTodos, setDone } from '../todo/data';
+import { ClipChips } from '../../pins/Pins';
+import { openSheet } from '../../pins/data';
 import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
 import { AREA_ICONS, areaIcon, STARTERS } from './icons';
 import './style.css';
@@ -158,14 +163,34 @@ const Files = ({ area, focus }: { area: string; focus: string | null }) => {
   );
 };
 
+/* ---------- Tasks ---------- */
+/** Open tasks on this area's goals, soonest first. */
+const tasksIn = (area: string) => openTodos().map(r => ({ r, p: placeOf(r.data.at) })).filter(x => x.p?.goal?.data.area === area).sort((a, b) => (a.r.data.due ?? '9').localeCompare(b.r.data.due ?? '9'));
+const Tasks = ({ a }: { a: Rec<Area> }) => {
+  const ref = useCarry(), t = today.value, list = tasksIn(a.id);
+  return (
+    <section class="goal-board" ref={ref}>
+      <div class="board-head"><h2>Tasks</h2></div>
+      <div class="card"><TaskList at={a.id} name={a.data.name} title={`Just for ${a.data.name}`} /></div>
+      {list.length > 0 && <div class="card"><h3>On its goals</h3><ul>{list.map(({ r }) => (
+        <li key={r.id} class="path-task" data-rec={r.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => openSheet({ do: 'edit', id: r.id }) }, { label: 'Move to', run: () => openSheet({ do: 'move', id: r.id }) }], r.data.text)}>
+          <input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={false} onChange={() => setDone(r.id, true)} />
+          <div class="todo-main"><button type="button" class="todo-text" onClick={() => openSheet({ do: 'edit', id: r.id })}>{r.data.text}</button><div class="meta">{r.data.due && <span class={r.data.due < t ? 'late' : ''}>{relative(r.data.due, t)}</span>}<PlaceTag id={r.data.at} /><ClipChips id={r.id} /></div></div>
+        </li>
+      ))}</ul></div>}
+    </section>
+  );
+};
+
 /* ---------- Pages ---------- */
-type Tab = 'path' | 'notes' | 'files';
+type Tab = 'path' | 'tasks' | 'notes' | 'files';
 const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: string | null }; back: () => void }) => {
   const [tab, setTab] = useState<Tab>(start.tab);
   const [editing, setEditing] = useState(false);
   useEffect(() => { setTab(start.tab); }, [start]);
   const count = (l: readonly Rec<{ area: string | null }>[]) => l.filter(r => r.data.area === a.id).length;
   const mine = goals.all.filter(g => g.data.area === a.id);
+  const tasks = tasksIn(a.id).length + tasksAt(a.id).filter(x => !x.data.done).length;
   return (
     <>
       <div><button type="button" class="link back" onClick={back}><Icon of="left" size={12} />All areas</button></div>
@@ -178,8 +203,9 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
         <div class="card"><h2>How does it feel now?</h2><Rating a={a} /></div>
         <FeelChart a={a} />
       </div>
-      <Segmented label="Show" value={tab} set={setTab} options={[{ value: 'path', label: `Goals ${mine.length || ''}` }, { value: 'notes', label: `Notes ${count(areaNotes.all) || ''}` }, { value: 'files', label: `Files ${count(areaFiles.all) || ''}` }]} />
+      <Segmented label="Show" value={tab} set={setTab} options={[{ value: 'path', label: `Goals ${mine.length || ''}` }, { value: 'tasks', label: `Tasks ${tasks || ''}` }, { value: 'notes', label: `Notes ${count(areaNotes.all) || ''}` }, { value: 'files', label: `Files ${count(areaFiles.all) || ''}` }]} />
       {tab === 'path' && <GoalBoard area={a.id} heading="Goals and milestones" />}
+      {tab === 'tasks' && <Tasks a={a} />}
       {tab === 'notes' && <Notes area={a.id} focus={start.id} />}
       {tab === 'files' && <Files area={a.id} focus={start.id} />}
       {editing && <AreaEditor rec={a} close={() => setEditing(false)} />}
@@ -189,7 +215,7 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
 const AreaCard = ({ a, i, n, open }: { a: Rec<Area>; i: number; n: number; open: () => void }) => {
   const t = today.value;
   const mine = goals.all.filter(g => g.data.area === a.id), live = mine.filter(g => !g.data.done);
-  const next = live.flatMap(g => pathOf(g.id)).filter(m => !m.data.done && m.data.due).sort((x, y) => x.data.due!.localeCompare(y.data.due!))[0];
+  const next = live.flatMap(g => allStops(g.id)).filter(m => !m.data.done && m.data.due).sort((x, y) => x.data.due!.localeCompare(y.data.due!))[0];
   const all = sortedAreas();
   const [editing, setEditing] = useState(false);
   const menu = (e: MouseEvent) => openMenu(e, [
@@ -198,7 +224,7 @@ const AreaCard = ({ a, i, n, open }: { a: Rec<Area>; i: number; n: number; open:
     { label: 'Delete', danger: true, run: () => void removeArea(a) },
   ], a.data.name);
   return (
-    <li class="area" onContextMenu={menu}>
+    <li class="area" data-rec={a.id} onContextMenu={menu}>
       <div class="area-head"><button type="button" class="area-name" onClick={open}><Icon of={areaIcon(a.data.icon)} size={24} /><span>{a.data.name}</span></button><button type="button" class="icon-btn" aria-label={`More for ${a.data.name}`} onClick={menu}><Icon of="dots" size={16} /></button></div>
       <Rating a={a} />
       <ul class="area-goals">{live.slice(0, 3).map(g => <li key={g.id}><span>{g.data.title}{g.data.target && <small><DaysLeft to={g.data.target} small /></small>}</span><div class="goal-parts" role="img" aria-label={`${Math.round(progress(g) * 100)}% of the way`}><i><b style={{ width: `${progress(g) * 100}%` }} /></i></div></li>)}</ul>
