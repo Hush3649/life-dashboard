@@ -9,19 +9,7 @@ import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, toastDeleted, use
 import { addNotTodo, addSlip, lastBadge, nextBadge, notTodos, slipsOf, sortedNotTodos, streakOf, sweepNotTodos, type NotTodo } from './data';
 import './style.css';
 
-const icon = `
-...######...
-..#......#..
-.#.#......#.
-#...#......#
-#....#.....#
-#.....#....#
-#......#...#
-#.......#..#
-.#.......##.
-..#......#..
-...######...
-............`;
+const icon = 'ban';
 const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 const Editor = ({ rec, close }: { rec?: Rec<NotTodo>; close: () => void }) => {
@@ -134,7 +122,7 @@ const Widget = () => {
 };
 
 export default definePage({
-  id: 'not-todo', title: 'Not to do', icon, group: 'plan', position: 2, keywords: 'stop quit habits clean days streak slipped', component: Page, widget: Widget,
+  id: 'not-todo', title: 'Not to do', icon, group: 'grow', position: 2, keywords: 'stop quit habits clean days streak slipped', component: Page, widget: Widget,
   kinds: {
     'not-todo': { label: 'Not-to-do', title: (d: NotTodo) => d.title, text: (d: NotTodo) => d.why },
     'not-todo-slip': { label: 'Slip', title: () => 'Slip', hidden: true },

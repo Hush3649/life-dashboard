@@ -13,7 +13,6 @@
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.2",
     "@fontsource-variable/jetbrains-mono": "^6.0.3",
-    "@fontsource/pixelify-sans": "^6.0.1",
     "@preact/signals": "^2.12.0",
     "@supabase/supabase-js": "^2.121.0",
     "preact": "^11.3.0"

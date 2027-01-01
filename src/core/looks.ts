@@ -1,0 +1,18 @@
+/** Each page's own colour and photo. The sidebar, page headings and home cards all read them from here. */
+const files = import.meta.glob<string>('../art/photo/*.webp', { eager: true, import: 'default' });
+/** The address of a photo in src/art/photo, by name. CREDITS.md there says who took each one. */
+export const photo = (name: string): string | undefined => files[`../art/photo/${name}.webp`];
+
+export type Tint = 'blue' | 'green' | 'teal' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'grey';
+const LOOKS: Record<string, [Tint, string?]> = {
+  home: ['orange'], inbox: ['blue', 'bottle'], calendar: ['red', 'peak'], todo: ['blue', 'notebook'],
+  goals: ['orange', 'dusk'], areas: ['teal', 'ridge'], bucket: ['purple', 'milkyway'], 'not-todo': ['red', 'forest'], countdowns: ['pink', 'watch'],
+  finance: ['green', 'city'], subscriptions: ['purple', 'bokeh'], wishlist: ['pink', 'origami'],
+  fitness: ['red', 'track'],
+  house: ['yellow', 'bulbs'], recipes: ['orange', 'salt'], shopping: ['green', 'fruit'], maintenance: ['grey', 'wheel'],
+  notes: ['yellow', 'manuscript'], lists: ['teal', 'coffee'], bookmarks: ['red', 'book'], research: ['blue', 'library'],
+  connections: ['teal', 'earth'], preferences: ['grey'], deleted: ['grey'],
+};
+/** A CSS colour for a page, such as `var(--green)` for Finance. */
+export const tintOf = (page: string) => `var(--${LOOKS[page]?.[0] ?? 'blue'})`;
+export const photoOf = (page: string) => LOOKS[page]?.[1];

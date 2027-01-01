@@ -1,5 +1,5 @@
 .cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
-.cd { display: grid; gap: 12px; align-content: start; padding: 12px 10px 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.cd { display: grid; gap: 12px; align-content: start; padding: 12px 10px 16px 18px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); }
 .cd.here { border-color: var(--accent); }
 .cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .cd-title { flex: 1; padding: 8px 0 0; font: 500 1.25rem/1.25 var(--font-display); overflow-wrap: anywhere; }

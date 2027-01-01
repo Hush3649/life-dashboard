@@ -10,19 +10,7 @@ import { go } from '../../core/nav';
 import { attempt, Dialog, Empty, Field, openMenu, PageHead, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
 import { addToShopping, inBasket, setBought, shopping, toBuy, type ShopItem } from './data';
 
-const icon = `
-....####....
-...#....#...
-..#......#..
-############
-#..........#
-.#.#.##.#.#.
-.#.#.##.#.#.
-.#.#.##.#.#.
-.#.#.##.#.#.
-.#........#.
-..#......#..
-..########..`;
+const icon = 'shopping-basket';
 
 const Editor = ({ r, close }: { r: Rec<ShopItem>; close: () => void }) => {
   const [text, setText] = useState(r.data.text);

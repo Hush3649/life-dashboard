@@ -14,19 +14,7 @@ import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveA
 import { AREA_ICONS, areaIcon, STARTERS } from './icons';
 import './style.css';
 
-const icon = `
-####....####
-#..#....#..#
-#..######..#
-####....####
-..#......#..
-..#......#..
-..#......#..
-..#......#..
-####....####
-#..######..#
-#..#....#..#
-####....####`;
+const icon = 'compass';
 
 const AreaEditor = ({ rec, close }: { rec?: Rec<Area>; close: () => void }) => {
   const [d, setD] = useState({ name: rec?.data.name ?? '', icon: rec?.data.icon ?? 'star', vision: rec?.data.vision ?? '' });

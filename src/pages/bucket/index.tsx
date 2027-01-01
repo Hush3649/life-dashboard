@@ -8,19 +8,7 @@ import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, to
 import { blankItem, bucket, categories, findAlike, importWarnings, PRIORITIES, readImport, setStage, STAGES, type Bucket, type Priority, type Stage } from './data';
 import './style.css';
 
-const icon = `
-...######...
-..#......#..
-.#........#.
-############
-#..........#
-.##########.
-.#........#.
-.#........#.
-.#........#.
-..#......#..
-..#......#..
-..########..`;
+const icon = 'mountain';
 const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' };
 
 const Editor = ({ rec, stage, close }: { rec?: Rec<Bucket>; stage: Stage; close: () => void }) => {

@@ -8,19 +8,7 @@ import { Dialog, Field, openMenu, PageHead, toast, toastDeleted } from '../../co
 import { addGoal, addQuest, completeQuest, dealIdeas, deck, goals, levelFor, milestones, openGoals, openQuests, QUEST_XP, questDone, quests, setGoalDone, setMilestoneDone, skipQuest, sweepGoals, totalXp, weeklyXp, type Goal, type Milestone, type Quest } from './data';
 import { GoalBoard } from './parts';
 
-const icon = `
-..########..
-.##......##.
-#.#......#.#
-#.#......#.#
-#.#......#.#
-.##......##.
-...#....#...
-....####....
-.....##.....
-.....##.....
-...######...
-...######...`;
+const icon = 'target';
 const EVERY = { once: 'Once', day: 'Every day', week: 'Every week' };
 
 const LevelMeter = () => {

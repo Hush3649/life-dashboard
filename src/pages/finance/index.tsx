@@ -94,19 +94,7 @@ export const quickPayment = (text: string, day = today.peek()) => {
   addTx({ name, amount: -amount, day, account: mainAccount()?.id ?? '' });
 };
 
-const ICON = `
-...######...
-..#......#..
-.#...##...#.
-#...#..#...#
-#...#......#
-#..####....#
-#...#......#
-#...#......#
-#..######..#
-.#........#.
-..#......#..
-...######...`;
+const ICON = 'wallet';
 export default definePage({
   id: 'finance', title: 'Finance', icon: ICON, group: 'money', position: 1, component: Page, widget: Widget,
   keywords: 'money bank monzo statement import budget spending pay wage salary earnings expenses savings debt forecast what if',

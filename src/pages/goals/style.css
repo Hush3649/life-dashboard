@@ -19,7 +19,7 @@
 .widget-quest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--raised); } .widget-quest span { overflow-wrap: anywhere; } .widget-quest .btn { flex: none; }
 
 .goals { display: grid; gap: 10px; } .goals[hidden] { display: none; }
-.goal { padding: 8px 8px 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.goal { padding: 8px 8px 12px 14px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); }
 .goal-head { display: flex; align-items: flex-start; gap: 10px; } .goal-head .tick { margin-top: 11px; } .goal-title { font-size: 1.125rem; font-weight: 600; } .goal.done .goal-title { color: var(--muted); }
 .link-quiet { font-weight: 600; color: var(--accent-ink); } .link-quiet:hover { text-decoration: underline; }
 .goal-track { display: flex; align-items: center; gap: 14px; padding: 4px 8px 0 0; } .track { flex: 1; display: flex; gap: 3px; max-width: 520px; } .track i { flex: 1; height: 12px; background: var(--raised); border: 1px solid var(--line); } .track b { display: block; height: 100%; background: var(--accent); }

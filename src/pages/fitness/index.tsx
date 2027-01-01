@@ -19,19 +19,7 @@ import { activePlans, allTips, applyTip, isEmpty, liveSessions, log, matches, pu
 import { nextLoad } from './plan';
 import { SyncLine } from '../connections/line';
 
-const ICON = `
-............
-............
-.##......##.
-.##......##.
-###......###
-############
-############
-###......###
-.##......##.
-.##......##.
-............
-............`;
+const ICON = 'dumbbell';
 const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Food'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
 type Tab = (typeof TABS)[number][0];
 type Form =

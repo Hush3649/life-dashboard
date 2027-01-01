@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { allPages, definePage } from '../../core/registry';
-import { icons, Icon } from '../../core/icons';
+import { Icon } from '../../core/icons';
 import { currentPins, DEFAULTS, setSetting, setting } from '../../core/settings';
 import { makeBackup, parseBackup, restoreBackup, type Backup } from '../../core/backup';
 import { saveFile } from '../../core/download';
@@ -117,7 +117,7 @@ const Page = () => {
           <button type="button" class="swatch auto" aria-pressed={!accent} onClick={() => setSetting('accent', '')}>Default</button>
           {ACCENTS.map(a => <button type="button" key={a} class="swatch" style={{ background: a }} aria-label={`Accent ${a}`} aria-pressed={accent === a} onClick={() => setSetting('accent', a)} />)}
           <input type="color" aria-label="Your own accent colour" value={accent || '#f2b066'} onChange={e => setSetting('accent', e.currentTarget.value)} /></div></div>
-        <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }, { value: 'pixel', label: 'Pixel headings' }]} /></div>
+        <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }]} /></div>
         <label class="set"><span>Text size</span><span class="slide"><input type="range" min={85} max={140} step={5} value={setting('textSize')} onChange={e => setSetting('textSize', +e.currentTarget.value)} /><output>{setting('textSize')}%</output></span></label>
         <label class="set"><span>Corner roundness</span><span class="slide"><input type="range" min={0} max={20} step={2} value={setting('corners')} onChange={e => setSetting('corners', +e.currentTarget.value)} /><output>{setting('corners')}</output></span></label>
         <Toggle label="Reduce motion" on={setting('reduceMotion')} set={v => setSetting('reduceMotion', v)} />
@@ -144,4 +144,4 @@ const Page = () => {
     </>
   );
 };
-export default definePage({ id: 'preferences', title: 'Settings', icon: icons.gear, group: 'system', position: 2, keywords: 'appearance theme dark light accent font backup restore devices sign out sync accessibility', component: Page });
+export default definePage({ id: 'preferences', title: 'Settings', icon: 'gear', group: 'system', position: 2, keywords: 'appearance theme dark light accent font backup restore devices sign out sync accessibility', component: Page });

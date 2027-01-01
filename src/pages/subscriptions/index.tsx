@@ -149,19 +149,7 @@ const Page = () => {
   );
 };
 
-const ICON = `
-..########..
-.##......##.
-##........##
-#......#...#
-#.....###..#
-.....#####..
-..#####.....
-#..###.....#
-#...#......#
-##........##
-.##......##.
-..########..`;
+const ICON = 'repeat';
 export default definePage({
   id: 'subscriptions', title: 'Subscriptions', icon: ICON, group: 'money', position: 2, keywords: 'bills renewals direct debit monthly cost cancel rent netflix', component: Page,
   kinds: { subscription: { label: 'Subscription', title: (d: Sub) => d.name, text: (d: Sub) => `${d.method} ${d.notes} ${d.type === 'bill' ? 'bill' : 'subscription'}` } },

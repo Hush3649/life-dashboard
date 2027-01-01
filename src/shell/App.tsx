@@ -6,7 +6,7 @@ import { storageProblem } from '../core/store';
 import { Dialog, Overlays } from '../core/ui';
 import { Icon } from '../core/icons';
 import { naming } from '../creature/state';
-import { BottomBar, Sidebar, Tabs } from './Sidebar';
+import { AllPages, BottomBar, Sidebar } from './Sidebar';
 import { QuickLinks } from './QuickLinks';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
@@ -30,7 +30,7 @@ export const App = () => {
       <div class="top-bar">
         <QuickLinks />
         <button type="button" class={`sync ${syncState.value}`} title={SYNC_TEXT[syncState.value]} aria-label={SYNC_TEXT[syncState.value]} onClick={() => go('preferences', 'sync')}><i /></button>
-        <button type="button" class="btn search-btn" onClick={() => { searchOpen.value = true; }}><Icon of="search" /><span>Search</span><kbd>Ctrl F</kbd></button>
+        <button type="button" class="btn search-btn" aria-label="Search" onClick={() => { searchOpen.value = true; }}><Icon of="search" /></button>
       </div>
       <main tabIndex={-1} data-scroll>
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
@@ -38,7 +38,7 @@ export const App = () => {
         <div class="page" key={page.id}><Page /></div>
       </main>
       <BottomBar more={() => setMore(true)} />
-      {more && <Dialog title="All pages" onClose={() => setMore(false)}><Tabs done={() => setMore(false)} /></Dialog>}
+      {more && <Dialog title="All pages" onClose={() => setMore(false)}><AllPages done={() => setMore(false)} /></Dialog>}
       {searchOpen.value && <Search />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>

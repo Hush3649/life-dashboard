@@ -10,19 +10,7 @@ import { addTodo } from '../todo/data';
 import { addItems, addList, asText, copyList, items, itemsIn, lists, setDone, splitLines, sweep, untickAll, type Item, type List, type ListStyle } from './data';
 import './lists.css';
 
-const ICON = `
-............
-##..########
-##..########
-............
-............
-##..######..
-##..######..
-............
-............
-##..########
-##..########
-............`;
+const ICON = 'list';
 
 const copyText = (text: string) => void attempt(async () => { await navigator.clipboard.writeText(text); toast('Copied'); });
 const sorted = () => [...lists.all].sort(byOrder);

@@ -80,6 +80,8 @@ const lightVars = () => {
   // The paper is white even when the light theme is not, so text is darkened until it reads well on it.
   for (const [p, want] of [['--ink', 10], ['--muted', 5], ['--good', 4.5], ['--warn', 4.5]] as const) if (/^#[0-9a-f]{6}$/i.test(vars.get(p) ?? '')) vars.set(p, readable(vars.get(p)!, '#ffffff', want));
   vars.set('--panel', '#ffffff');
+  vars.set('--glass', '#ffffff');
+  for (const p of ['--back', '--veil', '--bar', '--shadow', '--shine', '--float']) vars.delete(p);
   vars.set('--raised', 'color-mix(in srgb, var(--line) 25%, #ffffff)');
   return `.rx { ${[...vars].map(([k, v]) => `${k}: ${v};`).join(' ')} }`;
 };

@@ -1,5 +1,5 @@
 .mt-group { display: grid; gap: 8px; } .mt-group + .mt-group { margin-top: 8px; } .mt-group h2 small { font-family: var(--font-body); font-weight: 400; margin-left: 4px; } .mt-group ul { display: grid; gap: 6px; }
-.mt { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.mt { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 16px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); }
 .mt-main { flex: 1; } .mt-title { font-weight: 600; overflow-wrap: anywhere; } .mt-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mt-due { font-size: .9375rem; } .mt.overdue .mt-due { color: var(--bad); font-weight: 600; } .mt.soon .mt-due { color: var(--warn); font-weight: 600; }
 /* Fills up as the next one gets closer. */

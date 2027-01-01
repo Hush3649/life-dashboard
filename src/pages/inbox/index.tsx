@@ -96,7 +96,7 @@ const Page = () => {
   );
 };
 export default definePage({
-  id: 'inbox', title: 'Inbox', icon: icons.inbox, group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
+  id: 'inbox', title: 'Inbox', icon: 'inbox', group: 'today', position: 3, keywords: 'reminders notifications notes', component: Page, badge: unread,
   kinds: { 'notice-state': { label: 'Reminder', title: () => '', hidden: true }, checkin: { label: 'Check-in', title: () => '', hidden: true } },
   quickAdd: [{ label: 'Save note', run: t => { addNote(t); } }],
   widget: () => {

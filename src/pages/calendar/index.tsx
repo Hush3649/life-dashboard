@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { allPages, definePage } from '../../core/registry';
-import { icons, Icon } from '../../core/icons';
+import { Icon } from '../../core/icons';
 import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, addMonths, daysBetween, describeRepeat, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, relative, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
@@ -190,7 +190,7 @@ const Page = () => {
   );
 };
 export default definePage({
-  id: 'calendar', title: 'Calendar', icon: icons.calendar, group: 'today', position: 2, keywords: 'events dates schedule month week timeline', component: Page,
+  id: 'calendar', title: 'Calendar', icon: 'calendar', group: 'today', position: 2, keywords: 'events dates schedule month week timeline', component: Page,
   kinds: { event: { label: 'Event', title: (d: CalEvent) => d.title, text: (d: CalEvent) => `${d.notes} ${d.day} ${describeRepeat(d.repeat)}` }, 'google-event': { label: 'Google event', title: (d: GoogleEvent) => d.title, text: (d: GoogleEvent) => `${d.notes} ${d.place}` } },
   dates: (from, to) => [...eventDates(from, to), ...googleDates(from, to)],
   checkins: () => {

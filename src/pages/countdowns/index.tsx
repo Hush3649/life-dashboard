@@ -11,19 +11,7 @@ import type { Rec } from '../../core/store';
 import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { asText, blankCountdown, countdownDates, countdowns, exportRows, history, saveCountdown, startOf, timeLeft, upcoming, type Countdown, type State } from './data';
 
-const icon = `
-############
-.#........#.
-.#........#.
-.##.####.##.
-..##.##.##..
-...##..##...
-...##..##...
-..##.##.##..
-.##..##..##.
-.#..####..#.
-.#.######.#.
-############`;
+const icon = 'hourglass';
 
 /** Ticks every second, but only while a timer is on screen. */
 const second = signal(Date.now());
@@ -158,7 +146,7 @@ const Page = () => {
 };
 
 export default definePage({
-  id: 'countdowns', title: 'Countdowns', icon, group: 'plan', position: 20, keywords: 'timer days until birthday holiday event', component: Page,
+  id: 'countdowns', title: 'Countdowns', icon, group: 'grow', position: 20, keywords: 'timer days until birthday holiday event', component: Page,
   kinds: { countdown: { label: 'Countdown', title: (d: Countdown) => d.title, text: (d: Countdown) => d.notes } },
   dates: countdownDates,
   addOnDay: { label: 'Countdown', run: (title, day) => { countdowns.add({ ...blankCountdown(today.peek()), title, day }); } },

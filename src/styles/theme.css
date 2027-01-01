@@ -1,29 +1,34 @@
 /* The look lives here. To restyle the app, change these values; other files only read them. */
-@import '@fontsource/pixelify-sans/400.css';
-@import '@fontsource/pixelify-sans/500.css';
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+
+/* --bg: behind everything. --back: the blurred picture on top of it, dimmed by --veil. --glass: cards. --panel: sheets and menus, never see-through.
+   --raised: a soft fill for fields, tracks and hover. --radius: controls. --radius-card: cards. */
 
 /* Dawn */
 :root {
   color-scheme: light;
-  --bg: #d5d8dc; --panel: #d5d8dc; --raised: #c4c9d0; --ink: #1b222e; --muted: #47515f; --line: #abb2bc; --edge: var(--line);
-  --accent: #82440c; --good: #17604f; --warn: #82440c; --bad: #9c2733;
+  --bg: #e9edf3; --panel: #fbfcfe; --glass: rgb(255 255 255 / .62); --bar: rgb(246 248 251 / .72); --raised: rgb(30 45 80 / .075); --ink: #161b27; --muted: #515c70; --line: rgb(30 45 80 / .13); --edge: var(--line);
+  --accent: #a84e00; --good: #17714a; --warn: #8f5200; --bad: #b92436;
+  --blue: #0a62c9; --green: #1b7a43; --teal: #0b7285; --yellow: #8a6400; --orange: #b24e00; --red: #c62a3a; --pink: #bd2a63; --purple: #7a3fc2; --grey: #5b6679;
+  --back: url('../art/photo/back-dawn.webp'); --veil: 15%;
+  --shadow: 0 1px 2px rgb(25 35 60 / .05), 0 10px 30px rgb(25 35 60 / .07); --shine: inset 0 1px rgb(255 255 255 / .8); --float: 0 24px 70px rgb(25 35 60 / .25);
   --font-display: 'Geist Variable', system-ui, sans-serif;
   --font-body: 'Geist Variable', system-ui, sans-serif;
-  --step: 4px; --radius: 2px; --text-scale: 1;
+  --radius: 14px; --radius-card: calc(var(--radius) * 1.6); --radius-small: calc(var(--radius) * .6); --text-scale: 1;
 }
 /* Rain */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0a0d18; --panel: #0a0d18; --raised: #151c31; --ink: #d9def0; --muted: #8f9aba; --line: #232c49;
-  --accent: #f2b066; --good: #9fdccb; --warn: #f2b066; --bad: #f0707c;
+  --bg: #0a0e1a; --panel: #171d2e; --glass: rgb(160 180 235 / .085); --bar: rgb(17 22 38 / .62); --raised: rgb(190 205 255 / .1); --ink: #f3f5fb; --muted: #a8b2ca; --line: rgb(200 215 255 / .12);
+  --accent: #ffb566; --good: #5fdc9a; --warn: #ffc46b; --bad: #ff7b82;
+  --blue: #5aa9ff; --green: #4cd787; --teal: #55cfe0; --yellow: #ffd257; --orange: #ffa64d; --red: #ff6f6b; --pink: #ff7fa8; --purple: #bd93ff; --grey: #a3adc2;
+  --back: url('../art/photo/back-rain.webp'); --veil: 52%;
+  --shadow: 0 1px 2px rgb(0 0 0 / .2), 0 14px 40px rgb(0 0 0 / .22); --shine: inset 0 1px rgb(255 255 255 / .09); --float: 0 30px 90px rgb(0 0 0 / .6);
 }
 /* Two more nights to choose from */
-:root[data-theme='dark'][data-night='snow'] { --bg: #0f1620; --panel: #0f1620; --raised: #1b2736; --ink: #dde6f0; --muted: #97a8bc; --line: #2a3a4e; --accent: #93b2ff; }
-:root[data-theme='dark'][data-night='still'] { --bg: #060909; --panel: #060909; --raised: #0f1716; --ink: #cfdad7; --muted: #84938f; --line: #1c2726; --accent: #f0707c; }
-/* Pixel headings are a choice in Settings. Everything else stays in the clean font. */
-:root[data-font='pixel'] { --font-display: 'Pixelify Sans', 'Geist Variable', system-ui, sans-serif; }
+:root[data-theme='dark'][data-night='snow'] { --bg: #0f1621; --panel: #1b2533; --glass: rgb(190 215 245 / .09); --bar: rgb(20 29 42 / .62); --accent: #a9c4ff; --back: url('../art/photo/back-snow.webp'); --veil: 70%; }
+:root[data-theme='dark'][data-night='still'] { --bg: #07080c; --panel: #16181f; --glass: rgb(200 205 225 / .07); --bar: rgb(14 15 20 / .66); --accent: #ff8f8a; --back: url('../art/photo/back-still.webp'); --veil: 30%; }
 :root[data-font='mono'] { --font-display: 'JetBrains Mono Variable', monospace; --font-body: 'JetBrains Mono Variable', monospace; }
-:root[data-contrast='high'] { --bg: #ffffff; --panel: #ffffff; --raised: #f0f0f0; --ink: #000000; --muted: #333333; --line: #000000; --edge: #000000; --good: #00512b; --warn: #5c3300; --bad: #8c0000; }
-:root[data-contrast='high'][data-theme='dark'][data-night] { --bg: #000000; --panel: #000000; --raised: #1c1c1c; --ink: #ffffff; --muted: #dddddd; --line: #ffffff; --edge: #ffffff; --good: #8dffbf; --warn: #ffd98f; --bad: #ffb3ad; }
+:root[data-contrast='high'] { --bg: #ffffff; --panel: #ffffff; --glass: #ffffff; --bar: #ffffff; --raised: #ececec; --ink: #000000; --muted: #333333; --line: #000000; --edge: #000000; --good: #00512b; --warn: #5c3300; --bad: #8c0000; --back: none; }
+:root[data-contrast='high'][data-theme='dark'][data-night] { --bg: #000000; --panel: #000000; --glass: #000000; --bar: #000000; --raised: #262626; --ink: #ffffff; --muted: #dddddd; --line: #ffffff; --edge: #ffffff; --good: #8dffbf; --warn: #ffd98f; --bad: #ffb3ad; --back: none; }

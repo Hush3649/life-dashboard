@@ -8,19 +8,7 @@ import type { Rec } from '../../core/store';
 import { Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
 import { allJobs, jobDates, jobs, logs, logsOf, markDone, nextDue, putOff, stateOf, usualGap, type Job, type JobLog, type JobState } from './data';
 
-const icon = `
-.......###..
-......##....
-.....##....#
-.....##...##
-.....#######
-.....######.
-....#####...
-...####.....
-..####......
-.####.......
-####........
-.##.........`;
+const icon = 'wrench';
 
 const blank = (t: Day): Job => ({ title: '', every: 3, unit: 'month', fixed: false, anchor: t, due: t, dueFor: null, notes: '', remind: 0 });
 const IDEAS: [string, number, Unit][] = [['Change the water filter', 3, 'month'], ['Dentist check-up', 6, 'month'], ['Test the smoke alarms', 1, 'month'], ['Boiler service', 1, 'year'], ['Eye test', 2, 'year'], ['Wash the bedding', 2, 'week']];

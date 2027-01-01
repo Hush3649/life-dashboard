@@ -3,6 +3,9 @@ import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
+import { route } from './nav';
+import { photo, photoOf, tintOf } from './looks';
+import { getPage } from './registry';
 import { readFile } from './files';
 import { restore } from './store';
 import type { Repeat, Unit } from './dates';
@@ -265,7 +268,15 @@ export const RepeatField = ({ value, set }: { value: Repeat | null | undefined; 
   </div>
 );
 export const Empty = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="empty"><h3>{title}</h3>{children}</div>;
-export const PageHead = ({ title, children }: { title: string; children?: ComponentChildren }) => <header class="page-head"><h1>{title}</h1><div class="actions">{children}</div></header>;
+/** A picture from src/art/photo that fades out behind a card. Put it first inside a `.card`. */
+export const Photo = ({ of, top }: { of: string; top?: boolean }) => { const url = photo(of); return url ? <i class={`photo ${top ? 'top' : ''}`} style={{ '--photo': `url("${url}")` }} aria-hidden="true" /> : null; };
+/** A symbol on a soft square of colour: a page's own, or any `tint` such as "var(--blue)". */
+export const Tile = ({ icon, page, tint, size = 18 }: { icon: string; page?: string; tint?: string; size?: number }) => <span class="tile" style={{ '--tint': tint ?? tintOf(page ?? '') }}><Icon of={icon} size={size} /></span>;
+/** The top of a page, with that page's symbol and photo from core/looks.ts. */
+export const PageHead = ({ title, children }: { title: string; children?: ComponentChildren }) => {
+  const id = route.value.page, pic = photoOf(id), page = getPage(id);
+  return <header class="page-head">{pic && <Photo of={pic} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{title}</h1></div><div class="actions">{children}</div></header>;
+};
 /** Shows a saved picture by its file id. */
 export const FileImage = ({ id, alt, class: cls }: { id: string; alt: string; class?: string }) => {
   const [src, setSrc] = useState('');

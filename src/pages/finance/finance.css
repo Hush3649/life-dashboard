@@ -1,8 +1,8 @@
 /* Amounts use the body font on purpose: the pixel font's 2, 5 and 8 are too alike to trust with money. */
 /* Shared by Finance and Subscriptions. Colours come from theme.css. */
-.fin-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
-.fin-tabs button { flex: none; min-height: 44px; padding: 0 14px; margin-bottom: -2px; border-bottom: 4px solid transparent; color: var(--muted); font-weight: 600; }
-.fin-tabs button:hover { color: var(--ink); } .fin-tabs [aria-selected=true] { color: var(--ink); border-color: var(--accent); } .fin-tabs :focus-visible { outline-offset: -4px; }
+.fin-tabs { display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto; scrollbar-width: none; background: var(--glass); border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.15); box-shadow: var(--shine); }
+.fin-tabs button { flex: none; min-height: 38px; padding: 0 16px; color: var(--muted); font-weight: 550; border-radius: calc(var(--radius) * .88); transition: background .15s, color .15s; }
+.fin-tabs button:hover { color: var(--ink); } .fin-tabs [aria-selected=true] { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); box-shadow: var(--shine); } .fin-tabs :focus-visible { outline-offset: -2px; }
 .fin-card { display: grid; gap: 14px; align-content: start; } .fin-card > *, .fin-card > header > *, .goal > header > * { margin-top: 0 !important; }
 .fin-card > header, .goal > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .fin-card h3 { margin-top: 12px; font-family: var(--font-body); font-size: .8125rem; } .fin-card h3 + * { margin-top: 0; }
@@ -10,11 +10,11 @@
 .line .shrink { flex: none; } .row-tools { display: flex; align-items: center; flex: none; gap: 2px; } .line .row-tools button { flex: none; width: auto; } .line .row-tools .icon-btn { display: grid; place-content: center; width: 44px; min-height: 44px; padding: 0; } .line > .icon-btn { flex: none; display: grid; padding: 0; }
 .line b, .amount, .stat b, .sum dd, .sub-price b, table td { font-variant-numeric: tabular-nums; } .amount { white-space: nowrap; font-weight: 600; } .amount.in { color: var(--good); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.stat { display: grid; gap: 2px; align-content: start; justify-items: start; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.stat { display: grid; gap: 2px; align-content: start; justify-items: start; padding: 16px 20px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shine), var(--shadow); }
 .stat span { font-size: .875rem; color: var(--muted); } .stat b { font: 700 1.5rem/1.3 var(--font-body); } .stat.bad b, .hero.bad { color: var(--bad); } .stat.good b { color: var(--good); }
 .hero { font: 700 2.25rem/1.2 var(--font-body); overflow-wrap: anywhere; }
 .sum { margin: 0; } .sum div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; } .sum div + div { border-top: 1px solid var(--raised); } .sum dd { flex: none; margin: 0; white-space: nowrap; } .sum .total { border-top-color: var(--line); font-weight: 700; } .sum dt { color: var(--muted); } .sum .total dt { color: inherit; }
-.tips { display: grid; gap: 6px; } .tips button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; background: color-mix(in srgb, var(--warn) 12%, var(--panel)); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: var(--radius); } .tips button:hover { border-color: var(--warn); }
+.tips { display: grid; gap: 6px; } .tips button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; background: color-mix(in srgb, var(--warn) 11%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); border-radius: var(--radius); } .tips .icon { color: var(--warn); } .tips button:hover { border-color: var(--warn); }
 .meter.over i.on { background: var(--bad); border-color: var(--bad); }
 
 .chart { margin: 0; } .plot { position: relative; height: 220px; touch-action: pan-y; border-radius: var(--radius); } .plot svg { display: block; shape-rendering: crispEdges; } .plot text { fill: var(--muted); font: .75rem var(--font-body); font-variant-numeric: tabular-nums; }

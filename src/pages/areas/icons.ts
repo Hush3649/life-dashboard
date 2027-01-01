@@ -1,100 +1,15 @@
-/** 12x12 drawings a person can pick for an area. Saved by name. */
-import { icons } from '../../core/icons';
+/** Icons a person can pick for an area. Saved by name. */
 
 export const AREA_ICONS: Record<string, { label: string; art: string }> = {
-  work: { label: 'Briefcase', art: `
-............
-....####....
-....#..#....
-############
-#..........#
-#..........#
-#####..#####
-#...####...#
-#..........#
-#..........#
-############
-............` },
-  book: { label: 'Book', art: `
-............
-.####..####.
-#....##....#
-#....##....#
-#.##.##.##.#
-#....##....#
-#.##.##.##.#
-#....##....#
-#....##....#
-#####..#####
-.....##.....
-............` },
-  heart: { label: 'Heart', art: `
-............
-..###..###..
-.#...##...#.
-#..........#
-#..........#
-#..........#
-.#........#.
-..#......#..
-...#....#...
-....#..#....
-.....##.....
-............` },
-  people: { label: 'People', art: `
-............
-..##....##..
-.#..#..#..#.
-.#..#..#..#.
-..##....##..
-............
-.####..####.
-#....##....#
-#....##....#
-#....##....#
-############
-............` },
-  coin: { label: 'Coin', art: `
-...######...
-..#......#..
-.#...##...#.
-#...####...#
-#..##.......
-#...####...#
-#......##..#
-#...####...#
-#....##....#
-.#........#.
-..#......#..
-...######...` },
-  hill: { label: 'Mountain', art: `
-.....####...
-.....####...
-.....#......
-.....#......
-....###.....
-...#...#....
-..#.....#.#.
-..#.....##.#
-.#.......#.#
-#.........##
-############
-............` },
-  brush: { label: 'Brush', art: `
-.........##.
-........###.
-.......###..
-......###...
-.....###....
-....###.....
-..####......
-.#####......
-.#####......
-.####.......
-##..........
-............` },
-  home: { label: 'Home', art: icons.home },
-  star: { label: 'Star', art: icons.star },
+  work: { label: 'Briefcase', art: 'briefcase' },
+  book: { label: 'Book', art: 'book-open' },
+  heart: { label: 'Heart', art: 'heart' },
+  people: { label: 'People', art: 'users' },
+  coin: { label: 'Coin', art: 'coins' },
+  hill: { label: 'Mountain', art: 'mountain' },
+  brush: { label: 'Brush', art: 'palette' },
+  home: { label: 'Home', art: 'home' },
+  star: { label: 'Star', art: 'star' },
 };
 export const areaIcon = (name: string) => (AREA_ICONS[name] ?? AREA_ICONS.star).art;
 export const STARTERS: [string, string][] = [['Career', 'work'], ['Education', 'book'], ['Health', 'heart'], ['Relationships', 'people'], ['Money', 'coin'], ['Home', 'home'], ['Creativity', 'brush'], ['Adventure', 'hill']];

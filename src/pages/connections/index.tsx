@@ -9,19 +9,7 @@ import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/
 import { ask, canLink, NAMES, REDIRECT, status, type LinkStatus, type Service } from './data';
 import { refresh, senders, startLinks, working } from './live';
 
-const ICON = `
-...##..##...
-...##..##...
-...##..##...
-.##########.
-.##########.
-.##......##.
-.##......##.
-..########..
-...######...
-.....##.....
-.....##.....
-.....#######`;
+const ICON = 'link';
 
 const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 const Copy = ({ text }: { text: string }) => (

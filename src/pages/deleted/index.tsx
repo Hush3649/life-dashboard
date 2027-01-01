@@ -36,6 +36,6 @@ const Page = () => {
   );
 };
 export default definePage({
-  id: 'deleted', title: 'Recently deleted', icon: icons.trash, group: 'system', position: 1, keywords: 'bin trash restore', component: Page,
+  id: 'deleted', title: 'Recently deleted', icon: 'trash', group: 'system', position: 1, keywords: 'bin trash restore', component: Page,
   kinds: { 'quick-link': { label: 'Quick link', title: d => d.title }, file: { label: 'File', title: d => d.name, hidden: true }, setting: { label: 'Setting', title: () => '', hidden: true } },
 });
