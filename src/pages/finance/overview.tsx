@@ -44,12 +44,14 @@ const LeftAfter = () => {
   const r = afterNextMonth(today.value);
   if (!accounts.all.length) return <Card title="Left after next month's bills"><p class="muted">Connect Monzo, import a statement or add your balance, and this works out what will be left.</p></Card>;
   // Each pay day gets its own line: two pays added together read as if the pay itself were wrong.
-  const rows: [string, Pence][] = [['In your account now', r.now], ...r.pays.map((f): [string, Pence] => [`${f.name}, ${fmtShort(f.day)}`, f.amount]), ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${fmtMonth(r.next).split(' ')[0]}`, r.billsNext], ['Debts, savings and plans', r.other]];
+  const e = everyday(), left = r.leftAfterUsual, next = fmtMonth(r.next).split(' ')[0];
+  const rows: [string, Pence][] = [['In your account now', r.now], ...r.pays.map((f): [string, Pence] => [`${f.name}, ${fmtShort(f.day)}`, f.amount]), ['Bills and subscriptions left this month', r.billsNow], [`Bills and subscriptions in ${next}`, r.billsNext], ['Debts, savings and plans', r.other], [`Everyday spending, about ${pounds((e?.perDay ?? 0) * 7)} a week`, r.usual]];
   return (
     <Card title="Left after next month's bills" class="left-after">
-      <p class={`hero ${r.left < 0 ? 'bad' : ''}`}>{money(r.left)}</p>
-      <dl class="sum">{rows.filter(([, v], i) => v !== 0 || i === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{money(v)}</dd></div>)}<div class="total"><dt>Left on {fmtShort(r.end)}</dt><dd>{money(r.left)}</dd></div>
-        {r.usual !== 0 && <div><dt>If everyday spending stays the same</dt><dd>{pounds(r.leftAfterUsual)}</dd></div>}</dl>
+      <p class={`hero ${left < 0 ? 'bad' : ''}`}>{money(left)}</p>
+      <dl class="sum">{rows.filter(([, v], i) => v !== 0 || i === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{money(v)}</dd></div>)}<div class="total"><dt>Left on {fmtShort(r.end)}</dt><dd>{money(left)}</dd></div></dl>
+      {r.bills.length > 0 ? <details><summary>Bills counted ({r.bills.length})</summary><dl class="sum">{r.bills.map(f => <div key={f.id + f.day}><dt>{f.name}, {fmtShort(f.day)}</dt><dd>{money(f.amount)}</dd></div>)}</dl></details> : <p class="notice">No bills are known yet, so none are taken off. <button type="button" class="link" onClick={() => go('subscriptions')}>Add them</button></p>}
+      <p class="muted small">{e ? 'Everyday spending is a guess from your recent payments. ' : 'Everyday spending is not taken off until there are two weeks of statements. '}Regular bills are found from your payments. <button type="button" class="link" onClick={() => go('subscriptions')}>Check them</button></p>
     </Card>
   );
 };

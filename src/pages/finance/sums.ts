@@ -1,4 +1,5 @@
 /** Forecasts, patterns and payoff plans. Plain calculations over the saved records. */
+import { computed } from '@preact/signals';
 import { addDays, addMonths, daysBetween, fmtShort, fromDay, monthStart, type Day, type Repeat } from '../../core/dates';
 import type { Rec } from '../../core/store';
 import { active, nextRenewal, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
@@ -31,8 +32,8 @@ export const everyday = (): Everyday | null => {
   const from = first > addDays(last, -83) ? first : addDays(last, -83);
   const days = daysBetween(from, last) + 1;
   if (days < 14) return null;
-  const fixed = subs.all.map(r => r.data), owed = debts.all.map(d => shopKey(d.data.name));
-  const spent = all.filter(t => t.day >= from && t.day <= last && t.kind === 'spend' && !fixed.some(s => isForSub(t, s)) && !owed.includes(t.key));
+  const fixed = subs.all.map(r => r.data), owed = debts.all.map(d => shopKey(d.data.name)), found = new Set(foundSubs().flatMap(f => f.ids));
+  const spent = all.filter(t => t.day >= from && t.day <= last && t.kind === 'spend' && !fixed.some(s => isForSub(t, s)) && !found.has(t.id) && !owed.includes(t.key));
   return { perDay: Math.max(0, -spent.reduce((n, t) => n + t.amount, 0) / days), days, set: false };
 };
 
@@ -59,6 +60,9 @@ export const flows = (from: Day, to: Day, w: WhatIf = NOTHING): Flow[] => {
     const due = renewals(s, from, to).filter(d => (s.auto ? !(daysBetween(from, d) <= 4 && seen(d, t => isForSub(t, s))) : !(s.paidTo && d <= s.paidTo)));
     for (const day of [...late, ...due]) out.push({ day, amount: -s.price, name: s.name, kind: 'bill', id: r.id });
   }
+  // Regular payments seen on statements count even before they are added to Subscriptions, or rent would be missing from every forecast.
+  for (const f of foundSubs()) for (const day of series(f.day, f.repeat, from > f.day ? from : addDays(f.day, 1), to))
+    if (!(daysBetween(from, day) <= 4 && seen(day, t => f.ids.includes(t.id)))) out.push({ day, amount: f.amount, name: f.name, kind: 'bill', id: f.id });
   for (const d of debts.all) {
     let left = debtLeft(d);
     for (const day of debtDue(d.data, from, to)) {
@@ -111,7 +115,7 @@ export const afterNextMonth = (t: Day) => {
   const other = add(f => f.kind === 'debt' || f.kind === 'saving' || f.kind === 'plan');
   const usual = -Math.round((everyday()?.perDay ?? 0) * daysBetween(t, end));
   const now = spendable();
-  return { next, end, now, pays, coming, billsNow, billsNext, other, usual, left: now + coming + billsNow + billsNext + other, leftAfterUsual: now + coming + billsNow + billsNext + other + usual };
+  return { next, end, now, pays, bills: list.filter(f => f.kind === 'bill'), coming, billsNow, billsNext, other, usual, left: now + coming + billsNow + billsNext + other, leftAfterUsual: now + coming + billsNow + billsNext + other + usual };
 };
 /** What can be spent before the next pay day without touching bills, savings or the cushion. */
 export const safeToSpend = (t: Day) => {
@@ -125,13 +129,14 @@ export const safeToSpend = (t: Day) => {
 };
 
 /* ---------- Repeating payments found on statements ---------- */
-export interface Found { key: string; name: string; amount: Pence; repeat: Repeat; day: Day; times: number; cat: string }
+export interface Found { key: string; name: string; amount: Pence; repeat: Repeat; day: Day; times: number; cat: string; /** The payments it was found from. */ ids: string[] }
 const middle = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
-const cycleOf = (gaps: number[]): Repeat | null => {
+const cycleOf = (gaps: number[], sameBill: boolean): Repeat | null => {
   const m = middle(gaps), mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
   const steady = (by: number) => gaps.every(g => Math.abs(g - m) <= by);
   if (m >= 350 && m <= 380) return { every: 1, unit: 'year' };
-  if (gaps.length < 2) return null;
+  // Two are enough for a household bill of exactly the same amount a month apart.
+  if (gaps.length < 2) return sameBill && m >= 28 && m <= 31 ? { every: 1, unit: 'month' } : null;
   if (m === 7 && steady(2)) return { every: 1, unit: 'week' };
   if (m >= 13 && m <= 15 && steady(3)) return { every: 2, unit: 'week' };
   // Four-weekly and monthly look alike over a short run: the average gap settles it.
@@ -148,14 +153,14 @@ export const findRepeats = (list: Entry[], spread: number): Found[] => {
     if (g.length < 2) return null;
     const sizes = g.map(t => Math.abs(t.amount));
     if (Math.min(...sizes) < Math.max(...sizes) * (1 - spread)) return null;
-    const repeat = cycleOf(g.slice(1).map((t, i) => daysBetween(g[i].day, t.day)));
+    const repeat = cycleOf(g.slice(1).map((t, i) => daysBetween(g[i].day, t.day)), g.every(t => t.cat === 'bills' && t.amount === g[0].amount));
     if (!repeat) return null;
     const cycle = { day: 1, week: 7, month: 31, year: 366 }[repeat.unit] * repeat.every, last = g.at(-1)!;
     if (daysBetween(last.day, newest) > cycle * 1.5) return null; // it has stopped
     // A bank holiday can move one payment, so the series is counted from the latest one on the usual weekday.
     const dows = g.map(t => fromDay(t.day).getDay()), usual = middle(dows.map(d => dows.filter(x => x === d).length)) > 1 ? dows.reduce((a, b) => (dows.filter(x => x === b).length > dows.filter(x => x === a).length ? b : a)) : -1;
     const day = repeat.unit === 'week' ? [...g].reverse().find(t => fromDay(t.day).getDay() === usual)?.day ?? last.day : last.day;
-    return { key, name: last.shown, amount: last.amount, repeat, day, times: g.length, cat: last.cat };
+    return { key, name: last.shown, amount: last.amount, repeat, day, times: g.length, cat: last.cat, ids: g.map(t => t.id) };
   };
   const out: Found[] = [];
   for (const [key, group] of byShop) {
@@ -169,12 +174,13 @@ export const findRepeats = (list: Entry[], spread: number): Found[] => {
   return out.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 };
 const foundId = (what: string, f: Found) => `${what}:${f.key}:${f.repeat.every}${f.repeat.unit}`;
-export const foundSubs = (): (Found & { id: string })[] => {
+const foundNow = computed((): (Found & { id: string })[] => {
   const have = subs.all.map(r => r.data), owed = debts.all.map(d => shopKey(d.data.name));
   const list = entries.value.filter(t => t.amount < 0 && t.kind === 'spend' && !['groceries', 'eating_out', 'transport', 'cash'].includes(t.cat));
   return findRepeats(list, 0.3).map(f => ({ ...f, id: foundId('sub', f) }))
     .filter(f => !isDismissed(f.id) && !owed.includes(f.key) && !have.some(s => (s.shop ?? shopKey(s.name)) === f.key && near(s.price, -f.amount, 0.35)));
-};
+});
+export const foundSubs = () => foundNow.value;
 /** `same` is pay the person has already typed in that this looks like. It is joined up, never added as a second income. */
 export const foundPay = (): (Found & { id: string; same?: Rec<Income> })[] => {
   const have = incomes.all.map(r => r.data);

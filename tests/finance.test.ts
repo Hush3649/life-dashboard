@@ -225,3 +225,21 @@ test('goals and debts', () => {
   expect(rate.line.at(-1)).toBe(0);
   expect(payoff([{ ...two[0], minimum: 1000 }], 0, 'rate').months).toBeNull();
 });
+
+test('bills seen on statements are taken off before they are added to Subscriptions', () => {
+  today.value = '2027-01-01';
+  const a = account(1855, '2026-12-31');
+  addPay();
+  const pay = (name: string, amount: number, days: string[], bankCategory: string) => days.forEach(day => addTx({ name, amount, day, bankCategory, account: a.id, source: 'bank' }));
+  accounts.patch(a.id, { balanceDay: '2027-01-01' });
+  pay('Acme Lettings', -90000, ['2026-11-01', '2026-12-01', '2027-01-01'], 'general');
+  pay('Town Council', -10000, ['2026-11-16', '2026-12-16'], 'bills');
+  pay('Same Cafe', -1000, ['2026-11-16', '2026-12-16'], 'eating_out');
+  const r = afterNextMonth('2027-01-01');
+  expect(r.bills.map(f => [f.name, f.day, f.amount])).toEqual([['Town Council', '2027-01-16', -10000], ['Acme Lettings', '2027-02-01', -90000], ['Town Council', '2027-02-16', -10000]]);
+  expect(r.left).toBe(1855 + 320000 - 110000);
+  // Rent is not also counted as everyday spending.
+  expect(everyday()!.perDay * everyday()!.days).toBeCloseTo(2000);
+  addSub({ name: 'Rent', type: 'bill', price: 90000, day: '2027-02-01', shop: 'acme lettings' });
+  expect(afterNextMonth('2027-01-01').left).toBe(r.left);
+});
