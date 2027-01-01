@@ -1,11 +1,11 @@
 /** What the creature is: its name, how grown it is, what it says. Creature.tsx draws it. */
 import { signal } from '@preact/signals';
 import { kindInfo, getPage } from '../core/registry';
-import { allRecords, recordsOf } from '../core/store';
+import { allRecords } from '../core/store';
 import { setting } from '../core/settings';
 import { levelFor, totalXp } from '../pages/goals/data';
 
-/** Rows of every sheet in art/cat, top to bottom. tools/cat/draw.mjs draws them. */
+/** Rows of every sheet in art/cat, top to bottom. tools/cat/draw.mjs draws them. The first is no age: it is the cat, any age, in its toy box. */
 export const STAGES = ['Box', 'Kitten', 'Young cat', 'Cat', 'Runner', 'Scholar', 'Keeper', 'Lantern'] as const;
 export const ANIMAL = 'cat';
 /** Columns of the same sheets. */
@@ -36,11 +36,11 @@ export const leanOf = (groups: string[]): Lean => {
   for (const g of groups) if (LEANS[g]) n[LEANS[g]]++;
   return (Object.keys(n) as Lean[]).reduce((a, b) => (n[b] > n[a] ? b : a));
 };
-export const stageFor = (level: number, checkins: number, groups: () => string[]): number => {
-  const name = level >= 25 ? 'Lantern' : level >= 12 ? leanOf(groups()) : level >= 8 ? 'Cat' : level >= 4 ? 'Young cat' : level >= 2 || checkins >= 3 ? 'Kitten' : 'Box';
+export const stageFor = (level: number, groups: () => string[]): number => {
+  const name = level >= 25 ? 'Lantern' : level >= 12 ? leanOf(groups()) : level >= 8 ? 'Cat' : level >= 4 ? 'Young cat' : 'Kitten';
   return STAGES.indexOf(name);
 };
-export const stage = () => stageFor(levelFor(totalXp()).level, recordsOf('checkin').length, () =>
+export const stage = () => stageFor(levelFor(totalXp()).level, () =>
   allRecords().filter(r => !r.deletedAt && !r.purged).map(r => getPage(kindInfo(r.kind)?.page ?? '')?.group ?? ''));
 
 export const creatureName = () => setting('creatureName').trim();

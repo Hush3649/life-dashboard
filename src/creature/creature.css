@@ -27,3 +27,7 @@
 .coats button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 8px 10px; text-align: center; font-size: .875rem; line-height: 1.3; border: 1px solid var(--line); border-radius: var(--radius); }
 .coats button:hover { background: var(--raised); } .coats button[aria-pressed=true] { border-color: var(--accent-ink); color: var(--accent-ink); }
 .coats i { width: 96px; height: 96px; background-size: 2208px 768px; background-position: 0 -288px; image-rendering: pixelated; }
+/* The box stands a hop away, and stays put while the cat jumps in or out. */
+.creature-box { position: absolute; z-index: 1; bottom: 0; left: calc(-38px * var(--s)); width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(1104px * var(--s)) calc(384px * var(--s)); image-rendering: pixelated; pointer-events: none; }
+.creature.right .creature-box { left: calc(38px * var(--s)); } .creature.hop-out .creature-box { left: 0; }
+.hop-in .creature-body, .hop-out .creature-body { translate: calc(-38px * var(--s)) 0; transition: translate .4s linear; } .creature.right:is(.hop-in, .hop-out) .creature-body { translate: calc(38px * var(--s)) 0; }

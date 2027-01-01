@@ -2,13 +2,22 @@
 import type { Pose } from './state';
 
 /** `frame` picks the column of the prop's picture: full, half eaten, gone. */
-export type Step = [pose: Pose, ms: number, frame?: number];
+export type Step = [pose: Pose | Boxed, ms: number, frame?: number];
+/** The same poses, seen from inside the box. */
+export type Boxed = `box:${Pose}`;
 /** Rows of art/cat-props.png. */
 export const PROPS = ['biscuits', 'tuna', 'chicken', 'treat', 'yarn', 'mouse', 'feather'] as const;
-export type Prop = (typeof PROPS)[number] | 'moth' | 'laser' | 'zzz';
+export type Prop = (typeof PROPS)[number] | 'moth' | 'laser' | 'zzz' | 'box';
 export interface Act { id: string; weight: number; prop?: Prop; steps: () => Step[] }
 
 const loop = (times: number, ...steps: Step[]): Step[] => Array.from({ length: times }, () => steps).flat();
+
+/** Hidden, a peek or two, a shuffle, then too quiet. Creature.tsx hops it in before and out after. */
+export const hiding = (peeks = 1 + Math.floor(Math.random() * 3)): Step[] => [
+  ['box:sleep', 900],
+  ...loop(peeks, ['box:crouch', 500], ['box:crouch2', 260], ['box:loaf', 900], ['box:sleep', 700]),
+  ...loop(3, ['box:walk', 160], ['box:walk2', 160]), ['box:sleep', 1500],
+];
 
 const ACTS: Act[] = [
   { id: 'watch', weight: 3, steps: () => [['idle', 1400], ['idle2', 1200], ['blink', 180], ['look', 1600], ['idle', 900], ['blink', 180], ['idle2', 1400]] },
@@ -18,6 +27,7 @@ const ACTS: Act[] = [
   { id: 'nap', weight: 2, prop: 'zzz', steps: () => [['yawn', 1000], ['loaf2', 1200], ['sleep', 15000], ['yawn', 900], ['stretch', 1700]] },
   { id: 'roll', weight: 2, steps: () => [['stretch', 700], ...loop(8, ['roll', 380], ['roll2', 380]), ['happy', 900]] },
   { id: 'yarn', weight: 2, prop: 'yarn', steps: () => [['look', 900], ...loop(4, ['bat2', 380], ['bat', 620]), ['crouch', 500], ...loop(3, ['bat2', 380], ['bat', 620]), ['happy', 900]] },
+  { id: 'box', weight: 2, prop: 'box', steps: () => hiding() },
   { id: 'hunt', weight: 2, prop: 'moth', steps: () => [['look', 1000], ...loop(5, ['crouch', 260], ['crouch2', 260]), ['leap', 420], ['bat', 300], ['bat2', 300], ['look', 900], ...loop(3, ['crouch', 260], ['crouch2', 260]), ['leap', 420], ['idle', 900], ['wash', 400], ['wash2', 400]] },
 ];
 /** Things the person can ask for from its menu. `chase` is how many dashes come first. */
@@ -31,6 +41,7 @@ export const MEALS: Ask[] = [
   { id: 'treat', label: 'A little treat', prop: 'treat', steps: meal(2), after: ['Just the one?', 'Gone. What treat?'] },
 ];
 export const GAMES: Ask[] = [
+  { id: 'box', label: 'Hide in the box', prop: 'box', steps: hiding(3), after: ['You never saw me coming.', 'Best box in the house.'] },
   { id: 'yarn', label: 'Ball of yarn', prop: 'yarn', steps: [['look', 600], ...loop(6, ['bat2', 300], ['bat', 420]), ['crouch', 300], ['crouch2', 300], ['leap', 420], ...loop(4, ['bat2', 300], ['bat', 420]), ['happy', 900]], after: ['I had it under control.', 'The yarn started it.'] },
   { id: 'feather', label: 'Feather on a string', prop: 'feather', steps: [['look', 600], ...loop(3, ['bat', 340], ['bat2', 340], ['bat', 340], ['crouch', 260], ['crouch2', 260], ['leap', 420], ['look', 500]), ['happy', 900]], after: ['Nearly had it.', 'Again, again.'] },
   { id: 'laser', label: 'Laser dot', prop: 'laser', chase: 4, steps: [...loop(3, ['crouch', 220], ['crouch2', 220]), ['leap', 420], ['bat2', 300], ['look', 900]], after: ['Where did it go?', 'I will catch it one day.'] },
@@ -40,14 +51,11 @@ export const STROKE: Ask = { id: 'stroke', label: 'Stroke', steps: [['happy', 16
 /** Everything that happens for an ask. A meal ends with a wash. */
 export const scene = (a: Ask): Step[] => (MEALS.includes(a) ? [...a.steps, ...lick] : a.steps);
 /** The same with movement turned down: one still picture, then thanks. */
-export const stillScene = (a: Ask): Step[] => [[MEALS.includes(a) ? 'eat' : a === STROKE ? 'happy' : 'bat', 3000, 0], ['happy', 1500, 2]];
+export const stillScene = (a: Ask): Step[] => [[a.prop === 'box' ? 'box:idle' : MEALS.includes(a) ? 'eat' : a === STROKE ? 'happy' : 'bat', 3000, 0], ['happy', 1500, 2]];
 
-/** In its box it can only look out, duck and reach over the side. */
-const BOXED = new Set(['watch', 'stretch', 'nap', 'yarn']);
-
-/** Another act, never the one just done. `boxed` while it still lives in the box. */
-export const nextAct = (last: string, boxed: boolean, pick = Math.random()): Act => {
-  const from = ACTS.filter(a => a.id !== last && (!boxed || BOXED.has(a.id)));
+/** Another act, never the one just done. */
+export const nextAct = (last: string, pick = Math.random()): Act => {
+  const from = ACTS.filter(a => a.id !== last);
   let n = pick * from.reduce((t, a) => t + a.weight, 0);
   return from.find(a => (n -= a.weight) < 0) ?? from[from.length - 1];
 };

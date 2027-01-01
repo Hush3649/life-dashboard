@@ -10,7 +10,7 @@ await server.listen();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
-/** One visitor: a grown cat or a new one in its box, on a desktop or a phone. Clocks run eight times faster. */
+/** One visitor: a grown cat or a new kitten, on a desktop or a phone. Clocks run eight times faster. */
 const visit = async (name, size, grown, run) => {
   const ctx = await browser.createBrowserContext(), page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
@@ -35,6 +35,19 @@ const scene = async (page, css, shot, name) => {
   let taken = false;
   while (await page.$(css)) { const p = await page.$eval('.creature', e => e.dataset.pose).catch(() => ''); poses.add(p); if (!taken && /eat|bat|crouch/.test(p)) { taken = true; await shot(name); } await wait(20); }
   return poses;
+};
+/** Hides in the box and jumps out of it. */
+const hideAndSeek = async (page, shot) => {
+  await choose(page, 'Play', 'Hide in the box');
+  const seen = [], taken = new Set();
+  for (const end = Date.now() + 6000; Date.now() < end; await wait(15)) {
+    const now = await page.$eval('.creature', e => `${e.dataset.pose}${e.querySelector('.creature-box') ? '+box' : ''}${/hop-\w+/.exec(e.className)?.[0] ?? ''}`).catch(() => '');
+    if (seen.at(-1) !== now) seen.push(now);
+    for (const [want, name] of [['crouch+box', 'before'], ['box:loaf', 'peek'], ['box:walk', 'shuffle'], ['happy+boxhop-out', 'out']]) if (now === want && !taken.has(name)) { taken.add(name); await shot(`box-${name}`); }
+    if (taken.has('out') && !now.includes('box')) break;
+  }
+  const all = seen.join(' ');
+  assert(/leap\+boxhop-in.*box:sleep.*box:loaf.*happy\+boxhop-out/.test(all), `hides and jumps out: ${all}`);
 };
 /** Notes every pose and place for a while. */
 const watch = async (page, ms) => {
@@ -109,16 +122,17 @@ try {
       assert(await page.$('.menu'), 'a held finger opens the menu, and it stays open');
       await wait(60); await shot('menu');
       await page.keyboard.press('Escape');
+      await hideAndSeek(page, shot);
       await choose(page, 'Feed', 'Chicken');
       await scene(page, '.creature-prop.chicken', shot, 'chicken');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     }),
-    visit('box', { width: 1360, height: 860 }, false, async (page, shot) => {
+    visit('kitten', { width: 1360, height: 860 }, false, async (page, shot) => {
+      assert(!(await page.$eval('.creature', e => e.dataset.pose)).startsWith('box'), 'starts out of the box');
       await page.evaluate(() => window.go('todo'));
-      const seen = await watch(page, 9000);
-      assert(seen.poses.has('walk') && !seen.poses.has('wash'), 'shuffles about in its box');
       await choose(page, 'Feed', 'A little treat');
-      assert((await scene(page, '.creature-prop.treat', shot, 'treat')).has('eat'), 'eats in its box');
+      assert((await scene(page, '.creature-prop.treat', shot, 'treat')).has('eat'), 'eats');
+      await hideAndSeek(page, shot);
     }),
     visit('calm', { width: 1360, height: 860 }, true, async page => {
       await page.evaluate(() => { window.set('reduceMotion', true); window.go('todo'); });

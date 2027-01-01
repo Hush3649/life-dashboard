@@ -5,10 +5,10 @@ import { GAMES, MEALS, nextAct, scene } from '../src/creature/acts';
 import { appetite, cheerFor, COATS, leanOf, POSES, STAGES, stageFor } from '../src/creature/state';
 import { relativeIn } from '../src/core/dates';
 
-const at = (level: number, checkins: number, groups: string[] = []) => STAGES[stageFor(level, checkins, () => groups)];
-test('the creature grows with check-ins and levels, then takes after the person', () => {
-  expect([at(1, 0), at(1, 3), at(2, 0), at(4, 0), at(8, 0)]).toEqual(['Box', 'Kitten', 'Kitten', 'Young cat', 'Cat']);
-  expect([at(12, 0, ['body', 'body', 'mind']), at(12, 0, ['mind', 'plan', 'plan']), at(24, 0, ['money', 'home']), at(25, 0)]).toEqual(['Runner', 'Scholar', 'Keeper', 'Lantern']);
+const at = (level: number, groups: string[] = []) => STAGES[stageFor(level, () => groups)];
+test('the creature grows with levels, then takes after the person', () => {
+  expect([at(1), at(3), at(4), at(8)]).toEqual(['Kitten', 'Kitten', 'Young cat', 'Cat']);
+  expect([at(12, ['body', 'body', 'mind']), at(12, ['mind', 'plan', 'plan']), at(24, ['money', 'home']), at(25)]).toEqual(['Runner', 'Scholar', 'Keeper', 'Lantern']);
   expect(leanOf([])).toBe('Runner');
 });
 test('it only comments on things worth a comment', () => {
@@ -27,10 +27,9 @@ test('every coat has a sheet with a cell for each pose and stage', () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([POSES.length * 48, STAGES.length * 48]);
   }
 });
-test('it never does the same thing twice running, and stays in its box while it lives there', () => {
+test('it never does the same thing twice running', () => {
   for (let i = 0; i < 100; i++) {
-    expect(nextAct('wash', false, i / 100).id).not.toBe('wash');
-    expect(['watch', 'stretch', 'nap', 'yarn']).toContain(nextAct('', true, i / 100).id);
+    expect(nextAct('wash', i / 100).id).not.toBe('wash');
   }
 });
 test('a meal empties the plate, and hunger comes back during the day', () => {
