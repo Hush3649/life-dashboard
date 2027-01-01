@@ -9,7 +9,8 @@ import { TaskEditor } from '../pages/todo/Editor';
 import { PlaceSelect } from '../pages/goals/places';
 import { milestones, moveStop, moveTask, placeName, placeOf } from '../pages/goals/data';
 import { todos } from '../pages/todo/data';
-import { addChecklist, addReminder, addSticky, reminders, setPin, sheets, closeSheet, TINTS, type ClipType, type Sheet } from './data';
+import { addChecklist, addReminder, addSticky, reminders, SCREEN, setPin, sheets, closeSheet, TINTS, type ClipType, type Sheet } from './data';
+import { TaggedNotes } from '../pages/notes/TagUI';
 import { Clips, CLIPS } from './Pins';
 
 type Close = { close: () => void };
@@ -23,6 +24,7 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
   const [time, setTime] = useState('');
   const [here, setHere] = useState(page !== 'home' && !!s.pin);
   const [home, setHome] = useState(page === 'home');
+  const [screen, setScreen] = useState(false);
   const label = CLIPS.find(c => c.type === type)!.label;
   const empty = type === 'checklist' ? !name.trim() : !text.trim();
   const save = (e: Event) => {
@@ -31,6 +33,7 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
     const r = type === 'sticky' ? addSticky(text, s.on, tint) : type === 'checklist' ? addChecklist(name, text, s.on) : addReminder(text, day, time || null, s.on);
     if (here) setPin(page, r.id, true);
     if (home) setPin('home', r.id, true);
+    if (screen) setPin(SCREEN, r.id, true);
     toast(`${label} added`);
     close();
   };
@@ -46,7 +49,8 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
         {type === 'reminder' && <div class="row"><Field label="Day"><input type="date" required value={day} onInput={e => { if (e.currentTarget.value) setDay(e.currentTarget.value); }} /></Field><Field label="Time (optional)"><input type="time" value={time} onInput={e => setTime(e.currentTarget.value)} /></Field></div>}
         {page !== 'home' && <Toggle label={`Show at the top of ${getPage(page)?.title ?? 'this page'}`} on={here} set={setHere} />}
         <Toggle label="Show on Home" on={home} set={setHome} />
-        {!here && !home && <p class="muted">{host ? `It stays with ${titleOf(host)}` : 'It is kept'}{type === 'sticky' ? ', and in Notes.' : type === 'checklist' ? ', and in Lists.' : ', and comes up in your inbox and calendar on the day.'}</p>}
+        <Toggle label="Stick on the screen" hint="It floats over every page, and you can drag it anywhere." on={screen} set={setScreen} />
+        {!here && !home && !screen && <p class="muted">{host ? `It stays with ${titleOf(host)}` : 'It is kept'}{type === 'sticky' ? ', and in Notes.' : type === 'checklist' ? ', and in Lists.' : ', and comes up in your inbox and calendar on the day.'}</p>}
         <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary" disabled={empty}>Add {label.toLowerCase()}</button></footer>
       </form>
     </Dialog>
@@ -97,6 +101,7 @@ const One = ({ s }: { s: Sheet }) => {
   const r = getRec(s.id);
   if (!r || r.deletedAt || r.purged) return null;
   if (s.do === 'move') return <Move id={s.id} close={close} />;
+  if (s.do === 'notes') return <Dialog title={titleOf(r)} onClose={close}><TaggedNotes id={s.id} /></Dialog>;
   if (s.do === 'clips') return <Dialog title={titleOf(r)} onClose={close}><Clips id={s.id} /></Dialog>;
   const task = todos.get(s.id);
   return task ? <TaskEditor rec={task} close={close} /> : <ReminderEditor id={s.id} close={close} />;

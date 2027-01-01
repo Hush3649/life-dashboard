@@ -7,6 +7,7 @@ import { swallowClick } from '../../core/drag';
 import { fmtShort, relative, today, type Day } from '../../core/dates';
 import { DaysLeft } from '../../core/DaysLeft';
 import { openMenu, toast, toastDeleted, type MenuItem } from '../../core/ui';
+import { TaggedNotes } from '../notes/TagUI';
 import { ClipChips, Clips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
 import { addTodo, setDone, setSubtask, todos, type Todo } from '../todo/data';
@@ -251,6 +252,7 @@ const StopPanel = ({ g, m, list, show, edit }: { g: Rec<Goal>; m: Rec<Milestone>
       )}
       <TaskList at={m.id} name={d.title} />
       {(inner.length > 0 || split) && <section class="path-tasks"><h4>Milestones inside</h4><Route g={g} parent={m} show={show} edit={edit} /></section>}
+      <TaggedNotes id={m.id} quiet />
       <div class="stop-extras"><Clips id={m.id} />{!inner.length && !split && <button type="button" class="chip" onClick={() => setSplit(true)}><Icon of="route" size={14} />Milestones inside</button>}</div>
     </section>
   );

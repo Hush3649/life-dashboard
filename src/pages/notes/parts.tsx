@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../../core/icons';
 import { newId } from '../../core/store';
-import { isBlank, isSong, partsFor, type Check, type NoteType, type Part, type Parts, type Value } from './data';
+import { FEELINGS, isBlank, isPicks, isSong, notes, partsFor, SECTIONS, type Check, type NoteType, type Part, type Parts, type Picks, type Value } from './data';
 import { embedUrl, isShortSpotify, parseSong, songName, songUrl, type Song } from './song';
+import type { Day } from '../../core/dates';
 import { linkInfo } from '../bookmarks/check';
 
 /** `data-keep-clear`: nothing may be drawn over these players, the creature included (a YouTube rule). */
@@ -67,6 +68,20 @@ const ChecklistField = ({ label, value, set }: { label: string; value: Check[]; 
 const NumberField = ({ label, value, set }: { label: string; value: Value | undefined; set: (v: number | null) => void }) => (
   <input type="number" step="any" aria-label={label} value={typeof value === 'number' ? value : ''} onChange={e => { const s = e.currentTarget.value; set(s === '' || !Number.isFinite(+s) ? null : +s); }} />
 );
+/** Feelings to tap, with the person's own beside the usual ones. */
+const FeelingsField = ({ label, value, set }: { label: string; value: string[]; set: (v: Picks) => void }) => {
+  const [text, setText] = useState<string | null>(null);
+  const own = notes.all.flatMap(r => Object.values(r.data.parts)).flatMap(v => (isPicks(v) ? v.picks : []));
+  const turn = (f: string) => set({ picks: value.includes(f) ? value.filter(x => x !== f) : [...value, f] });
+  const add = () => { const t = text?.trim(); if (t) { const f = t[0].toUpperCase() + t.slice(1); if (!value.includes(f)) set({ picks: [...value, f] }); } setText(null); };
+  return (
+    <div class="choices" role="group" aria-label={label}>
+      {[...new Set([...FEELINGS, ...own, ...value])].map(f => <button type="button" class="chip" key={f} aria-pressed={value.includes(f)} onClick={() => turn(f)}>{f}</button>)}
+      {text === null ? <button type="button" class="chip new" onClick={() => setText('')}><Icon of="plus" size={12} />Other</button>
+        : <input class="feel-own" autofocus aria-label="Another feeling" value={text} onInput={e => setText(e.currentTarget.value)} onBlur={add} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />}
+    </div>
+  );
+};
 const PartField = ({ p, value, set }: { p: Part; value: Value | undefined; set: (v: Value) => void }) => {
   const text = typeof value === 'string' ? value : '';
   return (
@@ -76,6 +91,7 @@ const PartField = ({ p, value, set }: { p: Part; value: Value | undefined; set: 
       {p.type === 'line' && <input aria-label={p.label} value={text} onInput={e => set(e.currentTarget.value)} />}
       {p.type === 'number' && <NumberField label={p.label} value={value} set={set} />}
       {p.type === 'checklist' && <ChecklistField label={p.label} value={Array.isArray(value) ? value : []} set={set} />}
+      {p.type === 'feelings' && <FeelingsField label={p.label} value={isPicks(value) ? value.picks : []} set={set} />}
       {p.type === 'song' && <SongField label={p.label} value={value} set={set} />}
       {p.type === 'rating' && (
         <div class="note-rating" role="group" aria-label={p.label}>{[1, 2, 3, 4, 5].map(n => (
@@ -114,9 +130,17 @@ export const useAutosave = (save: (d: Draft) => void) => {
   }, []);
   return { waiting: waiting.current, change, flush };
 };
-export const PartFields = ({ type, saved, waiting, change }: { type: NoteType; saved: Parts; waiting: Draft; change: (d: Draft) => void }) => {
+export const PartFields = ({ type, saved, waiting, change, day }: { type: NoteType; /** The day its habits are for. */ day?: Day; saved: Parts; waiting: Draft; change: (d: Draft) => void }) => {
+  const [also, setAlso] = useState<string[]>([]);
   const values = { ...saved, ...waiting.parts };
   // A removed section stays on screen while it is being emptied, so it does not vanish mid-word.
-  const parts = partsFor(type, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, isBlank(v) && !isBlank(saved[k]) ? saved[k] : v])));
-  return <>{parts.map(p => <PartField key={p.id} p={p} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />)}</>;
+  const parts = partsFor(type, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, isBlank(v) && !isBlank(saved[k]) ? saved[k] : v])), also);
+  // Offered for this note only. "Change format" adds them to every note.
+  const more = type === 'quick' ? [] : SECTIONS.filter(s => !parts.some(p => p.id === s.id) && s.type !== 'habits');
+  return (
+    <>
+      {parts.map(p => (p.type === 'habits' ? null : <PartField key={p.id} p={p} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />))}
+      {more.length > 0 && <section class="note-more"><h3>Add a section</h3><div class="choices">{more.map(s => <button type="button" class="chip new" key={s.id} onClick={() => setAlso([...also, s.id])}><Icon of="plus" size={11} />{s.label}</button>)}</div></section>}
+    </>
+  );
 };

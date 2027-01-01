@@ -8,10 +8,13 @@ import { saveFile } from '../../core/download';
 import { CardName, attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import {
-  addQuick, appendDaily, dailyFor, dailyId, daysWritten, formatOf, isBlank, isSong, noteAsText, notes, PART_NAMES, quickNotes, ratingOf, saveFormat, searchText, snippet, songOf, STANDARD, streak, TYPE_NAMES,
+  addQuick, appendDaily, feelingsIn, dailyFor, dailyId, daysWritten, formatOf, isBlank, isSong, noteAsText, notes, PART_NAMES, quickNotes, ratingOf, saveFormat, searchText, SECTIONS, snippet, songOf, STANDARD, streak, TYPE_NAMES,
   writeDaily, writeNote, writeQuick, type Note, type NoteType, type Part, type PartType, type QuickNote,
 } from './data';
 import { parseSong, songName, type Song } from './song';
+import { allNotes, dayOf, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
+import { NoteLine, Tag, TagBar, TaggedNotes } from './TagUI';
+import { datesBetween } from '../../core/feed';
 import { PartFields, SongPlayer, useAutosave } from './parts';
 import './notes.css';
 
@@ -42,7 +45,7 @@ const FormatEditor = ({ type, close }: { type: NoteType; close: () => void }) =>
   return (
     <Dialog title={`${TYPE_NAMES[type]} format`} onClose={close}>
       <form onSubmit={save}>
-        <p class="muted">{type === 'quick' ? 'Every quick note starts with its text. Add anything else you want under it.' : 'Choose the sections and their order. Older notes keep whatever you wrote in them.'}</p>
+        <p class="muted">{type === 'quick' ? 'Every quick note starts with its text. Add anything else you want under it.' : 'Choose the sections and their order. You can leave any of them empty on the day. Older notes keep whatever you wrote in them.'}</p>
         <ul class="format" ref={ref} data-sort-list="format">
           {parts.map(p => (
             <li key={p.id} data-sort-id={p.id}>
@@ -54,9 +57,10 @@ const FormatEditor = ({ type, close }: { type: NoteType; close: () => void }) =>
           ))}
         </ul>
         <div class="format-add">
-          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).filter(([v]) => v !== 'habits').map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
           <button type="button" class="btn" onClick={() => setParts([...parts, { id: newId(), label: kind === 'song' ? 'Song of the day' : '', type: kind }])}><Icon of="plus" size={12} />Add section</button>
         </div>
+        {type !== 'quick' && <fieldset><legend>Ready-made sections</legend><div class="choices">{SECTIONS.filter(s => !parts.some(p => p.id === s.id) && !removed.some(p => p.id === s.id)).map(s => <button type="button" class="chip new" key={s.id} onClick={() => setParts([...parts, { ...s }])}><Icon of="plus" size={10} />{s.label}</button>)}</div></fieldset>}
         {removed.length > 0 && <div class="choices">{removed.map(p => <button type="button" class="chip new" key={p.id} onClick={() => setParts([...parts, { ...p, off: undefined }])}><Icon of="plus" size={10} />Bring back {p.label}</button>)}</div>}
         <footer><button type="button" class="link" onClick={() => setParts(STANDARD[type])}>Use the standard format</button><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save format</button></footer>
       </form>
@@ -68,13 +72,35 @@ const FormatEditor = ({ type, close }: { type: NoteType; close: () => void }) =>
 const NoteEditor = ({ id, type, day }: { id: string; type: Note['type']; day: Day }) => {
   const rec = notes.all.find(r => r.id === id);
   const { waiting, change } = useAutosave(d => writeNote(id, type, day, { ...(d.title !== undefined && { title: d.title }), parts: d.parts }));
+  const saved = rec?.data.tags ?? [];
+  const inline = rec ? inlineTags(wordsOf(rec)) : [];
   return (
     <article class="card note-sheet">
       {type === 'diary' && <input class="note-title" aria-label="Title" placeholder="Title (optional)" value={waiting.title ?? rec?.data.title ?? ''} onInput={e => change({ title: e.currentTarget.value })} />}
-      <PartFields type={type} saved={rec?.data.parts ?? {}} waiting={waiting} change={change} />
+      <TagBar tags={saved} inline={inline} self={id} set={tags => writeNote(id, type, day, { tags })} />
+      <PartFields type={type} day={day} saved={rec?.data.parts ?? {}} waiting={waiting} change={change} />
       <small class="note-state" role="status">{Object.keys(waiting).length ? 'Saving' : rec ? 'Saved' : 'Saves as you write'}</small>
+      {rec && <TaggedNotes id={id} quiet heading="Linked from" />}
     </article>
   );
+};
+/** What the other pages have for that day, so the note sits beside what happened. */
+const ThatDay = ({ day }: { day: Day }) => {
+  const list = datesBetween(day, day).filter(i => i.page.id !== 'notes');
+  return list.length ? (
+    <section class="card that-day"><h2>{day === today.value ? 'Also today' : 'Also that day'}</h2>
+      <ul>{list.slice(0, 12).map(i => <li key={`${i.page.id}:${i.id}`}><button type="button" onClick={() => (i.open ? i.open() : go(i.page.id, i.id))}><Icon of={i.done ? 'check' : i.page.icon} size={15} /><span>{i.title}</span>{i.time && <small>{i.time}</small>}</button></li>)}</ul>
+    </section>
+  ) : null;
+};
+const Feelings = () => {
+  const from = addDays(today.value, -29);
+  const list = feelingsIn(notes.all.filter(r => r.data.day >= from)).slice(0, 6);
+  return list.length ? (
+    <section class="card feel-chart"><h2>Felt most in 30 days</h2>
+      <ul>{list.map(([f, n]) => <li key={f} title={`${f}: ${n} ${n === 1 ? 'time' : 'times'}`}><span>{f}</span><span class="progress"><i style={{ width: `${(n / list[0][1]) * 100}%` }} /></span><small>{n}</small></li>)}</ul>
+    </section>
+  ) : null;
 };
 const WEEKS = 26;
 /** One square a day. Filled once something is written, stronger the better the day was. */
@@ -101,11 +127,12 @@ const DayGrid = ({ days, pick, chosen }: { days: ReadonlyMap<Day, number | null>
 const NoteRow = ({ r, open }: { r: Rec<Note>; open: () => void }) => {
   const song = songOf(r.data.parts), rating = ratingOf(r);
   return (
-    <li class="note-row" onContextMenu={e => openMenu(e, noteMenu(r), noteHead(r))}>
+    <li class="note-row" data-rec={r.id} onContextMenu={e => openMenu(e, noteMenu(r), noteHead(r))}>
       <button type="button" class="note-open" onClick={open}>
         <span><b>{r.data.title || (r.data.type === 'daily' ? fmtLong(r.data.day) : relative(r.data.day, today.value))}</b><small>{r.data.title || r.data.type === 'daily' ? relative(r.data.day, today.value) : ''}</small></span>
         <span class="clip">{snippet(r.data.parts) || 'Nothing in words'}</span>
         {(rating !== undefined || song) && <small class="note-tags">{rating !== undefined && <span>{rating} out of 5</span>}{song && <span><Icon of={SONG} size={12} />{songName(song)}</span>}</small>}
+        {tagsOf(r).some(tagName) && <small class="note-tags">{tagsOf(r).filter(tagName).slice(0, 5).map(t => <span key={t}><Icon of={tagIcon(t)} size={12} />{tagName(t)}</span>)}</small>}
       </button>
       <button type="button" class="icon-btn" aria-label={`More for ${noteHead(r)}`} onClick={e => openMenu(e, noteMenu(r), noteHead(r))}><Icon of="dots" size={16} /></button>
     </li>
@@ -142,11 +169,11 @@ const Daily = ({ day, setDay }: { day: Day; setDay: (d: Day) => void }) => {
           <button type="button" class="btn" aria-label="Day after" disabled={day >= t} onClick={() => setDay(addDays(day, 1))}><Icon of="right" size={14} /></button>
           <input type="date" aria-label="Go to a day" max={t} value={day} onChange={e => { const d = e.currentTarget.value; if (isDay(d) && d <= t) setDay(d); }} />
           {day !== t && <button type="button" class="btn" onClick={() => setDay(t)}>Today</button>}
-          {rec && <button type="button" class="icon-btn" aria-label="More for this note" onClick={e => openMenu(e, noteMenu(rec), noteHead(rec))}><Icon of="dots" size={16} /></button>}
+          {rec && <button type="button" class="icon-btn" data-rec={rec.id} aria-label="More for this note" onClick={e => openMenu(e, noteMenu(rec), noteHead(rec))}><Icon of="dots" size={16} /></button>}
         </div>
         <NoteEditor key={id} id={id} type="daily" day={day} />
       </div>
-      <aside class="note-side"><DayGrid days={daysWritten()} chosen={day} pick={d => { setDay(d); toTop(); }} /><Rows list={newest('daily').filter(r => r.data.day !== day)} open={r => { setDay(r.data.day); toTop(); }} /></aside>
+      <aside class="note-side"><DayGrid days={daysWritten()} chosen={day} pick={d => { setDay(d); toTop(); }} /><ThatDay day={day} /><Feelings /><Rows list={newest('daily').filter(r => r.data.day !== day)} open={r => { setDay(r.data.day); toTop(); }} /></aside>
     </div>
   );
 };
@@ -162,7 +189,7 @@ const Diary = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
         <div class="day-nav">
           <button type="button" class="btn" onClick={() => setOpen(null)}><Icon of="left" size={14} />All entries</button>
           <input type="date" aria-label="Day of this entry" value={day} onChange={e => move(e.currentTarget.value)} />
-          {rec && <button type="button" class="icon-btn" aria-label="More for this entry" onClick={e => openMenu(e, noteMenu(rec, () => setOpen(null)), noteHead(rec))}><Icon of="dots" size={16} /></button>}
+          {rec && <button type="button" class="icon-btn" data-rec={rec.id} aria-label="More for this entry" onClick={e => openMenu(e, noteMenu(rec, () => setOpen(null)), noteHead(rec))}><Icon of="dots" size={16} /></button>}
         </div>
         <NoteEditor key={open} id={open} type="diary" day={day} />
       </div>
@@ -182,6 +209,7 @@ const QuickEditor = ({ rec, close }: { rec: Rec<QuickNote>; close: () => void })
   return (
     <Dialog title="Quick note" onClose={close}>
       <textarea aria-label="Note" rows={5} value={waiting.text ?? rec.data.text} onInput={e => change({ text: e.currentTarget.value })} />
+      <TagBar tags={rec.data.tags ?? []} inline={inlineTags(wordsOf(rec))} self={rec.id} set={tags => setTags(rec.id, tags)} />
       <PartFields type="quick" saved={rec.data.parts ?? {}} waiting={waiting} change={change} />
       <footer><button type="button" class="btn primary" onClick={close}>Done</button></footer>
     </Dialog>
@@ -210,8 +238,9 @@ const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
         const song = songOf(r.data.parts);
         const extra = snippet(Object.fromEntries(Object.entries(r.data.parts ?? {}).filter(([, v]) => v !== song)));
         return (
-          <li key={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
+          <li key={r.id} data-rec={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
             <button type="button" class="sticky-text" onClick={() => setOpen(r.id)}>{r.data.text || 'Empty note'}{extra && <small>{extra}</small>}{song && <small class="note-tags"><span><Icon of={SONG} size={12} />{songName(song)}</span></small>}</button>
+            {tagsOf(r).some(tagName) && <div class="tag-row">{tagsOf(r).filter(tagName).map(t => <Tag key={t} tag={t} />)}</div>}
             <footer><small>{r.data.pinned ? 'Pinned, ' : ''}{relativeIn(toDay(new Date(r.createdAt)), today.value)}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
           </li>
         );
@@ -256,13 +285,52 @@ const Songs = ({ openNote, openQuick }: { openNote: (r: Rec<Note>) => void; open
   );
 };
 
-type Tab = NoteType | 'songs';
+/* ---------- Everything, by tag ---------- */
+const Everything = ({ tag, setTag }: { tag: string | null; setTag: (t: string | null) => void }) => {
+  const [q, setQ] = useState('');
+  const [max, setMax] = useState(40);
+  const [every, setEvery] = useState(false);
+  const all = allNotes();
+  const counts = tagCounts(all);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = all.filter(r => (!tag || tagsOf(r).includes(tag)) && words.every(w => `${wordsOf(r)} ${tagsOf(r).map(t => tagName(t) ?? '').join(' ')} ${fmtLong(dayOf(r))}`.toLowerCase().includes(w)));
+  const pick = (t: string | null) => { setTag(t); setMax(40); };
+  const menu = (t: string): MenuItem[] => [
+    { label: 'Show its notes', run: () => pick(t) },
+    ...(t[0] === '#' ? [renameItem(t.slice(1), name => { const undo = renameTag(t, name); pick(null); toast('Tag renamed', { label: 'Undo', run: undo }); }, { title: 'Rename this tag' })] : []),
+    { label: 'Take it off every note', danger: true, run: () => {
+      const was = all.filter(r => r.data.tags?.includes(t)).map(r => ({ id: r.id, data: { tags: r.data.tags! } }));
+      patchMany(was.map(r => ({ id: r.id, data: { tags: r.data.tags.filter(x => x !== t) } }))); pick(null);
+      toast(`Taken off ${was.length} ${was.length === 1 ? 'note' : 'notes'}${t[0] === '#' ? '. Words written with # inside notes stay' : ''}`, { label: 'Undo', run: () => patchMany(was) });
+    } },
+  ];
+  if (!all.length) return <Empty title="Nothing written yet"><p>Every daily note, diary entry and quick note comes together here.</p></Empty>;
+  return (
+    <div class="note-main">
+      <input type="search" aria-label="Find in every note" placeholder="Find in every note" value={q} onInput={e => { setQ(e.currentTarget.value); setMax(40); }} />
+      {counts.length > 0 ? (
+        <div class="choices" role="group" aria-label="Tags">
+          <button type="button" class="chip" aria-pressed={!tag} onClick={() => pick(null)}>All {all.length}</button>
+          {counts.filter(([t], i) => every || i < 18 || t === tag).map(([t, n]) => <button type="button" class="chip" key={t} title={tagKind(t)} aria-pressed={tag === t} onClick={() => pick(tag === t ? null : t)} onContextMenu={e => openMenu(e, menu(t), tagName(t))}><Icon of={tagIcon(t)} size={13} />{t[0] === '#' ? t.slice(1) : tagName(t)} {n}</button>)}
+          {counts.length > 18 && !every && <button type="button" class="link" onClick={() => setEvery(true)}>{counts.length - 18} more tags</button>}
+          {tag && <button type="button" class="icon-btn" aria-label={`More for ${tagName(tag)}`} onClick={e => openMenu(e, menu(tag), tagName(tag))}><Icon of="dots" size={16} /></button>}
+        </div>
+      ) : <p class="muted">Tag a note with an area, a goal, a page or any word, and it shows there as well. Writing #word in a note works too.</p>}
+      <ul class="note-lines">{found.slice(0, max).map(r => <NoteLine key={r.id} r={r} hide={tag ?? undefined} press={pick} />)}</ul>
+      {!found.length && <p class="muted">No note matches that.</p>}
+      {found.length > max && <button type="button" class="link" onClick={() => setMax(max + 60)}>Show older notes</button>}
+    </div>
+  );
+};
+
+type Tab = NoteType | 'songs' | 'all';
 const Page = () => {
   const [tab, setTab] = useState<Tab>('daily');
   const [day, setDay] = useState<Day>(today.peek());
   const [diary, setDiary] = useState<string | null>(null);
   const [quick, setQuick] = useState<string | null>(null);
   const [format, setFormat] = useState(false);
+  const [tag, setTag] = useState<string | null>(null);
   const show = (r: Rec<Note>) => {
     setTab(r.data.type);
     if (r.data.type === 'daily') setDay(r.data.day); else setDiary(r.id);
@@ -272,29 +340,31 @@ const Page = () => {
   useEffect(() => {
     if (!focus) return;
     clearFocus();
+    if (focus[0] === '#') { setTab('all'); setTag(focus); return; }
     const n = notes.get(focus);
     if (n) show(n);
     else if (quickNotes.get(focus)) { setTab('quick'); setQuick(focus); }
   }, [focus]);
   return (
     <>
-      <PageHead title="Notes">{tab !== 'songs' && <button type="button" class="btn" onClick={() => setFormat(true)}><Icon of="gear" size={14} />Change format</button>}</PageHead>
-      <Segmented<Tab> label="Kind of note" value={tab} set={t => { setTab(t); setDiary(null); }} options={[{ value: 'daily', label: 'Daily' }, { value: 'diary', label: 'Diary' }, { value: 'quick', label: 'Quick' }, { value: 'songs', label: 'Songs' }]} />
+      <PageHead title="Notes">{tab !== 'songs' && tab !== 'all' && <button type="button" class="btn" onClick={() => setFormat(true)}><Icon of="gear" size={14} />Change format</button>}</PageHead>
+      <Segmented<Tab> label="Kind of note" value={tab} set={t => { setTab(t); setDiary(null); }} options={[{ value: 'daily', label: 'Daily' }, { value: 'diary', label: 'Diary' }, { value: 'quick', label: 'Quick' }, { value: 'all', label: 'All' }, { value: 'songs', label: 'Songs' }]} />
       {tab === 'daily' && <Daily day={day} setDay={setDay} />}
       {tab === 'diary' && <Diary open={diary} setOpen={setDiary} />}
       {tab === 'quick' && <Quick open={quick} setOpen={setQuick} />}
+      {tab === 'all' && <Everything tag={tag} setTag={setTag} />}
       {tab === 'songs' && <Songs openNote={show} openQuick={id => { setTab('quick'); setQuick(id); }} />}
-      {format && tab !== 'songs' && <FormatEditor type={tab} close={() => setFormat(false)} />}
+      {format && tab !== 'songs' && tab !== 'all' && <FormatEditor type={tab} close={() => setFormat(false)} />}
     </>
   );
 };
 
 const evening = () => new Date(now.value).getHours() >= 17;
 export default definePage({
-  id: 'notes', title: 'Notes', icon: 'note', group: 'mind', position: 1, keywords: 'quick daily diary journal song music mood', component: Page,
+  id: 'notes', title: 'Notes', icon: 'note', group: 'mind', position: 1, keywords: 'quick daily diary journal song music mood thoughts feelings tags second brain post-it', component: Page,
   kinds: {
-    note: { label: 'Note', title: (d: Note) => d.title || `${d.type === 'daily' ? 'Daily note' : 'Diary'}, ${fmtShort(d.day)} ${d.day.slice(0, 4)}`, text: (d: Note) => searchText(d.parts) },
-    'quick-note': { label: 'Quick note', title: (d: QuickNote) => d.text, text: (d: QuickNote) => searchText(d.parts) },
+    note: { label: 'Note', title: (d: Note) => d.title || `${d.type === 'daily' ? 'Daily note' : 'Diary'}, ${fmtShort(d.day)} ${d.day.slice(0, 4)}`, text: (d: Note) => `${searchText(d.parts)} ${(d.tags ?? []).map(t => tagName(t) ?? '').join(' ')}` },
+    'quick-note': { label: 'Quick note', title: (d: QuickNote) => d.text, text: (d: QuickNote) => `${searchText(d.parts)} ${(d.tags ?? []).map(t => tagName(t) ?? '').join(' ')}` },
     'note-format': { label: 'Note format', title: () => '', hidden: true },
   },
   checkins: () => {

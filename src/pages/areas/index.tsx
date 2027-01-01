@@ -14,6 +14,8 @@ import { GoalBoard } from '../goals/parts';
 import { TaskList, useCarry } from '../goals/route';
 import { PlaceTag } from '../goals/places';
 import { openTodos, setDone, todos } from '../todo/data';
+import { TaggedNotes } from '../notes/TagUI';
+import { notesAboutRecs } from '../notes/tags';
 import { ClipChips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
 import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulses, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
@@ -220,10 +222,10 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
         <div class="card"><h2>How does it feel now?</h2><Rating a={a} />{pulsesOf(a.id).length > 0 && <button type="button" class="link" onClick={() => setRatings(true)}>Earlier ratings</button>}</div>
         <FeelChart a={a} />
       </div>
-      <Segmented label="Show" value={tab} set={setTab} options={[{ value: 'path', label: `Goals ${mine.length || ''}` }, { value: 'tasks', label: `Tasks ${tasks || ''}` }, { value: 'notes', label: `Notes ${count(areaNotes.all) || ''}` }, { value: 'files', label: `Files ${count(areaFiles.all) || ''}` }]} />
+      <Segmented label="Show" value={tab} set={setTab} options={[{ value: 'path', label: `Goals ${mine.length || ''}` }, { value: 'tasks', label: `Tasks ${tasks || ''}` }, { value: 'notes', label: `Notes ${count(areaNotes.all) + notesAboutRecs(a.id).length || ''}` }, { value: 'files', label: `Files ${count(areaFiles.all) || ''}` }]} />
       {tab === 'path' && <GoalBoard area={a.id} heading="Goals and milestones" />}
       {tab === 'tasks' && <Tasks a={a} />}
-      {tab === 'notes' && <Notes area={a.id} focus={start.id} />}
+      {tab === 'notes' && <><Notes area={a.id} focus={start.id} /><TaggedNotes id={a.id} heading={`Tagged ${a.data.name}`} /></>}
       {tab === 'files' && <Files area={a.id} focus={start.id} />}
       {editing && <AreaEditor rec={a} close={() => setEditing(false)} />}
       {ratings && <Ratings a={a} close={() => setRatings(false)} />}
