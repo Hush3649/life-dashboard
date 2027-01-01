@@ -7,9 +7,10 @@ import { syncAvailable } from '../../core/sync';
 import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem } from '../../core/ui';
 import {
   allSwitches, asksFirst, byRoom, choiceOf, colourOf, colourValue, coverOf, demo, deviceOf, devices, hueIn, isLight, isOn, keepsOnline, labelOf, levelOf, link, patchDevice, readingsOf, readOnly, recordId,
-  removeScene, routines, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
+  litIn, removeScene, roomKind, routines, slotsIn, savedDevices, saveScene, say, scenes, settingsOf, statusOf, switchesOf, targetsIn, warns, type Control, type Device, type Live, type Scene, type SceneRow, type Target, type Value,
 } from './data';
-import { HOUSE, iconOf, POWER } from './icons';
+import { HOUSE, iconOf } from './icons';
+import { RoomArt } from './RoomArt';
 import { canReach, control, controlMany, live, loading, problem, refresh, runScene, pressRoutine, SAY, startDemo, stopDemo } from './live';
 import { Setup } from './setup';
 
@@ -19,7 +20,7 @@ const Slider = ({ c, v, set, label, off }: { c: Control; v: Value | undefined; s
   const shown = moving ?? (typeof v === 'number' ? v : c.min!);
   return (
     <span class="hs-slide">
-      <input type="range" aria-label={label} aria-valuetext={say(c, shown)} disabled={off} min={c.min} max={c.max} step={c.step} value={shown} data-no-drag
+      <input type="range" aria-label={label} aria-valuetext={say(c, shown)} disabled={off} min={c.min} max={c.max} step={c.step} value={shown} data-no-drag style={{ '--p': `${((shown - c.min!) / (c.max! - c.min!)) * 100}%` }}
         onInput={e => setMoving(+e.currentTarget.value)} onChange={e => { const n = +e.currentTarget.value; setMoving(null); set(n); }} />
       <output>{say(c, shown)}</output>
     </span>
@@ -36,36 +37,54 @@ const CoverButtons = ({ d, c, off }: { d: Device; c: Control; off: boolean }) =>
   <div class="hs-cover">{['open', 'stop', 'close'].filter(x => c.range!.includes(x)).map(x => <button type="button" class="btn" key={x} disabled={off} aria-label={`${coverWords[x]} ${d.name}`} onClick={() => void send(d, { [c.code]: x })}>{coverWords[x]}</button>)}</div>
 );
 
+const Switch = ({ on, set, label, off }: { on: boolean; set: () => void; label: string; off?: boolean }) => <button type="button" class="hs-switch" role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={set}><i /></button>;
+const lightsOn = (list: readonly Device[]) => list.filter(d => { const x = live.value.get(d.device); return isLight(d) && !!x?.online && isOn(d, x.values); });
+const lightsOff = (list: readonly Device[], where: string) => {
+  const on = lightsOn(list);
+  if (on.length) void controlMany(on.map(d => ({ d, values: allSwitches(d, false) })), `${where} lights are off`);
+};
 /** An extension lead gets a switch for each socket, so one press never takes down everything plugged into it. */
 const Sockets = ({ d, s }: { d: Device; s: Live | undefined }) => (
   <div class="hs-sockets">{switchesOf(d).map(c => { const on = !!s?.online && s.values[c.code] === true; return (
-    <button type="button" role="switch" key={c.code} aria-checked={on} aria-label={`${labelOf(c)}, ${d.name}`} disabled={!s?.online} onClick={() => void send(d, { [c.code]: !on })}><Icon of={POWER} size={14} /><span>{labelOf(c)}</span></button>
+    <button type="button" role="switch" key={c.code} aria-checked={on} aria-label={`${labelOf(c)}, ${d.name}`} disabled={!s?.online} onClick={() => void send(d, { [c.code]: !on })}><i /><span>{labelOf(c)}</span></button>
   ); })}</div>
 );
 
-const Tile = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () => void; menu: (e: MouseEvent) => void }) => {
-  const ready = !!s?.online, sw = switchesOf(d), on = ready && isOn(d, s!.values), cover = coverOf(d), level = levelOf(d);
-  const status = statusOf(d, s);
+const Row = ({ d, s, open, menu }: { d: Device; s: Live | undefined; open: () => void; menu?: (e: MouseEvent) => void }) => {
+  const ready = !!s?.online, sw = switchesOf(d), on = ready && isOn(d, s!.values), cover = coverOf(d), level = levelOf(d), status = statusOf(d, s);
   const alert = ready && readingsOf(d, s!.values).some(r => warns(r.text));
   return (
-    <li id={`rec-${recordId(d.device)}`} class={`hs-tile ${on ? 'on' : ''} ${s && !s.online ? 'off-line' : ''} ${alert ? 'alert' : ''}`} onContextMenu={menu}>
-      <button type="button" class="hs-name" onClick={open} aria-label={`${d.name}, ${status}. Open`}>
-        <Icon of={iconOf(d)} size={24} />
-        <span><b>{d.name}</b><small>{status}</small></span>
-        {d.star && <Icon of="starred" size={12} />}
-      </button>
+    <li id={menu && `rec-${recordId(d.device)}`} class={`hs-dev ${on ? 'on' : ''} ${alert ? 'alert' : ''}`} onContextMenu={menu}>
+      <button type="button" class="hs-name" onClick={open} aria-label={`${d.name}, ${status}. Open`}><b>{d.name}</b><small>{status}</small></button>
+      {sw.length === 1 && <Switch on={on} off={!ready} label={d.name} set={() => void send(d, allSwitches(d, !on))} />}
       {sw.length > 1 && ready && <Sockets d={d} s={s} />}
-      {sw.length === 1 && <button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!ready} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={18} /></button>}
       {ready && cover && <CoverButtons d={d} c={cover} off={false} />}
       {ready && !cover && level && on && <Slider c={level} v={s!.values[level.code]} label={`${labelOf(level)}, ${d.name}`} set={n => void send(d, { [level.code]: n })} />}
     </li>
+  );
+};
+const RoomView = ({ name, list, open, menu }: { name: string; list: readonly Device[]; open: (id: string) => void; menu: (e: MouseEvent, d: Device) => void }) => {
+  const states = live.value, slots = slotsIn(list), on = lightsOn(list).length, lights = list.filter(isLight).length;
+  /** Pressing a lamp in the picture works the real one. */
+  const tap = (slot: 'main' | 'lamp') => {
+    const mine = list.filter(d => slots.get(d.device) === slot && states.get(d.device)?.online);
+    if (!mine.length) return undefined;
+    const lit = mine.some(d => isOn(d, states.get(d.device)!.values));
+    return () => { for (const d of mine) void send(d, allSwitches(d, !lit)); };
+  };
+  return (
+    <section class="hs-room" aria-label={name}>
+      <RoomArt kind={roomKind(name)} lit={litIn(list, states)} tap={{ main: tap('main'), lamp: tap('lamp') }} />
+      <header><h2>{name}</h2>{on > 0 ? <button type="button" class="link" aria-label={`Turn off the lights in ${name}`} onClick={() => lightsOff(list, name)}>{on > 1 ? 'Turn lights off' : 'Turn light off'}</button> : lights > 0 && <small>{lights > 1 ? 'Lights are off' : 'Light is off'}</small>}</header>
+      <ul>{list.map(d => <Row key={d.device} d={d} s={states.get(d.device)} open={() => open(d.device)} menu={e => menu(e, d)} />)}</ul>
+    </section>
   );
 };
 
 const HUES: [string, number][] = [['Red', 0], ['Orange', 28], ['Yellow', 52], ['Green', 120], ['Teal', 170], ['Blue', 225], ['Purple', 275], ['Pink', 325]];
 const ControlRow = ({ d, c, v, off }: { d: Device; c: Control; v: Value | undefined; off: boolean }) => {
   const set = (x: Value) => void send(d, { [c.code]: x });
-  if (c.type === 'bool') return <Toggle label={labelOf(c)} on={v === true} set={x => { if (!off) set(x); }} />;
+  if (c.type === 'bool') return <div class="hs-row"><span>{labelOf(c)}</span><Switch on={v === true} off={off} label={labelOf(c)} set={() => set(v !== true)} /></div>;
   if (c.type === 'value') return <div class="hs-row"><span>{labelOf(c)}</span><Slider c={c} v={v} off={off} label={labelOf(c)} set={set} /></div>;
   const range = c.range ?? [];
   return <div class="hs-row"><span>{labelOf(c)}</span>{range.length <= 4 && range.map(r => choiceOf(c, r)).join('').length < 26
@@ -78,7 +97,7 @@ const DeviceDialog = ({ d, close }: { d: Device; close: () => void }) => {
   const mode = d.controls?.find(c => c.code === 'work_mode' && c.range?.includes('colour'));
   return (
     <Dialog title={d.name} onClose={close}>
-      <p class="muted">{[d.room, d.home, statusOf(d, s)].filter(Boolean).join(', ')}</p>
+      <p class="hs-where muted"><Icon of={iconOf(d)} size={18} />{[d.room, d.home, statusOf(d, s)].filter(Boolean).join(', ')}</p>
       {s && !s.online && <p class="notice">This is switched off at the wall or has lost its Wi-Fi, so it cannot be controlled.</p>}
       {readOnly(d) && <p class="notice">Locks can be looked at here but not worked. Use the Smart Life app for that.</p>}
       {d.controls?.length === 0 && <p class="notice">This device does not say what it can do, so it can only be worked from the Smart Life app.</p>}
@@ -160,16 +179,10 @@ const SceneEditor = ({ row, close }: { row: SceneRow | null; close: () => void }
   );
 };
 
-const lightsOff = (list: readonly Device[], where: string) => {
-  const on = list.filter(d => { const s = live.peek().get(d.device); return isLight(d) && !!s?.online && isOn(d, s.values); });
-  if (on.length) void controlMany(on.map(d => ({ d, values: allSwitches(d, false) })), `${where} lights are off`);
-};
-
 const Page = () => {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ row: SceneRow | null } | null>(null);
   const [setup, setSetup] = useState(false);
-  const [room, setRoom] = useState('');
   const l = link(), isDemo = demo.value, reach = canReach(), focus = route.value.focus;
   useEffect(() => {
     void refresh();
@@ -184,10 +197,8 @@ const Page = () => {
     if (d) { if (demo.peek()) stopDemo(); setOpen(d.data.device); }
   }, [focus]);
 
-  const all = devices(), shown = all.filter(d => !d.hidden), hidden = all.filter(d => d.hidden), rooms = byRoom(shown), states = live.value;
-  const at = rooms.some(r => r.name === room) ? room : '';
-  const on = (list: readonly Device[]) => list.filter(d => { const s = states.get(d.device); return isLight(d) && !!s?.online && isOn(d, s.values); }).length;
-  const lit = on(shown);
+  const all = devices(), shown = all.filter(d => !d.hidden), hidden = all.filter(d => d.hidden), rooms = byRoom(shown);
+  const lit = lightsOn(shown).length, lamps = shown.filter(isLight).length;
   const connected = l.tuya || isDemo;
   const sceneMenu = (s: SceneRow): MenuItem[] => [{ label: 'Edit', run: () => setEdit({ row: s }) }, { label: 'Delete', danger: true, run: () => { removeScene(s.id); if (!isDemo) toastDeleted(s.data.name, s.id); } }];
   const menu = (d: Device): MenuItem[] => [
@@ -203,6 +214,7 @@ const Page = () => {
         {l.tuya && !isDemo && <button type="button" class="btn" disabled={loading.value || !reach} onClick={() => void refresh({ force: true })}>{loading.value ? 'Refreshing' : 'Refresh'}</button>}
         <button type="button" class="btn" onClick={() => setSetup(true)}><Icon of="gear" size={14} />Connections</button>
       </PageHead>
+      {connected && lamps > 0 && live.value.size > 0 && <p class="hs-sum">{lit ? `${lit} ${lit === 1 ? 'light' : 'lights'} on` : 'Every light is off'}</p>}
       {isDemo && <div class="notice hs-bar"><span>This is a pretend house to try out. Nothing here is real or saved.</span><button type="button" class="btn" onClick={() => { setOpen(null); stopDemo(); }}>Close the example</button></div>}
       {!isDemo && l.tuya && !reach && <p class="notice">{syncAvailable ? SAY.offline : SAY['signed-out']} This is the last list of devices.</p>}
       {!isDemo && l.tuya && reach && problem.value && <div class="notice hs-bar" role="alert"><span>{SAY[problem.value]}</span>{problem.value === 'key' && <button type="button" class="btn primary" onClick={() => setSetup(true)}>Enter a new key</button>}</div>}
@@ -227,18 +239,9 @@ const Page = () => {
         </section>
       )}
 
-      {connected && rooms.length > 1 && (
-        <div class="chips" role="group" aria-label="Room">
-          <button type="button" class="chip" aria-pressed={!at} onClick={() => setRoom('')}>All rooms</button>
-          {rooms.map(r => <button type="button" class="chip" key={r.name} aria-pressed={at === r.name} onClick={() => setRoom(r.name)}>{r.name}</button>)}
-        </div>
+      {connected && rooms.length > 0 && (
+        <div class={`hs-rooms ${rooms.length === 1 ? 'one' : ''}`}>{rooms.map(r => <RoomView key={r.name} name={r.name} list={r.list} open={setOpen} menu={(e, d) => openMenu(e, menu(d), d.name)} />)}</div>
       )}
-      {connected && rooms.filter(r => !at || r.name === at).map(r => (
-        <section class="hs-room" key={r.name}>
-          <header><h2>{r.name}</h2>{on(r.list) > 0 && <button type="button" class="link" aria-label={`Turn off the lights in ${r.name}`} onClick={() => lightsOff(r.list, r.name)}>Lights off</button>}</header>
-          <ul>{r.list.map(d => <Tile key={d.device} d={d} s={states.get(d.device)} open={() => setOpen(d.device)} menu={e => openMenu(e, menu(d), d.name)} />)}</ul>
-        </section>
-      ))}
       {l.tuya && !isDemo && !all.length && !loading.value && !problem.value && <Empty title="No devices found"><p>Your Smart Life account answered, but it has no devices in it.</p></Empty>}
       {connected && !all.length && loading.value && <p class="muted">Looking for your devices.</p>}
       {connected && hidden.length > 0 && (
@@ -261,11 +264,8 @@ const Widget = () => {
   if (!ready) return null;
   return (
     <section class="card hs-widget"><h2><button type="button" onClick={() => go('house')}>Smart home</button></h2>
-      <ul class="lines">{stars.map(d => {
-        const s = live.value.get(d.device), on = !!s?.online && isOn(d, s.values);
-        return <li class="line" key={d.device}><Icon of={iconOf(d)} /><span>{d.name}<small>{problem.value && !s ? 'No answer' : statusOf(d, s)}</small></span>
-          {switchesOf(d).length === 1 && <div class={`hs-tile ${on ? 'on' : ''}`}><button type="button" class="hs-power" role="switch" aria-checked={on} aria-label={d.name} disabled={!s?.online} onClick={() => void send(d, allSwitches(d, !on))}><Icon of={POWER} size={16} /></button></div>}{switchesOf(d).length > 1 && <Sockets d={d} s={s} />}</li>;
-      })}</ul>
+      <ul>{stars.map(d => <Row key={d.device} d={d} s={live.value.get(d.device)} open={() => go('house', recordId(d.device))} />)}</ul>
+      {problem.value && <small>{SAY[problem.value]}</small>}
     </section>
   );
 };

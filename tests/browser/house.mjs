@@ -82,7 +82,7 @@ try {
     await h.asElement().click();
     await wait(120);
   };
-  const status = name => page.$$eval('.hs-tile .hs-name', (l, n) => l.find(e => e.querySelector('b').textContent === n)?.querySelector('small').textContent, name);
+  const status = name => page.$$eval('.hs-dev .hs-name', (l, n) => l.find(e => e.querySelector('b').textContent === n)?.querySelector('small').textContent, name);
   const toastText = () => page.$$eval('.toast', l => l.map(e => e.textContent).join(' '));
   const wide = () => page.evaluate(() => { const m = document.querySelector('main'); return m.scrollWidth > m.clientWidth; });
 
@@ -107,6 +107,7 @@ try {
   await click('Edit');
   await shot('house-scene');
   await click('Cancel');
+  await page.evaluate(() => document.querySelector('.hs-room').scrollIntoView());
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await wait(200);
   assert(!(await wide()), 'nothing runs off the side of a phone');
