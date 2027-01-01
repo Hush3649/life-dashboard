@@ -1,113 +1,22 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { brief, hoursOn, isShift } from '../briefing/data';
-import { addDays, daysBetween, fmtLong, fmtShort, fmtWeekday, now, relative, relativeIn, tick, toDay, today, type Day } from '../core/dates';
-import { byDay, datesBetween, type FeedItem } from '../core/feed';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { fmtLong, now, tick, today } from '../core/dates';
 import { Icon } from '../core/icons';
-import { byOrder } from '../core/order';
 import { motionReduced } from '../core/theme';
-import { startOf, upcoming as countdownsAhead } from '../pages/countdowns/data';
-import { typeOf } from '../pages/calendar/types';
-import { toBuy } from '../pages/shopping/data';
-import { openTodos } from '../pages/todo/data';
+import { creatureName } from '../creature/state';
 import { Sky, WeatherIcon } from '../weather/art';
 import { clockIn, current, describe, hoursFrom, outlook, phase, upcoming, useForecast } from '../weather/data';
 import { moveHighlight } from './arrows';
-import { apps, inBox, openApp, type BoxApp } from './box';
-import { Cat } from './Cat';
-import { connect, link } from './link';
-import { Tiles } from './tiles';
+import { apps, autostart, dock, inBox, info, openApp, pin, unpin, type BoxApp } from './box';
+import { CardBody, deg, has } from './cards';
+import { askCat, Cat, MEALS, NAP, PLAY, STROKE } from './Cat';
+import { add, allowed, cardInfo, CARDS, drop, grow, isDim, LEVELS, move, pack, resize, SIZE_IDS, SIZES, viewFor, viewPicture, VIEWS, type Layout } from './layout';
+import { arrange, connect, layout, link } from './link';
+import './board.css';
 
-const TURN = 30_000;
-const deg = (n: number) => `${Math.round(n) || 0}°`;
+const TURN = 30_000, HOLD = 550, AWAKE = 60_000;
 const clock = (t: number) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(t);
 const keep = { get: (k: string) => localStorage.getItem(`tv-${k}`) === '1', set: (k: string, v: boolean) => localStorage.setItem(`tv-${k}`, v ? '1' : '0') };
-/** The first few, and how many did not fit. */
-const Some = <T,>({ of, max, each, none }: { of: readonly T[]; max: number; each: (x: T) => ComponentChildren; none: string }) => {
-  const fits = of.length > max ? max - 1 : max;
-  return of.length ? <ul>{of.slice(0, fits).map(each)}{of.length > fits && <li class="tv-more">and {of.length - fits} more</li>}</ul> : <p class="tv-none">{none}</p>;
-};
-const COLOUR: Record<string, string> = { event: 'yellow', google: 'blue', exercise: 'green', countdown: 'pink', task: 'purple' };
-const colour = (i: FeedItem) => `var(--${COLOUR[typeOf(i)] ?? 'grey'})`;
-/** Shifts first, and what is already done last. */
-const byWeight = (a: FeedItem, b: FeedItem) => +isShift(b) - +isShift(a) || +!!a.done - +!!b.done;
-/** Shifts keep one colour everywhere, also when they come from a calendar. */
-const tint = (i: FeedItem) => (isShift(i) ? 'var(--blue)' : colour(i));
-const key = (i: FeedItem) => `${i.page.id}${i.id}${i.day}${i.time ?? ''}`;
-const Row = ({ i, t }: { i: FeedItem; t: Day }) => {
-  const when = i.time || i.endTime ? hoursOn(i, t) : '';
-  return <li class={i.done ? 'done' : ''} style={{ '--tint': tint(i) }}><i /><span>{i.title}</span>{when && <small>{when}</small>}</li>;
-};
-
-/** Something with a time, as two moments in milliseconds. Only what has an end is a stretch; the rest is a point. */
-const span = (i: FeedItem) => { const from = startOf(i.day, i.time ?? null), to = i.endTime ? startOf(i.endDay ?? i.day, i.endTime) : from; return { from, to: Math.max(from, to) }; };
-const inWords = (ms: number) => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
-/** What is on now, or what comes next, with how long is left. */
-const Hero = ({ list, t, calendar }: { list: FeedItem[]; t: Day; calendar: boolean }) => {
-  const at = now.value, timed = list.filter(i => i.time && !i.done);
-  const on = timed.filter(i => { const s = span(i); return s.from <= at && s.to > at; }).sort((a, b) => span(a).to - span(b).to)[0];
-  const next = timed.filter(i => span(i).from > at).sort((a, b) => span(a).from - span(b).from)[0], main = on ?? next;
-  if (!main) return calendar ? <section class="card tv-hero"><div><small>Next</small><b>Nothing with a time</b><span>The next two days are clear</span></div></section> : null;
-  const s = span(main), done = on ? (at - s.from) / (s.to - s.from) : 0;
-  return <section class="card tv-hero" style={{ '--tint': tint(main) }}>
-    <div><small>{on ? 'Now' : 'Next'}</small><b>{main.title}</b><span>{main.day !== t && !on && `${relative(main.day, t)}, `}{hoursOn(main, on ? t : main.day)}</span></div>
-    <p>{on ? 'Ends in' : 'Starts in'}<b>{inWords((on ? s.to : s.from) - at)}</b></p>
-    {on && <span class="progress"><i style={{ width: `${done * 100}%` }} /></span>}
-    {on && next && <em>Then {next.title}, {next.day !== t && `${relativeIn(next.day, t)} at `}{next.time}</em>}
-  </section>;
-};
-/** The day from midnight to midnight, with a line where it is now. */
-const Line = ({ list, t }: { list: FeedItem[]; t: Day }) => {
-  const from = startOf(t, null), to = startOf(addDays(t, 1), null), at = (ms: number) => Math.max(0, Math.min(100, ((ms - from) / (to - from)) * 100));
-  const timed = list.filter(i => i.time).map(i => ({ i, s: span(i) })).filter(x => x.s.to >= from && x.s.from < to);
-  return <div class="tv-line" aria-hidden="true">
-    {timed.map(({ i, s }) => <i key={key(i)} style={{ left: `${at(s.from)}%`, width: `${Math.max(.8, at(s.to) - at(s.from))}%`, '--tint': tint(i) }} />)}
-    <b style={{ left: `${at(now.value)}%` }} />{[6, 12, 18].map(h => <small key={h} style={{ left: `${(h / 24) * 100}%` }}>{String(h).padStart(2, '0')}</small>)}
-  </div>;
-};
-const Now = ({ parts }: { parts: string[] }) => {
-  const t = today.value, b = brief(t), tomorrow = addDays(t, 1), all = datesBetween(addDays(t, -62), tomorrow);
-  const on = (d: Day) => all.filter(i => i.day <= d && (i.endDay ?? i.day) >= d).sort(byWeight);
-  const calendar = parts.includes('calendar'), dated = ['calendar', 'fitness', 'todo', 'countdowns', 'home'].some(p => parts.includes(p)), tiles = <Tiles />;
-  return <div class="tv-now">
-    {dated && <div class="tv-day">
-      <Hero list={all} t={t} calendar={calendar} />
-      <section class="card tv-two"><div><h2>Today{calendar && !b.shifts.length && b.nextShift && <small>Day off. Next shift {relativeIn(b.nextShift.day, t)}{b.nextShift.time && ` at ${b.nextShift.time}`}</small>}</h2><Some of={on(t)} max={5} each={i => <Row key={key(i)} i={i} t={t} />} none="Nothing planned. Enjoy it." /></div>
-        {calendar && <Line list={all} t={t} />}
-        <div class="tv-next"><h2>Tomorrow</h2><Some of={on(tomorrow)} max={3} each={i => <Row key={key(i)} i={i} t={tomorrow} />} none="Nothing planned" /></div></section>
-    </div>}
-    {tiles}
-  </div>;
-};
-const Week = () => {
-  const t = today.value, last = addDays(t, 6), on = byDay(datesBetween(addDays(t, -62), last), t, last);
-  const { place, forecast: f } = useForecast(), sky = new Map((f ? upcoming(f, now.value, place.zone) : []).map(d => [d.day, d]));
-  return <section class="card tv-week"><ol>{Array.from({ length: 7 }, (_, n) => addDays(t, n)).map(d => {
-    const list = [...(on.get(d) ?? [])].sort(byWeight), w = sky.get(d), few = list.slice(0, 2);
-    return <li key={d} class={d === t ? 'now' : ''}><div><b>{d === t ? 'Today' : fmtWeekday(d)}</b><small>{fmtShort(d)}</small></div>
-      <p>{few.map(i => <span key={key(i)} class={i.done ? 'done' : isShift(i) ? 'shift' : ''} style={{ '--tint': tint(i) }}>{i.time && i.day === d && <small>{i.time}</small>}{i.title}</span>)}{list.length > few.length && <em>+{list.length - few.length}</em>}</p>
-      {w && <aside><WeatherIcon sort={describe(w.code).sort} day />{deg(w.high)}</aside>}</li>;
-  })}</ol></section>;
-};
-const Lists = ({ parts }: { parts: string[] }) => {
-  const at = now.value, t = today.value, late = (due: Day | null) => !!due && due <= t;
-  const tasks = [...openTodos()].sort((a, b) => +late(b.data.due) - +late(a.data.due) || +!!b.data.starred - +!!a.data.starred || byOrder(a, b));
-  return <div class="tv-lists">
-    {parts.includes('todo') && <section class="card"><h2><Icon of="todo" />To do</h2><Some of={tasks} max={7} none="All done" each={r => <li key={r.id} style={{ '--tint': 'var(--purple)' }}><i /><div><span>{r.data.text}</span>{r.data.due && <small class={late(r.data.due) ? 'late' : ''}>{r.data.due === t ? 'Today' : fmtShort(r.data.due)}</small>}</div></li>} /></section>}
-    {parts.includes('shopping') && <section class="card"><h2><Icon of="shopping-basket" />Shopping</h2><Some of={toBuy()} max={9} none="Nothing to buy" each={r => <li key={r.id} style={{ '--tint': 'var(--green)' }}><i /><span>{r.data.text}</span></li>} /></section>}
-    {parts.includes('countdowns') && <section class="card tv-count"><h2><Icon of="hourglass" />Countdowns</h2><Some of={countdownsAhead(at)} max={6} none="Nothing to count down to" each={({ r, s }) => {
-      const n = daysBetween(toDay(new Date(at)), s.day);
-      return <li key={r.id}><b>{s.here ? 'Now' : n <= 0 ? 'Today' : n}{!s.here && n > 0 && <small>{n === 1 ? 'day' : 'days'}</small>}</b><span>{r.data.title}</span></li>;
-    }} /></section>}
-  </div>;
-};
-const AppButton = ({ a }: { a: BoxApp }) => <button type="button" class={`tv-app ${a.wide ? 'wide' : ''}`} aria-label={a.name} onClick={() => openApp(a)}>{a.picture ? <img src={a.picture} alt="" /> : <span>{a.name}</span>}{!a.wide && a.picture && <span>{a.name}</span>}</button>;
-const Apps = () => <section class="tv-apps" aria-label="Apps">{apps.value.map(a => <AppButton key={a.id} a={a} />)}</section>;
-const VIEWS = [
-  { id: 'now', name: 'Now', needs: null, of: Now },
-  { id: 'week', name: 'Week', needs: ['calendar', 'fitness'], of: Week },
-  { id: 'lists', name: 'Lists', needs: ['todo', 'shopping', 'countdowns'], of: Lists },
-];
 
 const Seconds = () => {
   const [s, setS] = useState(new Date().getSeconds());
@@ -132,40 +41,137 @@ const Full = () => {
   useEffect(() => { const f = () => setCan(document.fullscreenEnabled && !document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
   return can ? <button type="button" class="tv-icon" aria-label="Full screen" onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}><Icon of="maximize" /></button> : null;
 };
+/* ---------- Apps ---------- */
+/** Press to open; keep pressing, with OK on the remote or a pointer, for its place in the quick launch. */
+const AppButton = ({ a, held }: { a: BoxApp; held: (a: BoxApp) => void }) => {
+  const wait = useRef(0), done = useRef(false);
+  const start = () => { done.current = false; clearTimeout(wait.current); wait.current = window.setTimeout(() => { done.current = true; held(a); }, HOLD); }, stop = () => clearTimeout(wait.current);
+  useEffect(() => stop, []);
+  return <button type="button" class={`tv-app ${a.wide ? 'wide' : ''}`} aria-label={a.name}
+    onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onContextMenu={e => e.preventDefault()} onClick={() => { stop(); if (!done.current) openApp(a); done.current = false; }}
+    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) start(); }} onKeyUp={e => { if (e.key !== 'Enter') return; stop(); if (!done.current) openApp(a); done.current = true; }}>
+    {a.picture ? <img src={a.picture} alt="" draggable={false} /> : <span>{a.name}</span>}{!a.wide && a.picture && <span>{a.name}</span>}</button>;
+};
+
+/* ---------- Boxes that open over the screen ---------- */
+type Open = { at: 'cat' | 'add' | 'view' | 'dim' | 'update' } | { at: 'app'; app: BoxApp };
+const Sheet = ({ title, note, close, children }: { title: string; note?: string; close: () => void; children: ComponentChildren }) => {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => { const was = document.activeElement as HTMLElement | null; el.current!.querySelector<HTMLElement>('button')?.focus(); return () => { if (was?.isConnected) was.focus(); }; }, []);
+  return <div class="tv-sheet" ref={el} role="dialog" aria-label={title} onClick={e => { if (e.target === e.currentTarget) close(); }}><section><h2>{title}</h2>{note && <p>{note}</p>}{children}<footer><button type="button" onClick={close}>Close</button></footer></section></div>;
+};
+const CatSheet = ({ close }: { close: () => void }) => {
+  const ask = (a: Parameters<typeof askCat>[0]) => <button type="button" key={a.id} onClick={() => { close(); askCat(a); }}>{a.label}</button>;
+  return <Sheet title={creatureName() || 'Your cat'} close={close}><h3>Feed</h3><div>{MEALS.map(ask)}</div><h3>Play</h3><div>{PLAY.map(ask)}</div><h3>Rest</h3><div>{[STROKE, NAP].map(ask)}</div></Sheet>;
+};
+const AppSheet = ({ app, close }: { app: BoxApp; close: () => void }) => {
+  const row = dock(), at = row.findIndex(a => a.id === app.id);
+  return <Sheet title={app.name} note={at < 0 ? 'Choose its place in the quick launch.' : 'Choose a new place for it. The two apps change places.'} close={close}>
+    <div class="tv-places">{Array.from({ length: Math.min(6, row.length + (at < 0 ? 1 : 0)) }, (_, i) => <button type="button" key={i} aria-pressed={i === at} aria-label={`Place ${i + 1}${row[i] ? `, now ${row[i].name}` : ''}`} onClick={() => { pin(app.id, i); close(); }}>{row[i]?.picture ? <img src={row[i].picture} alt="" /> : null}<b>{i + 1}</b><span>{row[i]?.name ?? 'Empty'}</span></button>)}</div>
+    <div><button type="button" onClick={() => { close(); openApp(app); }}>Open</button>{at >= 0 && <button type="button" onClick={() => { unpin(app.id); close(); }}>Take out of quick launch</button>}</div></Sheet>;
+};
+const ViewSheet = ({ l, close }: { l: Layout; close: () => void }) => <Sheet title="Background" close={close}><div class="tv-views">
+  {[{ id: 'auto', name: 'Follow the weather' }, ...VIEWS, { id: '', name: 'No picture' }].map(v => <button type="button" key={v.id} aria-pressed={l.view === v.id} onClick={() => arrange({ ...l, view: v.id })}>{v.id === 'auto' ? <i class="tv-mix">{['dawn', 'arthur', 'dusk', 'snow'].map(x => <img key={x} src={viewPicture(x, true)} alt="" />)}</i> : v.id ? <img src={viewPicture(v.id, true)} alt="" /> : <i />}<span>{v.name}</span></button>)}</div></Sheet>;
+const AddSheet = ({ l, parts, close, added }: { l: Layout; parts: string[]; close: () => void; added: (id: string) => void }) => {
+  const rest = CARDS.filter(c => !l.cards.some(x => x.id === c.id));
+  return <Sheet title="Add a card" note={rest.length ? undefined : 'Every card is on the screen already.'} close={close}><div>{rest.map(c => { const ok = allowed(c.id, parts); return <button type="button" key={c.id} disabled={!ok} onClick={() => { arrange(add(l, c.id)); close(); added(c.id); }}><Icon of={c.icon} />{c.name}{!ok && <small>Allow it in Settings</small>}</button>; })}</div></Sheet>;
+};
+const shift = (t: string, by: number) => { const m = (+t.slice(0, 2) * 60 + +t.slice(3) + by + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const DimSheet = ({ l, close }: { l: Layout; close: () => void }) => {
+  const d = l.dim, set = (x: Partial<Layout['dim']>) => arrange({ ...l, dim: { ...d, ...x } });
+  const time = (k: 'from' | 'to', name: string) => <div class="tv-time"><span>{name}</span><button type="button" aria-label={`${name} earlier`} onClick={() => set({ [k]: shift(d[k], -30) })}>−</button><b>{d[k]}</b><button type="button" aria-label={`${name} later`} onClick={() => set({ [k]: shift(d[k], 30) })}>+</button></div>;
+  return <Sheet title="Dim at night" note="Any button on the remote brings the light back for a minute." close={close}><div><button type="button" aria-pressed={d.on} onClick={() => set({ on: !d.on })}>{d.on ? 'On' : 'Off'}</button></div>
+    {d.on && <>{time('from', 'From')}{time('to', 'Until')}<div>{LEVELS.map(v => <button type="button" key={v.value} aria-pressed={d.level === v.value} onClick={() => set({ level: v.value })}>{v.name}</button>)}</div></>}</Sheet>;
+};
+
+/* ---------- The board ---------- */
 const On = ({ parts, got }: { parts: string[]; got: number }) => {
-  const views = VIEWS.filter(v => !v.needs || v.needs.some(n => parts.includes(n)));
-  const [n, setN] = useState(0), [held, setHeld] = useState(keep.get('held')), [hidden, setHidden] = useState(keep.get('hidden')), [all, setAll] = useState(false), [pressed, setPressed] = useState(0);
-  const view = views[n % views.length], old = now.value - got > 10 * 6e4, some = apps.value, row = some.slice(0, 6), turning = !held && !hidden && !all && views.length > 1;
-  const hold = (v: boolean) => { keep.set('held', v); setHeld(v); }, hide = (v: boolean) => { keep.set('hidden', v); setHidden(v); setAll(false); };
+  const l = layout.value, { unit, rows, most } = SIZES[l.size], at = now.value, old = at - got > 10 * 6e4, { forecast: f } = useForecast();
+  const [n, setN] = useState(0), [held, setHeld] = useState(keep.get('held')), [hidden, setHidden] = useState(keep.get('hidden')), [pressed, setPressed] = useState(0);
+  const [mode, setMode] = useState<'board' | 'apps' | 'arrange'>('board'), [picked, setPicked] = useState<string | null>(null), [open, setOpen] = useState<Open | null>(null), [woken, setWoken] = useState(0);
+  const editing = mode === 'arrange', spots = pack(l.cards.filter(c => allowed(c.id, parts) && (editing || has(c.id))), l.cols, rows), pages = Math.max(1, ...spots.map(s => s.page + 1)), page = n % pages;
+  const turning = !held && !hidden && mode === 'board' && !open && pages > 1, stay = page ? TURN : TURN * 2, row = dock(), box = info();
+  const hold = (v: boolean) => { keep.set('held', v); setHeld(v); }, hide = (v: boolean) => { keep.set('hidden', v); setHidden(v); setMode('board'); };
+  const go = (m: typeof mode) => { setMode(m); setPicked(null); }, to = (p: number) => { if (mode === 'apps') go('board'); setN(p); };
   // The first page has the most on it, so it stays longest. Anything pressed on the remote starts the wait again.
-  const stay = view.id === 'now' ? TURN * 2 : TURN;
-  useEffect(() => { if (!turning) return; const t = setTimeout(() => setN(n + 1), stay); return () => clearTimeout(t); }, [n, turning, stay, pressed]);
+  useEffect(() => { if (!turning) return; const t = setTimeout(() => setN(page + 1), stay); return () => clearTimeout(t); }, [page, turning, stay, pressed]);
+  // A card that is being moved takes the page with it.
+  const mine = picked ? spots.find(s => s.id === picked) : undefined;
+  useEffect(() => { if (mine && mine.page !== page) setN(mine.page); }, [mine?.page]);
+  /** Closes the topmost thing that is open. False when there is nothing. */
+  const back = useRef<() => boolean>(() => false);
+  back.current = () => { if (open) setOpen(null); else if (picked) { const id = picked; setPicked(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card=${id}] .tv-pick`)?.focus()); } else if (mode !== 'board') go('board'); else return false; return true; };
+  const play = useRef(() => {});
+  play.current = () => hold(!held);
   // Silk moves a pointer and passes on only Play/Pause. The app, and other televisions, send the arrows as keys.
   useEffect(() => {
+    const seen = () => { setPressed(x => x + 1); setWoken(Date.now()); };
     const press = (e: KeyboardEvent) => {
-      setPressed(x => x + 1);
-      if (e.key === 'MediaPlayPause' || e.keyCode === 179) hold(!held);
+      seen();
+      if (e.key === 'MediaPlayPause' || e.keyCode === 179) play.current();
+      else if (e.key === 'Escape') { if (!back.current()) return; }
+      else if (e.key === 'Enter' && e.repeat) { /* still held from before: not a new press */ }
       else if (!moveHighlight(e.key)) return;
       e.preventDefault();
     };
-    addEventListener('keydown', press);
+    addEventListener('keydown', press, true);
+    addEventListener('pointerdown', seen, true);
     // The app asks this first when Back is pressed. False means there is nothing to close here.
-    (window as any).lifeBack = () => { if (all) setAll(false); return all; };
-    return () => { removeEventListener('keydown', press); delete (window as any).lifeBack; };
-  }, [held, all]);
-  useEffect(() => { if (all) document.querySelector<HTMLElement>('.tv-apps .tv-app')?.focus(); }, [all]);
-  return <div class={`tv-room ${hidden ? 'hidden' : ''}`}>
-    <div class={`tv-side ${row.length && !hidden ? 'docked' : ''}`}><Clock big={hidden} />{row.length > 0 && !hidden && <section class="tv-dock" aria-label="Your apps">{row.map(a => <AppButton key={a.id} a={a} />)}</section>}</div>
-    {!hidden && <main key={all ? 'apps' : view.id} class="tv-view" aria-label={all ? 'Apps' : view.name}>{all ? <Apps /> : <view.of parts={parts} />}</main>}
-    <nav>
+    (window as any).lifeBack = () => back.current();
+    return () => { removeEventListener('keydown', press, true); removeEventListener('pointerdown', seen, true); delete (window as any).lifeBack; };
+  }, []);
+  useEffect(() => { document.querySelector<HTMLElement>(mode === 'apps' ? '.tv-apps .tv-app' : editing ? '.tv-pick' : 'nav [aria-pressed=true]')?.focus({ preventScroll: true }); }, [mode]);
+  useEffect(() => { if (picked) document.querySelector<HTMLElement>('nav button')?.focus(); }, [picked]);
+
+  const is = f && current(f, at), hour = new Date(at).getHours(), day = Math.floor(at / 864e5), dark = isDim(l.dim, hour * 60 + new Date(at).getMinutes()) && at - woken > AWAKE && !open && !editing;
+  const view = viewFor(l.view, is ? describe(is.code, is.day).sort : null, f ? phase(f, at) : hour > 7 && hour < 17 ? 'day' : 'night', day);
+  const change = (x: Layout) => arrange(x), app = (a: BoxApp) => setOpen({ at: 'app', app: a });
+  /** Past the next card that is on the screen, so that each press does something. */
+  const step = (by: number) => { const shown = l.cards.filter(c => spots.some(s => s.id === c.id)), next = shown[shown.findIndex(c => c.id === picked) + by]; if (next) change(move(l, picked!, l.cards.indexOf(next) - l.cards.findIndex(c => c.id === picked))); };
+  const size = mine && { w: Math.min(l.cards.find(c => c.id === mine.id)!.w, l.cols), h: Math.min(l.cards.find(c => c.id === mine.id)!.h, rows) };
+  return <div class={`tv-room ${hidden ? 'hidden' : ''} ${view ? 'viewed' : ''} ${editing ? 'editing' : ''}`} style={{ '--u': `${unit}rem` }}>
+    {view && <div key={view} class="tv-back" style={{ backgroundImage: `url(${viewPicture(view)})` }} />}
+    <div class={`tv-side ${row.length && !hidden ? 'docked' : ''}`}><Clock big={hidden} />{row.length > 0 && !hidden && <section class="tv-dock" aria-label="Quick launch">{row.map(a => <AppButton key={a.id} a={a} held={app} />)}</section>}</div>
+    {!hidden && <main class="tv-view" aria-label={mode === 'apps' ? 'Apps' : `Page ${page + 1}`}>{mode === 'apps' ? <section class="tv-apps" aria-label="All apps">{apps.value.map(a => <AppButton key={a.id} a={a} held={app} />)}</section>
+      : <div key={page} class="tv-board" style={{ gridTemplateColumns: `repeat(${l.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>{spots.filter(s => s.page === page).map(s => { const c = cardInfo(s.id); return (
+        <section key={s.id} data-card={s.id} class={`card tv-tile ${picked === s.id ? 'picked' : ''}`} style={{ '--tint': `var(--${c.tint})`, gridArea: `${s.y + 1} / ${s.x + 1} / span ${s.h} / span ${s.w}` }}>
+          {s.id !== 'next' && s.id !== 'photo' && <h2><Icon of={c.icon} />{s.id === 'cat' ? creatureName() || c.name : c.name}</h2>}
+          {has(s.id) ? <CardBody id={s.id} w={s.w} h={s.h} size={l.size} view={s.id === 'photo' ? VIEWS[Math.floor(at / 6e5) % VIEWS.length].id : view} /> : <p class="tv-none">Nothing to show yet. It stays hidden until there is.</p>}
+          {editing ? <button type="button" class="tv-pick" aria-label={`Change ${c.name}`} onClick={() => setPicked(s.id)} /> : s.id === 'cat' && <button type="button" class="tv-pick" aria-label="Feed or play" onClick={() => setOpen({ at: 'cat' })} />}
+        </section>); })}{!spots.length && <p class="tv-none">There is nothing on the screen yet. Press the arrange button to add cards.</p>}</div>}</main>}
+    <nav>{mine && size ? <>
+      <span class="tv-gap plain">{cardInfo(mine.id).name}</span>
+      <button type="button" onClick={() => step(-1)}><Icon of="left" />Earlier</button><button type="button" onClick={() => step(1)}>Later<Icon of="right" /></button>
+      <button type="button" disabled={size.w >= l.cols} onClick={() => change(grow(l, mine.id, 1, 0))}>Wider</button><button type="button" disabled={size.w < 2} onClick={() => change(grow(l, mine.id, -1, 0))}>Narrower</button>
+      <button type="button" disabled={size.h >= rows} onClick={() => change(grow(l, mine.id, 0, 1))}>Taller</button><button type="button" disabled={size.h < 2} onClick={() => change(grow(l, mine.id, 0, -1))}>Shorter</button>
+      <button type="button" onClick={() => { change(drop(l, mine.id)); setPicked(null); }}>Take off</button><button type="button" class="tv-go" onClick={() => back.current()}>Done</button>
+    </> : editing ? <>
+      <span class="tv-gap plain">Press a card</span>
+      {pages > 1 && Array.from({ length: pages }, (_, p) => <button type="button" key={p} class="tv-icon" aria-label={`Page ${p + 1}`} aria-pressed={p === page} onClick={() => to(p)}>{p + 1}</button>)}
+      <button type="button" onClick={() => setOpen({ at: 'add' })}>Add</button>
+      <button type="button" onClick={() => change(resize(l, SIZE_IDS[(SIZE_IDS.indexOf(l.size) + 1) % SIZE_IDS.length]))}>{SIZES[l.size].name}</button>
+      <button type="button" onClick={() => change({ ...l, cols: l.cols >= most ? 1 : l.cols + 1 })}>{l.cols} {l.cols === 1 ? 'column' : 'columns'}</button>
+      <button type="button" onClick={() => setOpen({ at: 'view' })}>Background</button><button type="button" onClick={() => setOpen({ at: 'dim' })}>Dimming</button>
+      {box && <button type="button" onClick={() => { if (box.version < 2) setOpen({ at: 'update' }); else { autostart(!box.auto); setPressed(x => x + 1); } }}>{box.version < 2 ? 'Update app' : `Start-up: ${box.auto ? 'on' : 'off'}`}</button>}
+      <button type="button" class="tv-go" onClick={() => go('board')}>Done</button>
+    </> : <>
       <span class="tv-gap">{old && `Not connected. From ${clock(got)}.`}</span>
-      {!hidden && views.map(v => <button type="button" key={v.id} aria-pressed={!all && v === view} onClick={() => { setAll(false); setN(views.indexOf(v)); }}>{v.name}{v === view && turning && !motionReduced() && <i key={`${n}-${pressed}`} style={{ animationDuration: `${stay}ms` }} />}</button>)}
-      {!hidden && some.length > 0 && <button type="button" aria-pressed={all} onClick={() => setAll(!all)}>All apps</button>}
-      {!hidden && views.length > 1 && <button type="button" class="tv-icon" aria-label={held ? 'Turn pages' : 'Stay on this page'} onClick={() => hold(!held)}><Icon of={held ? '<path d="M6 4.5v15l13-7.5z"/>' : '<path d="M8 5v14"/><path d="M16 5v14"/>'} /></button>}
+      {!hidden && pages > 1 && Array.from({ length: pages }, (_, p) => <button type="button" key={p} class="tv-icon" aria-label={`Page ${p + 1}`} aria-pressed={mode === 'board' && p === page} onClick={() => to(p)}>{p + 1}{p === page && turning && !motionReduced() && <i key={`${page}-${pressed}`} style={{ animationDuration: `${stay}ms` }} />}</button>)}
+      {!hidden && pages > 1 && <button type="button" class="tv-icon" aria-label={held ? 'Turn pages' : 'Stay on this page'} onClick={() => hold(!held)}><Icon of={held ? '<path d="M6 4.5v15l13-7.5z"/>' : '<path d="M8 5v14"/><path d="M16 5v14"/>'} /></button>}
+      {!hidden && apps.value.length > 0 && <button type="button" aria-pressed={mode === 'apps'} onClick={() => go(mode === 'apps' ? 'board' : 'apps')}>All apps</button>}
+      <button type="button" class="tv-icon" aria-label="Feed or play with the cat" onClick={() => setOpen({ at: 'cat' })}><Icon of="paw-print" /></button>
+      {!hidden && <button type="button" onClick={() => go('arrange')}><Icon of="layout-grid" />Arrange</button>}
       {!inBox && <Full />}
       <button type="button" onClick={() => hide(!hidden)}><Icon of="eye" />{hidden ? 'Show' : 'Hide'}</button>
-    </nav>
+    </>}</nav>
     <Cat />
+    {open?.at === 'cat' && <CatSheet close={() => setOpen(null)} />}
+    {open?.at === 'app' && <AppSheet app={open.app} close={() => setOpen(null)} />}
+    {open?.at === 'view' && <ViewSheet l={l} close={() => setOpen(null)} />}
+    {open?.at === 'dim' && <DimSheet l={l} close={() => setOpen(null)} />}
+    {open?.at === 'add' && <AddSheet l={l} parts={parts} close={() => setOpen(null)} added={id => { setN(0); setPicked(id); }} />}
+    {open?.at === 'update' && <Sheet title="A newer app is ready" note="It can open by itself when the Fire Stick starts. In Downloader, enter the same address as before and choose Update. Nothing else changes." close={() => setOpen(null)}>{null}</Sheet>}
+    {dark && <div class="tv-dim" style={{ opacity: l.dim.level }} />}
   </div>;
 };
 const Join = ({ code }: { code: string }) => <div class="tv-join">

@@ -13,7 +13,7 @@ export const reach = (a: Spot, b: Spot, [x, y]: [number, number]): number | null
 export const moveHighlight = (key: string): boolean => {
   const way = WAY[key];
   if (!way) return false;
-  const all = [...document.querySelectorAll<HTMLElement>('button')].filter(b => b.getClientRects().length), from = document.activeElement;
+  const all = [...([...document.querySelectorAll('.tv-sheet')].at(-1) ?? document).querySelectorAll<HTMLElement>('button:not(:disabled)')].filter(b => b.getClientRects().length), from = document.activeElement;
   if (!(from instanceof HTMLElement) || !all.includes(from)) { (all.find(b => b.getAttribute('aria-pressed') === 'true') ?? all[0])?.focus(); return true; }
   const a = from.getBoundingClientRect();
   const best = all.flatMap(b => { const d = b === from ? null : reach(a, b.getBoundingClientRect(), way); return d === null ? [] : [{ b, d }]; }).sort((p, q) => p.d - q.d)[0];

@@ -2,6 +2,7 @@ package life.tv;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -9,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.Base64;
@@ -34,6 +36,7 @@ import org.json.JSONObject;
 /** The dashboard's television page, full screen, with the other apps on the stick one press away. The page itself is src/tv. */
 public class Main extends Activity {
   private static final String PAGE = "https://hush3649.github.io/life-dashboard/tv";
+  private static boolean listening;
   private final Handler later = new Handler();
   private FrameLayout room;
   private WebView web;
@@ -42,10 +45,16 @@ public class Main extends Activity {
   private volatile String apps = "[]";
   private final Runnable load = new Runnable() { @Override public void run() { failed = false; web.loadUrl(PAGE); } };
 
-  /** What the page can ask for: which apps there are, and to open one. */
+  /** What the page can ask for: which apps there are, to open one, and whether to open this one at start-up. */
   private class Box {
     @JavascriptInterface public String apps() { return apps; }
     @JavascriptInterface public void open(final String id) { later.post(new Runnable() { @Override public void run() { launch(id); } }); }
+    @JavascriptInterface public String info() {
+      int version = 0;
+      try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (PackageManager.NameNotFoundException e) { /* cannot be: it is this app */ }
+      return "{\"version\":" + version + ",\"sdk\":" + Build.VERSION.SDK_INT + ",\"auto\":" + Wake.on(Main.this) + "}";
+    }
+    @JavascriptInterface public void autostart(boolean on) { Wake.saved(Main.this).edit().putBoolean("auto", on).commit(); }
   }
 
   @Override protected void onCreate(Bundle saved) {
@@ -54,6 +63,8 @@ public class Main extends Activity {
     room = new FrameLayout(this);
     room.setBackgroundColor(Color.rgb(10, 13, 24));
     setContentView(room);
+    // Waking up is only told to an app that is already running. Starting up comes through the manifest.
+    if (!listening) { getApplicationContext().registerReceiver(new Wake(), new IntentFilter(Intent.ACTION_SCREEN_ON)); listening = true; }
     start();
   }
 

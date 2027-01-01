@@ -200,10 +200,13 @@ export const signOutDevice = async (id: string) => {
   if (!check(await api().rpc('sign_out_device', { device: id }))) throw new Error('That device was already signed out.');
 };
 /** Televisions read a few chosen parts with a key of their own, and are not signed in. See supabase/migrations/20270101060000_tv.sql. */
-export interface Tv { id: string; parts: string[]; approved_at: string; seen_at: string | null }
+export interface Tv { id: string; parts: string[]; approved_at: string; seen_at: string | null; layout: unknown }
 export const listTvs = async () => check(await api().rpc('tv_list')) as Tv[];
 export const approveTv = async (digits: string, parts: string[]) => {
   if (!check(await api().rpc('tv_approve', { digits, parts }))) throw new Error('That code is not right, or it has run out. Use the one on the TV now.');
+};
+export const arrangeTv = async (id: string, parts: string[], layout: object) => {
+  if (!check(await api().rpc('tv_arrange', { tv: id, parts, layout }))) throw new Error('That TV is no longer connected. Add it again with a new code.');
 };
 export const removeTv = async (id: string) => {
   if (!check(await api().rpc('tv_remove', { tv: id }))) throw new Error('That TV was already removed.');

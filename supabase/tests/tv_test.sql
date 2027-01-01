@@ -41,13 +41,25 @@ select pg_temp.want(not tv_read(repeat('a', 64), (tv_read(repeat('a', 64)) ->> '
 select pg_temp.want(tv_read(repeat('b', 64)) ->> 'state' = 'waiting', 'the other television is still waiting');
 select pg_temp.want(tv_ask(repeat('a', 64)) is null, 'an approved television needs no new code');
 reset role; update private.tvs set code_until = now() - interval '1 second' where owner is null;
-set role authenticated;
+set role anon;
+select pg_temp.want(tv_read(repeat('a', 64)) -> 'layout' = 'null' and tv_layout(repeat('a', 64), '{"size":"small"}') and tv_read(repeat('a', 64)) -> 'layout' ->> 'size' = 'small', 'a television keeps its own arrangement');
+select pg_temp.want(not tv_layout(repeat('b', 64), '{}') and not tv_layout(repeat('c', 64), '{}'), 'one that is not approved, or not known, keeps nothing');
+select pg_temp.want(not tv_layout(repeat('a', 64), '[]') and not tv_layout(repeat('a', 64), null) and not tv_layout(repeat('a', 64), jsonb_build_object('x', repeat('y', 9000))), 'and only a small arrangement');
+do $$ begin perform tv_arrange(gen_random_uuid(), '{todo}', '{}'); raise exception 'FAILED: anon could arrange'; exception when insufficient_privilege then raise notice 'ok: what it may show is not its own choice'; end $$;
+reset role; set role authenticated;
 select pg_temp.want(not tv_approve((select other from t), '{todo}'), 'an old code is refused');
 select pg_temp.be('0b', 'b1');
 select pg_temp.want((select count(*) from tv_list()) = 0, 'another person does not see it');
 reset role; select id as tv from private.tvs where owner is not null \gset
 set role authenticated;
 select pg_temp.want(not tv_remove(:'tv'), 'nor can they remove it');
+select pg_temp.want(not tv_arrange(:'tv', '{todo}', '{}'), 'nor arrange it');
+select pg_temp.be('0a', 'a1');
+select pg_temp.want(not tv_arrange(:'tv', '{todo}', '{}'), 'nor can a signed-out device');
+select pg_temp.be('0a', 'a2');
+select pg_temp.want(not tv_arrange(:'tv', '{finance}', '{}') and not tv_arrange(:'tv', '{}', '{}'), 'money cannot be added to it later');
+select pg_temp.want(tv_arrange(:'tv', '{todo}', '{"cols":2}'), 'I can change it');
+select pg_temp.want((select parts = '{todo}' and layout ->> 'cols' = '2' from tv_list()), 'both what it shows, and how');
 reset role; update private.tvs set approved_at = now() - interval '31 days' where id = :'tv';
 set role anon;
 select pg_temp.want(tv_read(repeat('a', 64)) ->> 'state' = 'gone', 'it stops after 30 days');
