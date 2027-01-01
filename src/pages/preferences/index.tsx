@@ -8,7 +8,7 @@ import { changePassword, deviceName, lastSync, listDevices, session, signOut, si
 import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { addFile, files } from '../../core/files';
-import { ANIMAL } from '../../creature/state';
+import { ANIMAL, COATS, sheetOf } from '../../creature/state';
 import { attempt, confirmBox, Dialog, Field, FileImage, PageHead, Segmented, toast, Toggle } from '../../core/ui';
 
 const ACCENTS = ['#f2b066', '#ff9d5c', '#e8c547', '#6fcf7c', '#4fc4cf', '#6fa8ff', '#b08cff', '#f08ad8'];
@@ -126,6 +126,9 @@ const Page = () => {
       </section>
       <section class="card settings"><h2>Your {ANIMAL}</h2>
         <Field label="Name"><input value={setting('creatureName')} maxLength={24} placeholder="Not named yet" onChange={e => setSetting('creatureName', e.currentTarget.value.trim())} /></Field>
+        <fieldset><legend>Coat</legend><div class="coats">{COATS.map(c => (
+          <button type="button" key={c.id} aria-pressed={setting('creatureCoat') === c.id} onClick={() => setSetting('creatureCoat', c.id)}><i style={{ backgroundImage: `url(${sheetOf(c.id)})` }} />{c.name}</button>
+        ))}</div></fieldset>
         <Toggle label="Give me room" hint="It sleeps at home and stays off your other pages" on={setting('creatureRoom')} set={v => setSetting('creatureRoom', v)} />
       </section>
       <section class="card settings"><h2>Layout</h2>
