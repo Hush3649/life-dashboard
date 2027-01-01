@@ -211,6 +211,13 @@ export const arrangeTv = async (id: string, parts: string[], layout: object) => 
 export const removeTv = async (id: string) => {
   if (!check(await api().rpc('tv_remove', { tv: id }))) throw new Error('That TV was already removed.');
 };
+/** What is playing on the laptop. Its helper has a key of its own and is not signed in. See supabase/migrations/20270101110000_player.sql. */
+export const playerNow = async (have: string | null) => check(await api().rpc('player_now', { have })) as unknown;
+export const playerPress = async (button: string, app: string | null, seconds: number | null) => check(await api().rpc('player_press', { button, app, seconds })) as boolean;
+export const approvePlayer = async (digits: string) => {
+  if (!check(await api().rpc('player_approve', { digits }))) throw new Error('That code is not right, or it has run out. Use the one on the laptop now.');
+};
+export const removePlayer = async () => { check(await api().rpc('player_remove')); };
 export const deviceName = (ua: string | null) => {
   if (!ua) return 'Unknown device';
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system';
