@@ -27,12 +27,16 @@ export interface Settings {
   creatureName: string;
   /** The creature was asked to leave the person alone: it sleeps at home and stays off other pages. */
   creatureRoom: boolean;
+  /** Pages whose dates are also sent to Google Calendar. Calendar events choose one by one. */
+  googleSend: string[];
+  /** What a new calendar event starts with. */
+  googleNewEvents: boolean;
 }
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 2, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', name: '', calendarHidden: [],
-  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureRoom: false,
+  night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureRoom: false, googleSend: [], googleNewEvents: false,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

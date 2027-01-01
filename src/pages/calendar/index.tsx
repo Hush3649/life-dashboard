@@ -5,8 +5,9 @@ import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, addMonths, daysBetween, describeRepeat, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, relative, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { setSetting, setting } from '../../core/settings';
-import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, toastDeleted } from '../../core/ui';
-import { blankEvent, eventDates, events, type CalEvent } from './data';
+import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, safeUrl, Segmented, toastDeleted, Toggle } from '../../core/ui';
+import { linkOn } from '../connections/data';
+import { blankEvent, eventDates, events, googleDates, googleEvents, type CalEvent, type GoogleEvent } from './data';
 
 type View = 'month' | 'week' | 'timeline';
 const EventEditor = ({ id, start, close }: { id?: string; start: CalEvent; close: () => void }) => {
@@ -39,6 +40,7 @@ const EventEditor = ({ id, start, close }: { id?: string; start: CalEvent; close
         <Field label="Remind me"><select value={d.remind === null ? '' : String(d.remind)} onChange={e => set({ remind: e.currentTarget.value === '' ? null : +e.currentTarget.value })}>
           <option value="">Never</option><option value="0">On the day</option><option value="1">The day before</option><option value="3">3 days before</option><option value="7">A week before</option></select></Field>
         <Field label="Notes"><textarea rows={3} value={d.notes} onInput={e => set({ notes: e.currentTarget.value })} /></Field>
+        {linkOn('google') && <Toggle label="Also in Google Calendar" hint="In its own calendar there, called Life dashboard" on={!!d.pushToGoogle} set={pushToGoogle => set({ pushToGoogle })} />}
         {error && <p class="error" role="alert">{error}</p>}
         <footer>
           {id && <button type="button" class="btn danger" onClick={async () => {
@@ -48,6 +50,20 @@ const EventEditor = ({ id, start, close }: { id?: string; start: CalEvent; close
           <button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button>
         </footer>
       </form>
+    </Dialog>
+  );
+};
+
+const GoogleView = ({ e, close }: { e: GoogleEvent; close: () => void }) => {
+  const next = e.at.find(([day, , end]) => (end ?? day) >= today.value) ?? e.at.at(-1)!;
+  const link = safeUrl(e.link);
+  return (
+    <Dialog title={e.title} onClose={close}>
+      <p>{fmtLong(next[0])}{next[2] && ` to ${fmtLong(next[2])}`}{next[1] && `, ${next[1]}`}{next[3] && ` to ${next[3]}`}{e.at.length > 1 && <small> (repeats)</small>}</p>
+      {e.place && <p>{e.place}</p>}
+      {e.notes && <p class="google-notes">{e.notes}</p>}
+      <p class="muted">From your Google calendar "{e.calName}". Change it there and it changes here.</p>
+      <footer>{link && <a class="btn primary" href={link} target="_blank" rel="noreferrer">Open in Google Calendar</a>}</footer>
     </Dialog>
   );
 };
@@ -92,16 +108,20 @@ const Page = () => {
   const [view, setView] = useState<View>('month');
   const [day, setDay] = useState<Day>(t);
   const [edit, setEdit] = useState<{ id?: string; start: CalEvent } | null>(null);
+  const [seen, setSeen] = useState<GoogleEvent | null>(null);
   const [ahead, setAhead] = useState(60);
   const hidden = setting('calendarHidden');
   const sources = allPages().filter(p => p.dates);
   const focus = route.value.focus;
-  const editEvent = (id: string) => { const r = events.get(id); if (r) setEdit({ id, start: r.data }); };
+  const editEvent = (id: string) => { const r = events.get(id), g = googleEvents.get(id); if (r) setEdit({ id, start: r.data }); else if (g) setSeen(g.data); };
   useEffect(() => {
     if (!focus) return;
     clearFocus();
     const r = events.get(focus);
-    if (r) { setDay(r.data.repeat ? t : r.data.day); editEvent(focus); }
+    const g = googleEvents.get(focus);
+    if (r) setDay(r.data.repeat ? t : r.data.day);
+    if (g) setDay((g.data.at.find(w => w[0] >= t) ?? g.data.at.at(-1)!)[0]);
+    editEvent(focus);
   }, [focus]);
 
   const from = view === 'month' ? weekStart(monthStart(day)) : view === 'week' ? weekStart(day) : t;
@@ -164,14 +184,15 @@ const Page = () => {
           <button type="button" class="link" onClick={() => setAhead(ahead + 90)}>Look further than {fmtShort(to)}</button>
         </div>
       )}
+      {seen && <GoogleView e={seen} close={() => setSeen(null)} />}
       {edit && <EventEditor id={edit.id} start={edit.start} close={() => setEdit(null)} />}
     </>
   );
 };
 export default definePage({
   id: 'calendar', title: 'Calendar', icon: icons.calendar, group: 'today', position: 2, keywords: 'events dates schedule month week timeline', component: Page,
-  kinds: { event: { label: 'Event', title: (d: CalEvent) => d.title, text: (d: CalEvent) => `${d.notes} ${d.day} ${describeRepeat(d.repeat)}` } },
-  dates: eventDates,
+  kinds: { event: { label: 'Event', title: (d: CalEvent) => d.title, text: (d: CalEvent) => `${d.notes} ${d.day} ${describeRepeat(d.repeat)}` }, 'google-event': { label: 'Google event', title: (d: GoogleEvent) => d.title, text: (d: GoogleEvent) => `${d.notes} ${d.place}` } },
+  dates: (from, to) => [...eventDates(from, to), ...googleDates(from, to)],
   checkins: () => {
     const next = eventDates(addDays(today.value, 1), addDays(today.value, 1))[0];
     return next ? [{

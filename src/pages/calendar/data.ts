@@ -1,6 +1,7 @@
 import { collection } from '../../core/store';
 import { addDays, daysBetween, occurrences, type Day, type Repeat } from '../../core/dates';
 import type { DateItem } from '../../core/registry';
+import { setting } from '../../core/settings';
 
 export interface CalEvent {
   title: string;
@@ -12,15 +13,22 @@ export interface CalEvent {
   repeat: Repeat | null;
   /** Days before to remind, or null for none. */
   remind: number | null;
-  /**
-   * For the Google Calendar link. `pushToGoogle` is the person's choice for this event;
-   * `external` marks a copy that came from, or has been sent to, another calendar.
-   */
+  /** The person's choice to have this event in Google Calendar too. See pages/connections. */
   pushToGoogle?: boolean;
-  external?: { source: 'google'; id: string; calendar?: string; readOnly?: boolean } | null;
 }
+/** A copy of an event in Google Calendar, kept in step by supabase/functions/links. A repeating one is a single record. */
+export interface GoogleEvent {
+  title: string; notes: string; place: string; link: string;
+  cal: string; calName: string; colour: string;
+  at: [day: Day, time: string | null, endDay: Day | null, endTime: string | null][];
+}
+export const googleEvents = collection<GoogleEvent>('google-event');
+export const googleDates = (from: Day, to: Day): DateItem[] =>
+  googleEvents.all.flatMap(r => r.data.at.filter(([day, , end]) => day <= to && (end ?? day) >= from).map(([day, time, endDay, endTime]) => ({
+    id: r.id, title: r.data.title, day, endDay: endDay ?? undefined, time: time ?? undefined, endTime: endTime ?? undefined, note: r.data.notes || undefined,
+  })));
 export const events = collection<CalEvent>('event');
-export const blankEvent = (day: Day): CalEvent => ({ title: '', day, endDay: null, time: null, endTime: null, notes: '', repeat: null, remind: 0 });
+export const blankEvent = (day: Day): CalEvent => ({ title: '', day, endDay: null, time: null, endTime: null, notes: '', repeat: null, remind: 0, pushToGoogle: setting('googleNewEvents') });
 
 export const eventDates = (from: Day, to: Day): DateItem[] =>
   events.all.flatMap(r => {

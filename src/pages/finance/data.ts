@@ -28,7 +28,7 @@ export interface Tx {
   /** Set for this one only. Left null, the shop's remembered category is used. */
   category: string | null;
   notes: string;
-  source: 'file' | 'typed';
+  source: 'file' | 'typed' | 'bank';
   /** The import it came in with. */
   batch: string | null;
 }
