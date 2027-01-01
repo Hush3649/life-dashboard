@@ -77,8 +77,8 @@ const ask = async (url: string) => {
   if (!res.ok) throw new Error('The weather service did not answer. Try again in a minute.');
   return res.json();
 };
-/** Copies built for tests, with no real server, make no calls outside. */
-export const online = import.meta.env.DEV || !!import.meta.env.VITE_WEATHER || /^https:/.test(import.meta.env.VITE_SUPABASE_URL ?? '');
+/** Only a copy with a real server behind it, or one built with VITE_WEATHER=on, calls outside. */
+export const online = !!import.meta.env.VITE_WEATHER || /^https:/.test(import.meta.env.VITE_SUPABASE_URL ?? '');
 
 const SAVED = 'weather', FRESH = 20 * 6e4, RETRY = 2 * 6e4;
 const load = (): Forecast | null => { try { return JSON.parse(localStorage.getItem(SAVED) ?? 'null'); } catch { return null; } };
