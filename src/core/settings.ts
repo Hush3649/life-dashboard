@@ -46,7 +46,7 @@ export interface Settings {
   homeCheckins: boolean;
 }
 export interface HomeSpot {
-  /** `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
+  /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
   id: string;
   /** How many columns wide. */
   size?: number;

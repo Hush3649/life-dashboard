@@ -62,6 +62,8 @@ export interface HomeCard {
   id: string;
   title: string;
   icon?: string;
+  /** How many columns wide it starts, 1 to 3. */
+  size?: number;
   /** Its root element is a `.card`. */
   component: ComponentType;
   /** "Remove from Home". Unpin it here; the record stays. */

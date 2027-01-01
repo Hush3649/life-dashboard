@@ -1,3 +1,4 @@
+import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { collection } from '../core/store';
 import { byOrder, nextOrder, reorder, type Ordered } from '../core/order';
@@ -30,8 +31,11 @@ const Edit = ({ rec, close }: { rec?: Rec<QuickLink>; close: () => void }) => {
     </Dialog>
   );
 };
+/** Opens the box for a new quick link. */
+export const newLink = signal(false);
+const copy = (url: string) => navigator.clipboard.writeText(url).then(() => toast('Address copied'), () => toast('The address could not be copied'));
 export const QuickLinks = () => {
-  const [edit, setEdit] = useState<Rec<QuickLink> | 'new' | null>(null);
+  const [edit, setEdit] = useState<Rec<QuickLink> | null>(null);
   const list = [...quickLinks.all].sort(byOrder);
   const ref = useSortable((id, _l, i) => patchMany(reorder([...quickLinks.all].sort(byOrder), id, i)), 'x');
   return (
@@ -40,13 +44,16 @@ export const QuickLinks = () => {
         {list.map(l => (
           <a key={l.id} data-sort-id={l.id} href={safeUrl(l.data.url) ?? undefined} target="_blank" rel="noopener noreferrer"
             onContextMenu={e => openMenu(e, [
-              { label: 'Edit', run: () => setEdit(l) },
-              { label: 'Delete', danger: true, run: () => { quickLinks.remove(l.id); toastDeleted(l.data.title, l.id); } },
+              { label: 'Open', icon: 'arrow-up-right', run: () => { const url = safeUrl(l.data.url); if (url) open(url, '_blank', 'noopener,noreferrer'); } },
+              { label: 'Copy address', icon: 'copy', run: () => void copy(l.data.url) },
+              { label: 'Edit', icon: 'pencil', line: true, run: () => setEdit(l) },
+              { label: 'Add another', icon: 'plus', run: () => { newLink.value = true; } },
+              { label: 'Delete', icon: 'trash', danger: true, line: true, run: () => { quickLinks.remove(l.id); toastDeleted(l.data.title, l.id); } },
             ], l.data.title)}>{l.data.title}</a>
         ))}
       </div>
-      <button type="button" class="link-add" aria-label="Add a quick link" onClick={() => setEdit('new')}><Icon of="plus" size={12} />{!list.length && 'Add quick link'}</button>
-      {edit && <Edit rec={edit === 'new' ? undefined : edit} close={() => setEdit(null)} />}
+      <button type="button" class="link-add" aria-label="Add a quick link" onClick={() => { newLink.value = true; }}><Icon of="plus" size={12} />{!list.length && 'Add quick link'}</button>
+      {(edit || newLink.value) && <Edit rec={edit ?? undefined} close={() => { setEdit(null); newLink.value = false; }} />}
     </nav>
   );
 };

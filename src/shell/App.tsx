@@ -8,6 +8,7 @@ import { Icon } from '../core/icons';
 import { naming } from '../creature/state';
 import { AllPages, BottomBar, Sidebar } from './Sidebar';
 import { QuickLinks } from './QuickLinks';
+import { Menus } from './Menus';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
 import { PinStrip } from '../pins/Pins';
@@ -49,6 +50,7 @@ export const App = () => {
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
       <Sheets />
       {naming.value && <NameDialog />}
+      <Menus />
       <Overlays />
     </div>
   );

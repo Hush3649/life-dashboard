@@ -1,52 +1,56 @@
-import { allPages, definePage } from '../../core/registry';
-import { byDay, datesBetween } from '../../core/feed';
-import { addDays, fmtLong, now, relative, relativeIn, today } from '../../core/dates';
-import { setting } from '../../core/settings';
+import './home.css';
+import { useEffect } from 'preact/hooks';
+import { definePage, GROUPS } from '../../core/registry';
+import { fmtLong, now, today } from '../../core/dates';
+import { currentLayout, setSetting, setting } from '../../core/settings';
 import { allRecords, purge, revision } from '../../core/store';
 import { go } from '../../core/nav';
-import { photo, photoOf } from '../../core/looks';
-import { Empty, Tile, toast } from '../../core/ui';
+import { Icon } from '../../core/icons';
+import { Dialog, Empty, Tile, toast, Toggle } from '../../core/ui';
 import { CheckIns } from '../../shell/CheckIns';
+import { addCard, arranging, cardInfo, choosingCards, isOn, removeCard, resetCards } from './cards';
+import { builtIn } from './builtin';
+import { Grid } from './Grid';
 import { Banner } from './Banner';
 import { addExamples, EXAMPLE } from './examples';
 
-const Today = () => {
-  const t = today.value;
-  const late = datesBetween(addDays(t, -366), addDays(t, -1)).filter(i => i.mustDo && !i.done);
-  const items = byDay(datesBetween(addDays(t, -366), t).filter(i => (i.endDay ?? i.day) >= t), t, t).get(t) ?? [];
-  const done = items.filter(i => i.done).length;
-  const soon = datesBetween(addDays(t, 1), addDays(t, 7)).filter(i => !i.done).slice(0, 5);
-  const Line = (i: (typeof items)[number], when?: string) => (
-    <li key={`${i.page.id}${i.id}${i.day}`} class={`line ${i.done ? 'done' : ''}`}>
-      {i.toggle ? <input type="checkbox" class="tick" aria-label={`Done: ${i.title}`} checked={!!i.done} onChange={i.toggle} /> : <Tile page={i.page.id} icon={i.page.icon} size={16} />}
-      <button type="button" onClick={() => (i.open ? i.open() : go(i.page.id, i.id))}><span>{i.title}</span><small>{when ?? i.time ?? i.page.title}</small></button>
-    </li>
-  );
+const CardChooser = () => {
+  const Choice = ({ id }: { id: string }) => {
+    const c = cardInfo(id)!, on = isOn(id);
+    return <button type="button" class="app-tile choice" aria-pressed={on} onClick={() => (on ? removeCard : addCard)(id)}><Tile page={c.page} icon={c.icon} size={24} /><span>{c.title}</span>{on && <b class="badge"><Icon of="check" size={12} /></b>}</button>;
+  };
+  const groups = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== 'home') })).filter(g => g.tabs.length);
   return (
-    <section class="card today-card">
-      <h2>Today</h2>
-      {items.length > 0 && <div class="meter" role="img" aria-label={`${done} of ${items.length} done`}>{items.map((_, n) => <i key={n} class={n < done ? 'on' : ''} />)}</div>}
-      <ul class="lines">{late.map(i => Line(i, `Due ${relativeIn(i.day, t)}`))}{items.map(i => Line(i))}</ul>
-      {!items.length && !late.length && <p class="muted">Nothing planned. A clear day.</p>}
-      {soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => Line(i, relative(i.day, t)))}</ul></>}
-    </section>
+    <Dialog title="Cards on Home" onClose={() => { choosingCards.value = false; }}>
+      <p class="muted">Tap a card to add it or take it off.</p>
+      <div class="all-pages">
+        <section><h3>Overviews</h3><div>{builtIn.map(c => <Choice key={c.id} id={`own:${c.id}`} />)}<Choice id="today" />{groups.filter(g => g.id !== 'system').map(g => <Choice key={g.id} id={`group:${g.id}`} />)}</div></section>
+        {groups.map(g => <section key={g.id}><h3>{GROUPS.find(x => x.id === g.id)!.name}</h3><div>{g.tabs.map(t => <Choice key={t} id={`page:${t}`} />)}</div></section>)}
+      </div>
+      <Toggle label="Daily questions" hint="Above the cards" on={setting('homeCheckins')} set={v => setSetting('homeCheckins', v)} />
+      <footer><button type="button" class="btn" onClick={resetCards}>Put back the first layout</button><button type="button" class="btn primary" onClick={() => { choosingCards.value = false; }}>Done</button></footer>
+    </Dialog>
   );
 };
 const Page = () => {
+  useEffect(() => () => { arranging.value = choosingCards.value = false; }, []);
   const hour = new Date(now.value).getHours();
   const name = setting('name');
   const hello = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   revision.value;
-  const mine = allRecords().filter(r => !r.purged && !r.deletedAt && !['setting', 'notice-state', 'checkin'].includes(r.kind));
+  const mine = allRecords().filter(r => !r.purged && !r.deletedAt && !['setting', 'notice-state', 'checkin', 'card-picture', 'quick-link'].includes(r.kind));
   const examples = mine.filter(r => r.id.startsWith(EXAMPLE));
   return (
     <>
-      <header class="hello"><h1>{hello}{name && `, ${name}`}</h1><p>{fmtLong(today.value)}</p></header>
-      <CheckIns />
+      <header class="hello"><div><h1>{hello}{name && `, ${name}`}</h1><p>{fmtLong(today.value)}</p></div>
+        <div class="actions"><button type="button" class="btn" onClick={() => { choosingCards.value = true; }}><Icon of="plus" size={16} />Add cards</button><button type="button" class={`btn ${arranging.value ? 'primary' : ''}`} aria-pressed={arranging.value} onClick={() => { arranging.value = !arranging.value; }}><Icon of={arranging.value ? 'check' : 'layout-grid'} size={16} />{arranging.value ? 'Done' : 'Arrange'}</button></div></header>
+      {setting('homeCheckins') && <CheckIns />}
       {!mine.length && <Empty title="This is your dashboard"><p>Start with a task, or see it filled in first.</p><p><button type="button" class="btn primary" onClick={() => go('todo')}>Add a task</button> <button type="button" class="btn" onClick={addExamples}>Show me examples</button></p></Empty>}
       {examples.length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { purge(...examples.map(r => r.id)); toast('Examples removed'); }}>Remove the examples</button></p>}
-      <div class="cards"><Today />{allPages().filter(p => p.widget).map(p => { const W = p.widget!; return <div class="slot" key={p.id} style={photoOf(p.id) ? { '--photo': `url("${photo(photoOf(p.id)!)}")` } : undefined}><W /></div>; })}</div>
+      <Grid />
+      {choosingCards.value && <CardChooser />}
     </>
   );
 };
-export default definePage({ id: 'home', title: 'Home', icon: 'home', group: 'today', position: 1, keywords: 'dashboard start today', component: Page, banner: Banner });
+export default definePage({ id: 'home', title: 'Home', icon: 'home', group: 'today', position: 1, keywords: 'dashboard start today', component: Page, banner: Banner,
+  kinds: { 'card-picture': { label: 'Card picture', title: () => '', hidden: true } } });

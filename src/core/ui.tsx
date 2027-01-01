@@ -70,10 +70,10 @@ const menu = signal<{ x: number; y: number; items: MenuItem[]; title?: string; b
 export const openMenu = (e: MouseEvent, items: MenuItem[], title?: string) => {
   e.preventDefault();
   e.stopPropagation();
-  const box = (e.currentTarget as Element).getBoundingClientRect();
+  const from = (e.currentTarget instanceof Element ? e.currentTarget : e.target) as Element;
+  const box = from.getBoundingClientRect();
   const byKey = e.clientX === 0 && e.clientY === 0;
-  const from = e.currentTarget as Element;
-  const whole = e.type === 'contextmenu' || from.getAttribute?.('aria-label')?.startsWith('More for');
+  const whole = (e.type === 'contextmenu' && e.currentTarget instanceof Element) || from.getAttribute?.('aria-label')?.startsWith('More for');
   const more = whole ? extrasFor(e.target instanceof Element ? e.target : from) : [];
   // Deleting stays last.
   const end = more.length && items.at(-1)?.danger ? [{ ...items.at(-1)!, line: true }] : [];
