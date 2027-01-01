@@ -11,7 +11,7 @@ const LOOKS: Record<string, [Tint, string?]> = {
   goals: ['orange', 'dusk'], areas: ['teal', 'ridge'], bucket: ['purple', 'milkyway'], 'not-todo': ['red', 'forest'], countdowns: ['pink', 'watch'],
   finance: ['green', 'city'], subscriptions: ['purple', 'bokeh'], wishlist: ['pink', 'origami'],
   fitness: ['red', 'track'],
-  house: ['yellow', 'bulbs'], recipes: ['orange', 'salt'], shopping: ['green', 'fruit'], maintenance: ['grey', 'wheel'],
+  house: ['yellow', 'bulbs'], recipes: ['orange', 'salt'], shopping: ['green', 'fruit'], maintenance: ['grey', 'wheel'], renewals: ['blue', 'road'],
   notes: ['yellow', 'manuscript'], lists: ['teal', 'coffee'], bookmarks: ['red', 'book'], research: ['blue', 'library'],
   connections: ['teal', 'earth'], preferences: ['grey'], deleted: ['grey'],
 };
