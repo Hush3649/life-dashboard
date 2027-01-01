@@ -8,6 +8,9 @@ import { saveFile } from '../../core/download';
 import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import { addItems, addList, asText, copyList, items, itemsIn, lists, setDone, splitLines, sweep, untickAll, type Item, type List, type ListStyle } from './data';
+import { addMedia, media, SHELVES, type Media, type Shelf } from './shelves/data';
+import { findMedia } from './shelves/find';
+import { shelfCards, shelfName, ShelfView } from './shelves/Shelf';
 import './lists.css';
 
 const ICON = 'list';
@@ -131,7 +134,7 @@ const Detail = ({ l, flash, edit, back, open }: { l: Rec<List>; flash: string; e
 };
 
 const phone = () => innerWidth <= 720;
-const Page = () => {
+const Plain = ({ focus }: { focus: string | null }) => {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | 'new' | null>(null);
   const [flash, setFlash] = useState('');
@@ -150,10 +153,8 @@ const Page = () => {
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
   }, []);
-  const focus = route.value.focus;
   useEffect(() => {
     if (!focus) return;
-    clearFocus();
     if (lists.get(focus)) return show(focus);
     const item = items.get(focus);
     if (!item) return;
@@ -178,7 +179,7 @@ const Page = () => {
   for (const r of items.all) { const c = counts.get(r.data.list) ?? [0, 0]; counts.set(r.data.list, [c[0] + 1, c[1] + +r.data.done]); }
   return (
     <>
-      <PageHead title="Lists"><button type="button" class="btn primary" onClick={() => setEdit('new')}><Icon of="plus" size={14} />New list</button></PageHead>
+      <div class="buttons"><button type="button" class="btn primary" onClick={() => setEdit('new')}><Icon of="plus" size={14} />New list</button></div>
       <div class={`list-split ${l ? 'open' : ''}`}>
         <ul class="list-index" ref={ref} data-sort-list="lists">{all.map(x => {
           const [n, d] = counts.get(x.id) ?? [0, 0];
@@ -200,14 +201,50 @@ const Page = () => {
   );
 };
 
+type Tab = 'lists' | Shelf;
+/** Coming back to the page opens the shelf that was open last. */
+let lastTab: Tab = 'lists';
+const Page = () => {
+  const [tab, setTab] = useState(lastTab);
+  lastTab = tab;
+  // What search or another page asked for. Counted, so asking for the same thing twice opens it twice.
+  const [asked, setAsked] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
+  const focus = route.value.focus;
+  useEffect(() => {
+    if (!focus) return;
+    clearFocus();
+    const shelf = SHELVES.find(t => focus === `shelf:${t}`);
+    const m = media.get(focus);
+    setTab(shelf ?? m?.data.type ?? 'lists');
+    setAsked(a => ({ id: shelf ? null : focus, n: a.n + 1 }));
+  }, [focus]);
+  const pick = (t: Tab) => { setTab(t); setAsked(a => ({ id: null, n: a.n })); };
+  return (
+    <>
+      <PageHead title="Lists" />
+      <Segmented<Tab> label="Kind of list" value={tab} set={pick} options={[{ value: 'lists', label: 'Lists' }, ...SHELVES.map(t => ({ value: t, label: shelfName(t) }))]} />
+      {tab === 'lists' ? <Plain key={`lists${asked.n}`} focus={asked.id} /> : <ShelfView key={`${tab}${asked.n}`} type={tab} focus={asked.id} />}
+    </>
+  );
+};
+
+/** From search: saved at once, then the cover is looked up. */
+const addQuick = (type: Shelf, text: string) => {
+  const r = addMedia(type, { title: text, status: 'want' });
+  if (r.isNew) void findMedia(type, text).then(([f]) => { if (f && media.get(r.id)?.data.title === text.trim()) media.patch(r.id, { title: f.title, by: f.by, year: f.year, cover: f.cover, ref: f.ref }); }).catch(() => {});
+};
+
 export default definePage({
-  id: 'lists', title: 'Lists', icon: ICON, group: 'mind', position: 2, keywords: 'checklist packing ideas collections', component: Page,
+  id: 'lists', title: 'Lists', icon: ICON, group: 'mind', position: 2, keywords: 'checklist packing ideas collections books films movies tv music albums vinyl cd dvd blu-ray vhs reading watchlist shelf', component: Page,
   kinds: {
     list: { label: 'List', title: (d: List) => d.name },
     // Items outlive a deleted list so that restoring it is complete. Until then they say where they are.
     'list-item': { label: 'List item', title: (d: Item) => (lists.get(d.list) ? d.text : `${d.text} (on a deleted list)`), text: (d: Item) => d.note },
+    media: { label: 'Collection', title: (d: Media) => d.title, text: (d: Media) => `${d.by} ${d.year ?? ''} ${d.formats.join(' ')} ${d.notes}` },
+    'media-shelf': { label: 'Shelf', title: () => '', hidden: true },
   },
-  quickAdd: [{ label: 'New list', run: t => { addList(t); } }],
+  quickAdd: [{ label: 'New list', run: t => { addList(t); } }, { label: 'Add film to watch', run: t => addQuick('film', t) }, { label: 'Add book to read', run: t => addQuick('book', t) }],
+  homeCards: shelfCards,
   widget: () => {
     const starred = sorted().filter(l => l.data.starred);
     return starred.length ? <>{starred.map(l => {
