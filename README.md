@@ -12,7 +12,7 @@ An installable web app that keeps working offline and syncs between devices. Thi
 npm install
 npm run dev          # local only, no account needed
 npm test             # logic
-npm run build && node tests/browser/smoke.mjs   # the whole app in Chrome, desktop and phone
+node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
 node tests/browser/sync.mjs                     # two devices, offline edits, remote sign-out
 supabase/tests/run.sh                           # database rules, in a throwaway Postgres (not as root)
 ```

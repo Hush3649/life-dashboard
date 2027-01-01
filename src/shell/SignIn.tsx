@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { signIn, signedOutNote, useWithoutAccount } from '../core/sync';
+import { SIGN_IN_DAYS, signIn, signedOutNote } from '../core/sync';
 import { Field } from '../core/ui';
 
 export const SignIn = () => {
@@ -23,7 +23,7 @@ export const SignIn = () => {
         <Field label="Password"><input type="password" name="password" autocomplete="current-password" required value={password} onInput={e => setPassword(e.currentTarget.value)} /></Field>
         {error && <p class="error" role="alert">{error}</p>}
         <button class="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" class="link" onClick={() => void useWithoutAccount()}>Use on this device only, without signing in</button>
+        <p class="muted">You stay signed in on this device for {SIGN_IN_DAYS} days.</p>
       </form>
     </main>
   );

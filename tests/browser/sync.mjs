@@ -102,6 +102,19 @@ try {
   await phone.waitForSelector('.todo');
   await phone.setOfflineMode(false);
 
+  // After 30 days the password is needed again, and nothing on the device is lost.
+  const age = days => phone.evaluate(d => new Promise(ok => { const q = indexedDB.open('life-dashboard'); q.onsuccess = () => { const t = q.result.transaction('meta', 'readwrite'); t.objectStore('meta').put(Date.now() - d * 864e5, 'signedInAt'); t.oncomplete = ok; }; }), days);
+  await age(29);
+  await phone.reload();
+  await phone.waitForSelector('.todo');
+  await age(31);
+  await phone.reload();
+  await phone.waitForSelector('.sign-in');
+  assert.equal((await tasks(phone)).length, 0, 'nothing shows behind the sign-in screen');
+  await signIn(phone, 'correct horse');
+  await phone.waitForSelector('.todo');
+  assert.equal((await tasks(phone)).length, 2);
+
   // Sign the phone out from the desktop: it loses its copy.
   await desk.evaluate(() => { location.hash = 'preferences'; });
   await desk.waitForSelector('.devices li:nth-child(2)');

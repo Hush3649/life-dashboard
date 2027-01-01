@@ -64,6 +64,7 @@ const pushFiles = async () => {
 let running: Promise<void> | null = null;
 let again = false;
 const round = async () => {
+  if (await expired()) return askAgain();
   syncState.value = 'syncing';
   try {
     if (!check(await api().rpc('am_i_signed_in'))) return await forcedOut();
@@ -93,7 +94,17 @@ export const syncNow = (): Promise<void> => {
 
 /** What the app shows: everything, or only the sign-in screen. */
 export const gate = signal<'open' | 'sign-in'>('open');
-export const useWithoutAccount = async () => { await idb.setMeta('localOnly', true); gate.value = 'open'; };
+/** How long a sign-in lasts. The server enforces the same limit: see supabase/migrations. */
+export const SIGN_IN_DAYS = 30;
+const expired = async () => Date.now() - ((await idb.getMeta<number>('signedInAt')) ?? 0) > SIGN_IN_DAYS * 864e5;
+/** Time for the password again. The copy on this device stays, hidden, so nothing unsent is lost. */
+const askAgain = async () => {
+  signedOutNote.value = `It has been ${SIGN_IN_DAYS} days, so please enter your password again.`;
+  session.value = null;
+  syncState.value = 'signed-out';
+  gate.value = 'sign-in';
+  await api().auth.signOut({ scope: 'local' });
+};
 /**
  * The server would not renew this device. Usually it was signed out elsewhere, so its copy goes.
  * If changes are still waiting to be sent they are kept, hidden, until the person signs in again.
@@ -143,10 +154,11 @@ export const startSync = async () => {
   });
   const resume = async () => {
     const { data, error } = await client!.auth.getSession();
+    const owner = await idb.getMeta<string>('owner');
+    if (owner && (await expired())) return askAgain();
     if (data.session) return begin(data.session);
-    if (!(await idb.getMeta<string>('owner'))) {
-      if (!(await idb.getMeta('localOnly'))) gate.value = 'sign-in';
-    } else if (error?.name === 'AuthRetryableFetchError' || !navigator.onLine) {
+    if (!owner) gate.value = 'sign-in';
+    else if (error?.name === 'AuthRetryableFetchError' || !navigator.onLine) {
       syncState.value = 'offline'; // no connection: carry on with the copy on this device
     } else await lostSession();
   };
@@ -162,6 +174,10 @@ export const startSync = async () => {
 export const signIn = async (email: string, password: string) => {
   const { data, error } = await api().auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password do not match.' : error.message);
+  // A different account's copy goes first, or wiping it would take the new sign-in date with it.
+  const owner = await idb.getMeta<string>('owner');
+  if (owner && owner !== data.session.user.id) await wipeDevice();
+  await idb.setMeta('signedInAt', Date.now());
   signedOutNote.value = '';
   await begin(data.session);
 };

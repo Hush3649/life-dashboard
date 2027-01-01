@@ -4,7 +4,7 @@ import { icons, Icon } from '../../core/icons';
 import { currentPins, DEFAULTS, setSetting, setting } from '../../core/settings';
 import { makeBackup, parseBackup, restoreBackup, type Backup } from '../../core/backup';
 import { saveFile } from '../../core/download';
-import { changePassword, deviceName, gate, lastSync, listDevices, session, signOut, signOutDevice, syncAvailable, syncError, syncNow, syncState, unsentCount, type Device } from '../../core/sync';
+import { changePassword, deviceName, lastSync, listDevices, session, signOut, signOutDevice, syncAvailable, syncError, syncNow, syncState, unsentCount, type Device } from '../../core/sync';
 import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { attempt, confirmBox, Dialog, Field, PageHead, Segmented, toast, Toggle } from '../../core/ui';
@@ -32,7 +32,7 @@ const Account = () => {
   if (!syncAvailable) return <p class="muted">This copy keeps everything on this device only. Syncing between your phone and desktop comes with the hosted app.</p>;
   if (!session.value) return syncState.value === 'offline'
     ? <p class="muted">You are offline. Changes are saved here and will sync when you reconnect.</p>
-    : <><p>You are using this device without an account, so nothing is synced.</p><button type="button" class="btn primary" onClick={() => { gate.value = 'sign-in'; }}>Sign in to sync</button></>;
+    : null;
   return (
     <>
       <p>{session.value.user.email}<br /><small>{syncState.value === 'error' ? `Sync problem: ${syncError.value}` : syncState.value === 'offline' ? 'Offline. Changes will sync when you reconnect.' : lastSync.value ? `Last synced ${fmtStamp(lastSync.value)}` : 'Syncing…'}</small></p>

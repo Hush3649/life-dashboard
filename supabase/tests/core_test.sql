@@ -40,6 +40,13 @@ do $$ begin
   perform push_records('[{"id":"y","kind":"todo","data":{},"created_at":1,"updated_at":1}]');
   raise exception 'FAILED: a signed-out phone could write';
 exception when insufficient_privilege then raise notice 'ok: the signed-out phone cannot write'; end $$;
+reset role;
+insert into auth.sessions (id, user_id, created_at) values ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-00000000000a', now() - interval '31 days');
+set role authenticated;
+select pg_temp.be('0a', 'a3');
+select pg_temp.want((select count(*) from records) = 0 and not am_i_signed_in(), 'a sign-in older than 30 days stops working');
+select pg_temp.be('0a', 'a2');
+select pg_temp.want((select count(*) from list_devices()) = 1 and am_i_signed_in(), 'newer ones carry on, and the old one is not listed');
 reset role; set role anon;
 do $$ begin
   perform count(*) from records;
