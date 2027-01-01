@@ -7,6 +7,7 @@ import { toast } from '../../core/ui';
 import { autoKcal, burns, foods, goals, plans, profile, sessions, sleeps, steps, target, weights, workouts, type Plan, type Session, type Workout } from './data';
 import { needFor, type Facts } from './energy';
 import { reachedOn, type Log } from './goals';
+import { offDays } from './nights';
 import { matchSessions, tipsFor, type Tip } from './plan';
 
 /** Sessions of a deleted plan go with it, and come back if the plan is restored. */
@@ -40,7 +41,12 @@ export const facts = (t: Day): Facts => ({
 /** What to eat on a day: the target typed in, or the one worked out from what is burnt. */
 export const kcalFor = (day: Day): number => (autoKcal() ? needFor(facts(today.value), day, today.value)?.kcal : null) ?? target('kcal');
 export const activePlans = (t: Day) => plans.all.filter(p => p.data.end >= t).sort((a, b) => a.data.start.localeCompare(b.data.start));
-export const allTips = (t: Day): { plan: Rec<Plan>; tip: Tip }[] => activePlans(t).flatMap(plan => tipsFor(plan, liveSessions(), matches(), workouts.all, sleeps.all, t).map(tip => ({ plan, tip })));
+export const allTips = (t: Day): { plan: Rec<Plan>; tip: Tip }[] => {
+  const on = activePlans(t);
+  if (!on.length) return [];
+  const off = offDays(t, on.map(p => p.data.end).sort().at(-1)!);
+  return on.flatMap(plan => tipsFor(plan, liveSessions(), matches(), workouts.all, sleeps.all, t, off).map(tip => ({ plan, tip })));
+};
 export const applyTip = (plan: Rec<Plan>, tip: Tip) => {
   const old = [...tip.changes.map(c => ({ id: c.id, data: { ...getRec(c.id)!.data } })), { id: plan.id, data: { ...plan.data } }];
   patchMany([...tip.changes, ...(tip.planData ? [{ id: plan.id, data: tip.planData as Record<string, unknown> }] : [])]);

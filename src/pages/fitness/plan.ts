@@ -1,6 +1,7 @@
 /** Builds training plans from what has been logged, ticks sessions off, and suggests changes. No storage in here. */
 import { addDays, daysBetween, weekStart, type Day } from '../../core/dates';
 import type { Rec } from '../../core/store';
+import type { Off } from './nights';
 import { oneRep, pace, workingSets, type Aim, type Effort, type Plan, type PlannedExercise, type Session, type Sleep, type WorkSet, type Workout } from './data';
 
 export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -198,7 +199,6 @@ export const buildPlan = (a: Ask, f: Facts): Built => {
   return { weeks, end, sessions, notes, realistic, earliest };
 };
 
-/* ---------- Ticking off ---------- */
 /* ---------- Changing a plan under way ---------- */
 export type Change = 'none' | 'move' | 'rebuild';
 type Shape = Pick<Ask, 'aim' | 'start' | 'end' | 'weekdays' | 'raceKm' | 'equipment'>;
@@ -221,6 +221,42 @@ export const restOf = (a: Ask, f: Facts, began: Day, done: readonly Day[], t: Da
   return { ...built, sessions: built.sessions.filter(s => !done.includes(s.day)).map(s => ({ ...s, week: s.week + skip })) };
 };
 
+/* ---------- Night shifts ---------- */
+const WEIGHT: Record<Effort, number> = { race: 0, long: 1, hard: 2, steady: 3, easy: 4 };
+const tough = (s: Session) => s.effort === 'long' || s.effort === 'hard';
+/**
+ * A day for each session that keeps off the given days: the nearest free one in the same week, or null when the week has none.
+ * A long run takes an easy run's day before it is dropped. The event never moves, and the day before it stays clear.
+ */
+export const keepOff = (list: readonly Session[], off: Off, busy: Iterable<Day>, from: Day): (Day | null)[] => {
+  const out: (Day | null)[] = list.map(s => s.day);
+  const clash = list.map((s, i) => ({ s, i })).filter(x => off.has(x.s.day) && x.s.effort !== 'race');
+  const moving = new Set(clash.map(x => x.i)), taken = new Set([...busy, ...list.filter((_, i) => !moving.has(i)).map(s => s.day)]);
+  const races = list.filter(s => s.effort === 'race').map(s => s.day);
+  const near = (d: Day, i: number) => list.some((o, j) => j !== i && tough(o) && out[j] !== null && !(moving.has(j) && off.has(out[j]!)) && Math.abs(daysBetween(d, out[j]!)) === 1);
+  for (const { s, i } of clash.sort((a, b) => WEIGHT[a.s.effort] - WEIGHT[b.s.effort] || a.s.day.localeCompare(b.s.day))) {
+    const monday = weekStart(s.day), score = (d: Day) => Math.abs(daysBetween(s.day, d)) + (tough(s) && near(d, i) ? 1.5 : 0);
+    const day = DOW.map((_, n) => addDays(monday, n)).filter(d => d >= from && !off.has(d) && !taken.has(d) && !races.some(r => d >= addDays(r, -1))).sort((a, b) => score(a) - score(b) || a.localeCompare(b))[0];
+    const give = day || s.effort !== 'long' ? -1 : list.findIndex((o, j) => o.effort === 'easy' && o.sport === s.sport && out[j] !== null && !off.has(out[j]!) && weekStart(o.day) === monday);
+    if (give >= 0) { out[i] = out[give]; out[give] = null; } else { out[i] = day ?? null; if (day) taken.add(day); }
+  }
+  return out;
+};
+/** A new plan with its sessions kept off those days, and a note of what that changed. */
+export const clearOf = (b: Built, off: Off, busy: Iterable<Day>, from: Day): Built => {
+  const days = keepOff(b.sessions, off, busy, from), lost = days.filter(d => d === null).length, moved = days.filter((d, i) => d !== null && d !== b.sessions[i].day).length;
+  const race = b.sessions.find(s => s.effort === 'race' && off.has(s.day));
+  if (!lost && !moved && !race) return b;
+  const n = (k: number) => `${k} ${k === 1 ? 'session' : 'sessions'}`;
+  return {
+    ...b, sessions: b.sessions.flatMap((s, i) => (days[i] ? [{ ...s, day: days[i]! }] : [])).sort((x, y) => x.day.localeCompare(y.day)),
+    notes: [...b.notes,
+      ...(moved || lost ? [`Keeps your night shifts and the rest day after them free${moved ? `, so ${n(moved)} moved to another day` : ''}${lost ? `${moved ? ' and' : ', so'} ${n(lost)} ${lost === 1 ? 'was' : 'were'} left out where the week had no free day` : ''}.`] : []),
+      ...(race ? ['The event itself falls on a night shift or the rest day after one.'] : [])],
+  };
+};
+
+/* ---------- Ticking off ---------- */
 /**
  * Which workout completes which session. Same sport; the same day first, then up to two days either side in the same week.
  * A run has to cover at least 70% of the planned distance. Each workout completes one session.
@@ -280,12 +316,32 @@ export const nextLoad = (e: PlannedExercise, list: readonly Rec<Workout>[]): Loa
 export interface Tip { key: string; title: string; why: string; yes: string; changes: { id: string; data: Partial<Session> }[]; planData?: Partial<Plan> }
 export const isDone = (s: Rec<Session>, m: Map<string, unknown>) => s.data.done || m.has(s.id);
 
-export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<string, Rec<Workout>>, list: readonly Rec<Workout>[], sleeps: readonly Rec<Sleep>[], t: Day): Tip[] => {
+export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<string, Rec<Workout>>, list: readonly Rec<Workout>[], sleeps: readonly Rec<Sleep>[], t: Day, off: Off = new Map()): Tip[] => {
   const mine = all.filter(s => s.data.plan === plan.id).sort((a, b) => a.data.day.localeCompare(b.data.day));
   const open = (s: Rec<Session>) => !isDone(s, m) && !s.data.skipped;
   const ahead = mine.filter(s => s.data.day >= t && open(s));
   const out: Tip[] = [];
   const monday = weekStart(t);
+
+  // Night shifts added since the plan was made. Sessions left where they are once are not asked about again.
+  const left = new Set((plan.data.aside ?? []).filter(k => k.startsWith('nights:')).flatMap(k => k.slice(7).split(',')));
+  const clash = ahead.filter(s => off.has(s.data.day) && s.data.effort !== 'race' && !left.has(s.id));
+  if (clash.length) {
+    const group = ahead.filter(s => !left.has(s.id)), inside = new Set(group.map(s => s.id));
+    const busy = [...all.filter(s => !inside.has(s.id) && !s.data.skipped).map(s => s.data.day), ...list.map(w => w.data.day)];
+    const days = keepOff(group.map(s => s.data), off, busy, t);
+    const changes = group.flatMap((s, i) => (days[i] === s.data.day ? [] : [{ id: s.id, data: days[i] ? { day: days[i]! } : { skipped: true } }]));
+    const one = clash.length === 1 ? clash[0] : null, to = one && changes.find(c => c.id === one.id)!.data.day;
+    const lost = changes.filter(c => c.data.skipped).length, moved = changes.length - lost, many = (k: number) => `${k} ${k === 1 ? 'session' : 'sessions'}`;
+    const on = (d: Day) => `${DOW[dowOf(d)]} ${+d.slice(8)}`;
+    const verb = moved ? 'Move' : 'Skip';
+    out.push({
+      key: `nights:${clash.map(s => s.id).join(',')}`, title: one ? `${verb} ${one.data.title} ${moved ? 'clear of' : 'around'} your night shift?` : `${verb} ${clash.length} sessions ${moved ? 'clear of' : 'around'} your night shifts?`,
+      why: to ? `It would go from ${on(one.data.day)} to ${on(to)}.${lost ? ' It takes the place of an easy run, which would be skipped.' : ''}`
+        : moved ? `${many(moved)} would move to another day that week.${lost ? ` ${many(lost)} would be skipped, as there is no free day left.` : ''}` : 'There is no other free day that week.',
+      yes: `${verb} ${one ? 'it' : 'them'}`, changes,
+    });
+  }
 
   // A short or poor night before something hard.
   const now = ahead.find(s => s.data.day === t && s.data.effort !== 'easy' && s.data.effort !== 'race');
@@ -317,7 +373,7 @@ export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<st
   // One missed session this week: the next free day.
   const missed = mine.filter(s => s.data.day >= monday && s.data.day < t && open(s)).at(-1);
   if (missed) {
-    const busy = new Set([...all.filter(s => !s.data.skipped).map(s => s.data.day), ...list.map(w => w.data.day)]);
+    const busy = new Set([...all.filter(s => !s.data.skipped).map(s => s.data.day), ...list.map(w => w.data.day), ...off.keys()]);
     let day = t;
     while (busy.has(day) && day <= addDays(monday, 6)) day = addDays(day, 1);
     if (day <= addDays(monday, 6)) out.push({ key: `move:${missed.id}`, title: `Move ${missed.data.title} to ${day === t ? 'today' : DOW[dowOf(day)]}?`, why: `It was planned for ${DOW[dowOf(missed.data.day)]} and is not logged.`, yes: 'Move it', changes: [{ id: missed.id, data: { day } }] });
@@ -334,7 +390,7 @@ export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<st
       out.push({
         key: `shift:${plan.id}:${miss.d}:${free.d}`, title: `Swap ${DOW[miss.d]} for ${DOW[free.d]}?`, why: `In the last four weeks you trained on ${free.c} ${DOW[free.d]}s, and ${miss.bad} of ${miss.n} ${DOW[miss.d]} sessions did not happen that day.`, yes: 'Swap the day',
         planData: { weekdays: plan.data.weekdays.map(d => (d === miss.d ? free.d : d)).sort((a, b) => a - b) },
-        changes: ahead.filter(s => dowOf(s.data.day) === miss.d && s.data.effort !== 'race' && addDays(weekStart(s.data.day), free.d) >= t).map(s => ({ id: s.id, data: { day: addDays(weekStart(s.data.day), free.d) } })),
+        changes: ahead.filter(s => dowOf(s.data.day) === miss.d && s.data.effort !== 'race' && addDays(weekStart(s.data.day), free.d) >= t && !off.has(addDays(weekStart(s.data.day), free.d))).map(s => ({ id: s.id, data: { day: addDays(weekStart(s.data.day), free.d) } })),
       });
     }
   }
