@@ -56,7 +56,7 @@ try {
   await shot('todo');
   await page.click('.todos .todo-text', { button: 'right' });
   await wait(80);
-  assert.deepEqual(await texts('.menu button'), ['Copy', 'Edit', 'Mark done', 'Move', 'Put on a goal or area', 'Add sticky', 'Add checklist', 'Add reminder', 'Pin to the top of To do', 'Pin to Home', 'Delete']);
+  assert.deepEqual(await texts('.menu button'), ['Copy', 'Edit', 'Mark done', 'Move', 'Put on a goal or area', 'Add sticky', 'Add checklist', 'Add reminder', 'Write a note about this', 'Pin to the top of To do', 'Pin to Home', 'Stick on the screen', 'Mark as important', 'Delete']);
   await shot('menu');
   const open = '.todos[data-sort-list] .todo';
   const count = (await texts(open)).length;
