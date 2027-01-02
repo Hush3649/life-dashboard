@@ -524,7 +524,7 @@ function New-Card([string]$id, $sent) {
   $win.Add_Deactivated({ try { Save-Drafts; $script:Left = $true } catch { Write-Problem $_ } })
   $c.ui.Head.Add_MouseLeftButtonDown({ param($s, $e) try { $c = $script:Cards[$s.Tag]; $e.Handled = $true; $c.win.DragMove(); Set-CardInside $c; Save-Card $c; Set-Level -Now } catch { Write-Problem $_ } })
   $c.ui.Corner.Add_DragDelta({ param($s, $e) $w = $script:Cards[$s.Tag].win; $w.Width = [Math]::Max(230, [Math]::Min(700, $w.Width + $e.HorizontalChange)); $w.Height = [Math]::Max(150, [Math]::Min(1000, $w.Height + $e.VerticalChange)) })
-  $c.ui.Corner.Add_DragCompleted({ param($s) try { Save-Card $script:Cards[$s.Tag] } catch { Write-Problem $_ } })
+  $c.ui.Corner.Add_DragCompleted({ param($s) try { Set-CardInside $script:Cards[$s.Tag]; Save-Card $script:Cards[$s.Tag] } catch { Write-Problem $_ } })
   $c.ui.Off.Add_Click({ param($s) try { Set-Desk $s.Tag $false } catch { Write-Problem $_ } })
   $c.ui.Go.Add_Click({ param($s) try { $id = $s.Tag; Open-Page $(if ($Own.Contains($id)) { $Own[$id][3] } else { $id -replace '^page:' }) } catch { Write-Problem $_ } })
   $c.ui.Words.Add_TextChanged({ param($s) $c = $script:Cards[$s.Tag]; if ($c) { $c.ui.Hint.Visibility = if ($s.Text) { 'Hidden' } else { 'Visible' } } })
