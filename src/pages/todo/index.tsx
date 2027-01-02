@@ -11,6 +11,8 @@ import { ClipChips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
 import { PlaceTag } from '../goals/places';
 import { TaskEditor } from './Editor';
+import { TasksCard } from '../../today/TasksCard';
+import { dropTop, MOST, pickTop, topFor, typeTop } from '../../today/data';
 import { addTodo, asText, lists, mostStuck, openTodos, setDone, setSubtask, stuckDays, todos, type Todo, type TodoList } from './data';
 
 const ListEditor = ({ rec, close, made }: { rec?: Rec<TodoList>; close: () => void; made?: (id: string) => void }) => {
@@ -46,6 +48,7 @@ const rowMenu = (r: Rec<Todo>, edit: () => void): MenuItem[] => {
           .filter(l => l.id !== r.data.list).map(l => ({ label: `To ${l.name}`, run: () => todos.patch(r.id, { list: l.id }) })),
       ],
     },
+    ...(r.data.done ? [] : [r.data.top === today.value ? { label: "Take off today's three", run: () => dropTop(r.id) } : { label: "Add to today's three", off: topFor(today.value).length >= MOST, run: () => { pickTop(r.id, today.value); } }]),
     { label: 'Put on a goal or area', run: () => openSheet({ do: 'move', id: r.id }) },
     { label: 'Delete', danger: true, run: () => removeTodo(r) },
   ];
@@ -191,7 +194,7 @@ const Page = () => {
 };
 
 export default definePage({
-  id: 'todo', title: 'To do', icon: 'todo', group: 'today', position: 1, keywords: 'tasks todo list jobs', component: Page,
+  id: 'todo', title: 'To do', icon: 'todo', group: 'today', position: 1, keywords: 'tasks todo list jobs', component: Page, widget: TasksCard,
   kinds: {
     todo: { label: 'Task', title: (d: Todo) => d.text, text: (d: Todo) => `${d.notes} ${d.subtasks.map(s => s.text).join(' ')}` },
     'todo-list': { label: 'Task list', title: (d: TodoList) => d.name },
@@ -220,7 +223,8 @@ export default definePage({
           if (a === 'drop') removeTodo(stuck);
         },
       }] : []),
-      { id: 'focus', question: 'What is the one thing you want done today?', weight: 10, input: { type: 'text' as const, placeholder: 'One thing' }, save: a => { addTodo(String(a), { due: t, starred: true }); } },
+      // Answering it picks the first of today's three, so there is nothing to ask once one is there.
+      ...(topFor(t).length ? [] : [{ id: 'focus', question: 'What is the one thing you want done today?', weight: 10, input: { type: 'text' as const, placeholder: 'One thing' }, save: (a: string | number) => { typeTop(String(a), t); } }]),
     ];
   },
   quickAdd: [{ label: 'Add task', run: text => { addTodo(text); } }],

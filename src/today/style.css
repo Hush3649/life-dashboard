@@ -1,0 +1,7 @@
+.three { display: grid; gap: 8px; container-type: inline-size; } .three h3, .tasks-card h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; } .tasks-card h3 { margin-top: 16px; } .tasks-card .three h3 { margin-top: 4px; } :is(.three, .tasks-card) h3 small { color: var(--muted); font-weight: 500; }
+.three ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.three ol li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px 0 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.three-name { flex: 1; min-width: 0; padding: 8px 0; text-align: left; font-weight: 600; overflow-wrap: anywhere; } .three li.done .three-name { color: var(--muted); text-decoration: line-through; }
+.three-ideas { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .three-ideas button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; text-align: left; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius: var(--radius); }
+.three-ideas button:hover { border-color: var(--ink); } .three-ideas span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .three-ideas small { flex: none; max-width: 45%; color: var(--muted); } .three .link { justify-self: start; }
+.tasks-card .late { color: var(--bad); font-weight: 600; }

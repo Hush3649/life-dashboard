@@ -14,7 +14,7 @@ export interface Step { id: string; text: string; done: boolean }
 /** One way to reach a goal. A goal always has its main path, which has no record; these are any others. */
 export interface Path extends Ordered { goal: string; name: string }
 /** One stop on a path. `parent` is the milestone it is part of; a stop with no parent sits on the path itself, or on the main one without `path`. */
-export interface Milestone extends Ordered { parent?: string | null; path?: string | null; goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[] }
+export interface Milestone extends Ordered { parent?: string | null; path?: string | null; goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[]; /** The day it was picked as one of today's three. */ top?: Day | null }
 export interface Quest extends Ordered { title: string; every: 'once' | 'day' | 'week'; doneDay: Day | null; skippedDay: Day | null }
 /** One award. The id names what earned it, so the same thing finished on two devices counts once. */
 export interface Xp { points: number; day: Day; from: 'quest' | 'goal'; title: string }
