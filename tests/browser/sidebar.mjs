@@ -36,7 +36,7 @@ try {
   };
   const open = async id => { await page.evaluate(x => { location.hash = x; }, id); await wait(300); };
 
-  await page.setViewport({ width: 1440, height: 1300 });
+  await page.setViewport({ width: 1440, height: 1700 });
   await page.goto('http://localhost:4263/');
   await page.waitForSelector('.hello');
   await click('Show me examples');
