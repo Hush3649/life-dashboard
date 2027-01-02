@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { setting } from '../../core/settings';
+import { night } from '../../core/nights';
 import { isDark, motionReduced } from '../../core/theme';
 import { falls, H, light, placesIn, W, weather, type Lit, type Mood, type RoomKind } from './scene';
 
@@ -7,7 +7,7 @@ import { falls, H, light, placesIn, W, weather, type Lit, type Mood, type RoomKi
 export const RoomArt = ({ kind, lit, tap }: { kind: RoomKind; lit: Lit; tap: { main?: () => void; lamp?: () => void } }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const shown = useRef<Uint8ClampedArray<ArrayBuffer> | null>(null);
-  const mood: Mood = isDark() ? setting('night') : 'dawn', key = JSON.stringify(lit), calm = motionReduced();
+  const mood: Mood = isDark() ? night() : 'dawn', key = JSON.stringify(lit), calm = motionReduced();
   useEffect(() => {
     const canvas = ref.current, ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;

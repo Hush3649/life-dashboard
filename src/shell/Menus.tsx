@@ -1,4 +1,6 @@
 /** The right-click menu for anything that has none of its own: a picture, a page, the sidebar, the banner or an empty space. */
+import { NIGHTS } from '../core/nights';
+import { isDark } from '../core/theme';
 import { useEffect, useState } from 'preact/hooks';
 import { getPage, groupName } from '../core/registry';
 import { setSetting, setting } from '../core/settings';
@@ -41,7 +43,7 @@ const itemsFor = (el: Element): { items: MenuItem[]; title: string } | null => {
     return { title: 'Sidebar', items: [{ label: 'Edit the sidebar', icon: 'pencil', run: () => { editingSidebar.value = true; } }, { label: slim ? 'Widen the sidebar' : 'Shrink the sidebar', icon: 'sidebar', run: () => setSetting('sidebar', slim ? 'full' : 'slim') }, { label: 'Reset', icon: 'repeat', children: [{ label: 'Size only', run: resetSize }, { label: 'Everything in the sidebar', run: () => void resetSidebar() }] }, search, { label: 'Settings', icon: 'gear', run: () => go('preferences') }] };
   }
   if (el.closest('.top-bar')) return { title: 'Quick links', items: [{ label: 'Add a quick link', icon: 'plus', run: () => { newLink.value = true; } }, search] };
-  if (el.closest('.banner')) return { title: 'Banner', items: BANNERS.map(([id, label]) => ({ label, off: setting('banner') === id, run: () => { setSetting('banner', id); if (id === 'own' && !setting('bannerPicture')) go('preferences'); } })) };
+  if (el.closest('.banner')) return { title: 'Banner', items: [...(isDark() ? [{ label: 'Night', children: [...NIGHTS, { id: 'real' as const, name: 'Match the weather' }].map(n => ({ label: n.name, off: setting('night') === n.id, run: () => setSetting('night', n.id) })) }] : []), ...BANNERS.map(([id, label]) => ({ label, off: setting('banner') === id, run: () => { setSetting('banner', id); if (id === 'own' && !setting('bannerPicture')) go('preferences'); } }))] };
   if (el.closest('.checkins')) return { title: 'Daily questions', items: [{ label: 'Hide them on Home', icon: 'close', run: () => { setSetting('homeCheckins', false); toast('Daily questions hidden. Add cards brings them back.', { label: 'Undo', run: () => setSetting('homeCheckins', true) }); } }] };
   if (!el.closest('main')) return null;
   const pic = el.closest('.card, .page-head')?.querySelector<HTMLElement>(':scope > .photo[data-pic]');

@@ -1,6 +1,7 @@
 /** The short summary the desktop orb shows. It is worked out here, because only the pages know how their dates repeat. */
 import { addDays, today, type Day } from '../core/dates';
 import { byDay, datesBetween } from '../core/feed';
+import { night } from '../core/nights';
 import { setting } from '../core/settings';
 import { getRec } from '../core/store';
 import { titleOf } from '../core/registry';
@@ -27,7 +28,7 @@ export const glance = (): Glance => {
   const late = datesBetween(addDays(t, -BEHIND), addDays(t, -1)).filter(i => i.mustDo && !i.done).slice(-20).map(i => line(i, i.day));
   const coming = [...byDay(datesBetween(addDays(t, -BEHIND), to), t, to)].sort(([a], [b]) => a.localeCompare(b)).flatMap(([on, list]) => list.map(i => line(i, on)));
   return {
-    v: 1, cat: creatureName(), night: setting('night'), accent: setting('accent'), calm: setting('reduceMotion'),
+    v: 1, cat: creatureName(), night: night() === 'storm' ? 'rain' : night(), accent: setting('accent'), calm: setting('reduceMotion'),
     days: [...late, ...coming].slice(0, 150),
     tasks: openTodos().slice(0, 40).map(r => ({ t: short(r.data.text), p: 'todo', d: '', id: r.id, tick: true, ...(r.data.due && { due: r.data.due }) })),
     shopping: toBuy().slice(0, 60).map(r => ({ t: short(r.data.text), p: 'shopping', d: '', id: r.id, tick: true })),

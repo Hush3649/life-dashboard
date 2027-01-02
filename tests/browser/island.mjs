@@ -56,6 +56,16 @@ try {
   await shot('island-desktop');
   assert.deepEqual(await inside(), []);
 
+  // The people say what they stand for, and lead there.
+  await click('The builder'); assert.match(await page.$eval('.folk-says', e => e.innerText), /Run a half marathon: 0 of 1 milestone built. Next up, Run 10k/); await shot('island-person');
+  await click('The postie'); assert.match(await page.$eval('.folk-says', e => e.innerText), /bag is empty/);
+  await click('Close', '.folk-says'); assert.equal(await page.$('.folk-says'), null);
+  // The picture moves, and holds still when asked to.
+  const still = async () => { const look = () => page.$eval('.banner canvas', c => c.toDataURL()); const a = await look(); await wait(500); return a === await look(); };
+  assert.equal(await still(), false);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(300); assert.equal(await still(), true);
+  await page.emulateMediaFeatures([]); await wait(200);
+
   // A task given to a place shows there, and ticking it puts the light out.
   await page.click('[data-place=career]');
   await page.waitForSelector('.area-panel');

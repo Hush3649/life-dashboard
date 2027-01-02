@@ -7,7 +7,15 @@ import { addArea, areas } from '../src/pages/areas/data';
 import { areaAt, owners, setPages, statusOf, waitingIn } from '../src/pages/areas/due';
 import { addGoal, addMilestone } from '../src/pages/goals/data';
 import { addTodo, setDone, todos } from '../src/pages/todo/data';
-import { drawIsland, HEIGHT, layout } from '../src/pages/home/island';
+import { drawIsland, HEIGHT, layout, type Night } from '../src/pages/home/island';
+import { moveIsland, newFrame, penOn, weather } from '../src/pages/home/alive';
+import { drawPerson, livePeople, startPeople, type Ground } from '../src/pages/home/people';
+import { facts, gardens, grownBy, putByLately, siteNow, wordsOf } from '../src/pages/home/folk';
+import { night, NIGHTS, outside } from '../src/core/nights';
+import { setSetting } from '../src/core/settings';
+import { nightFor } from '../src/weather/outside';
+import { goalEntries } from '../src/pages/finance/data';
+import { setGoalDone, setMilestoneDone } from '../src/pages/goals/data';
 import { AREA_ICONS } from '../src/pages/areas/icons';
 import { addReminder, reminders } from '../src/pins/data';
 import { dailyId, notes, writeDaily } from '../src/pages/notes/data';
@@ -65,11 +73,58 @@ test('the island grows with each area, and everything on it fits', () => {
     expect(at.labels).toHaveLength(n);
     for (const l of [...at.labels, at.ferry, at.light, at.add]) { expect(Math.abs(l.x - at.width / 2)).toBeLessThanOrEqual(at.view / 2); expect(l.y).toBeGreaterThan(5); expect(l.y).toBeLessThan(HEIGHT - 40); }
     const pic = drawIsland('rain', list.map(kind => ({ kind, lit: true })));
-    expect(pic.data).toHaveLength(pic.width * HEIGHT * 4);
+    expect(pic.px).toHaveLength(pic.width * HEIGHT);
   }
   // A light going on changes the picture.
-  const dark = drawIsland('snow', [{ kind: 'hill', lit: false }]).data;
-  expect(drawIsland('snow', [{ kind: 'hill', lit: true }]).data.some((v, i) => v !== dark[i])).toBe(true);
+  const dark = drawIsland('snow', [{ kind: 'hill', lit: false }]).px;
+  expect(drawIsland('snow', [{ kind: 'hill', lit: true }]).px.some((v, i) => v !== dark[i])).toBe(true);
+  // So does a garden, and a floor on the tower.
+  expect(drawIsland('snow', [{ kind: 'hill', lit: false, grown: 2 }]).px.some((v, i) => v !== dark[i])).toBe(true);
+  const plot = drawIsland('rain', [], { floors: 3, done: 1 }).px;
+  expect(drawIsland('rain', [], { floors: 3, done: 2 }).px.some((v, i) => v !== plot[i])).toBe(true);
+});
+test('every night moves, and people stay on the island', () => {
+  for (const n of [...NIGHTS.map(x => x.id), 'dawn'] as Night[]) {
+    const s = drawIsland(n, [{ kind: 'people', lit: true }, { kind: 'brush', lit: false }]), shot = (tick: number) => { const f = newFrame(s.width, false); f.px.set(s.px); const put = penOn(f, s.depth); moveIsland(s, put, tick, true); weather(n, s.width, put, tick, 60); return f.px; };
+    const a = shot(4), b = shot(9);
+    expect(a.some((v, i) => v !== b[i]), n).toBe(true);
+    expect(b.every(v => v >= 0 && v <= 0xffffff), n).toBe(true);
+  }
+  const g: Ground = { road: () => 100, from: 50, to: 400, doors: [[80, 85], [200, 108]], beds: [[120, 84]], site: [70, 118], jetty: [30, 110], islet: [480, 61], gym: [150, 86] };
+  const f = { caught: true, training: false, thoughts: 4, building: true, party: false }, all = startPeople(g), seen: string[] = [], frame = newFrame(600, true), put = penOn(frame), c = drawIsland('rain', []).c;
+  for (let t = 0; t < 6000; t++) {
+    livePeople(all, g, f, t, { x: 260, y: 100, half: 12, still: true }, how => seen.push(how));
+    for (const p of all) { expect(p.x).toBeGreaterThan(20); expect(p.x).toBeLessThan(500); expect(p.y).toBeGreaterThan(55); expect(p.y).toBeLessThan(122); if (t % 40 === 0) drawPerson(put, p, c, 'storm', f, t); }
+  }
+  // The cat was visited, and nobody came while he was away.
+  expect(seen.filter(x => x !== 'wait').length).toBeGreaterThan(1);
+  for (let t = 6000; t < 9000; t++) livePeople(all, g, f, t, null, () => { throw new Error('nobody to see'); });
+});
+test('the people go by what is really there', () => {
+  expect(facts()).toEqual({ caught: false, training: false, thoughts: 0, building: false, party: false });
+  expect(siteNow()).toBeNull();
+  goalEntries.add({ goal: 'x', day: '2027-01-04', amount: 2500, note: '' });
+  goalEntries.add({ goal: 'x', day: '2026-11-01', amount: 9900, note: '' });
+  expect(putByLately()).toEqual({ sum: 2500, last: '2027-01-04' });
+  expect(wordsOf('fisher').text).toContain('£25.00 put by');
+  const home = addArea('Home', 'home').id, g = addGoal('Own place', { area: home }), a = addMilestone(g.id, 'Save'); addMilestone(g.id, 'Move');
+  expect(siteNow()).toEqual({ floors: 2, done: 0 });
+  setMilestoneDone(a.id, true);
+  expect(siteNow()).toEqual({ floors: 2, done: 1 });
+  expect(wordsOf('builder').text).toBe('Own place: 1 of 2 milestones built. Next up, Move.');
+  expect(gardens().get(home)).toBe(1);
+  setGoalDone(g.id, true);
+  expect(gardens().get(home)).toBe(2);
+  expect([0, 1, 5, 15, 400].map(grownBy)).toEqual([0, 1, 2, 3, 4]);
+});
+test('the night can follow the weather outside', () => {
+  expect(nightFor('clear', 5)).toBe('stars'); expect(nightFor('cloud', 30)).toBe('autumn'); expect(nightFor('rain', 40)).toBe('rain');
+  setSetting('night', 'real');
+  expect(night()).toBe('rain');
+  outside.value = 'fog';
+  expect(night()).toBe('fog');
+  setSetting('night', 'snow');
+  expect(night()).toBe('snow');
 });
 test('everything brings in what other pages keep, and ticks it there', () => {
   const home = addArea('Home', 'home').id, g = addGoal('Own place', { area: home });

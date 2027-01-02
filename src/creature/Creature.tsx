@@ -91,6 +91,15 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
   const cheer = (text: string | null) => { interrupt('happy', 1500); if (text) talk(text); };
 
   useEffect(() => on('activity', e => { if (!setting('creatureRoom')) { const c = cheerFor(e.type); if (c) { if (desk.peek() === 'out') void tell(c); else cheer(c); } } }), []);
+  // Someone on the home picture comes to see him. He waits for them, and is fed or stroked.
+  useEffect(() => on('care', how => {
+    if (setting('creatureRoom') || desk.peek() === 'out' || asked.current || inHand.peek()) return;
+    if (how === 'wait') return interrupt('look', 5000);
+    const a = how === 'stroke' ? STROKE : MEALS[3];
+    if (how === 'feed' && appetite(setting('creatureFed'), Date.now()) !== 'full') setSetting('creatureFed', Date.now());
+    asked.current = { ...a, steps: how === 'stroke' ? [['happy', 3200], ['knead', 2000]] : a.steps, after: [] };
+    interrupt('look', 300);
+  }), []);
   useEffect(() => {
     const el = box.current!, layer = el.parentElement!;
     perch.current = null;
@@ -164,7 +173,7 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
         }
         if (a.prop === 'box' && !calm) {
           if ((perch.current && !(await down())) || !(await hide(a.steps, true))) return false;
-          talk(a.after[Math.floor(Math.random() * a.after.length)], 4000);
+          if (a.after.length) talk(a.after[Math.floor(Math.random() * a.after.length)], 4000);
           return play([['idle', 1600]]);
         }
         setProp(a.prop === 'box' ? null : a.prop ?? null);
@@ -173,7 +182,7 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
           if (!(await play([step]))) return false;
         }
         setProp(null);
-        talk(a.after[Math.floor(Math.random() * a.after.length)], 4000);
+        if (a.after.length) talk(a.after[Math.floor(Math.random() * a.after.length)], 4000);
         return play([['happy', 1400], ['idle', 1200]]);
       };
 
@@ -340,7 +349,7 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
   };
   const toy = prop ? PROPS.indexOf(prop as (typeof PROPS)[number]) : -1;
   return (
-    <div ref={box} class={`creature ${pos.far ? 'far' : ''} ${right ? 'right' : ''} ${hop ? `hop-${hop}` : ''} ${arc} ${away ? 'away' : ''}`} style={{ left: pos.left, bottom: pos.bottom, transitionDuration: `${pos.ms}ms` }} hidden={hidden} data-pose={pose}>
+    <div ref={box} class={`creature ${pos.far ? 'far' : ''} ${right ? 'right' : ''} ${hop ? `hop-${hop}` : ''} ${arc} ${away ? 'away' : ''}`} style={{ left: pos.left, bottom: pos.bottom, transitionDuration: `${pos.ms}ms` }} hidden={hidden} data-pose={pose} data-asleep={room || undefined}>
       {says && !hidden && (
         <div class="creature-says" role="status">
           {creatureName() && <b>{creatureName()}</b>}{says}

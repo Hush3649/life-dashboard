@@ -26,8 +26,13 @@
   --back: url('../art/photo/back-rain.webp'); --veil: 52%;
   --shadow: 0 1px 2px rgb(0 0 0 / .2), 0 14px 40px rgb(0 0 0 / .22); --shine: inset 0 1px rgb(255 255 255 / .09); --float: 0 30px 90px rgb(0 0 0 / .6);
 }
-/* Two more nights to choose from */
-:root[data-theme='dark'][data-night='snow'] { --bg: #0f1621; --panel: #1b2533; --glass: rgb(190 215 245 / .09); --bar: rgb(20 29 42 / .62); --accent: #a9c4ff; --back: url('../art/photo/back-snow.webp'); --veil: 70%; }
+/* The other nights. Each has its blurred picture, made from the photos in art/photo. */
+:root[data-theme='dark'][data-night='snow'] { --bg: #0b1224; --panel: #18223c; --glass: rgb(195 215 255 / .1); --bar: rgb(18 27 50 / .62); --raised: rgb(200 218 255 / .11); --line: rgb(210 225 255 / .14); --accent: #ffc183; --back: url('../art/photo/back-snow.webp'); --veil: 74%; }
+:root[data-theme='dark'][data-night='storm'] { --bg: #0d0818; --panel: #1f1735; --glass: rgb(195 175 255 / .09); --bar: rgb(26 18 46 / .62); --raised: rgb(205 190 255 / .11); --line: rgb(215 200 255 / .13); --muted: #b6abd0; --accent: #ffd970; --back: url('../art/photo/back-storm.webp'); --veil: 62%; }
+:root[data-theme='dark'][data-night='fog'] { --bg: #0e1516; --panel: #1c2728; --glass: rgb(190 220 210 / .085); --bar: rgb(20 30 31 / .62); --raised: rgb(200 228 218 / .1); --line: rgb(205 230 222 / .13); --muted: #a9bab5; --accent: #a6e0cc; --back: url('../art/photo/back-fog.webp'); --veil: 42%; }
+:root[data-theme='dark'][data-night='stars'] { --bg: #050a1a; --panel: #121c36; --glass: rgb(160 195 255 / .085); --bar: rgb(12 20 42 / .62); --accent: #8ecbff; --back: url('../art/photo/back-stars.webp'); --veil: 38%; }
+:root[data-theme='dark'][data-night='aurora'] { --bg: #030f14; --panel: #0f2329; --glass: rgb(150 240 215 / .075); --bar: rgb(9 27 33 / .62); --raised: rgb(170 240 222 / .1); --line: rgb(180 240 225 / .13); --muted: #a2bdbb; --accent: #6ff0b9; --back: url('../art/photo/back-aurora.webp'); --veil: 48%; }
+:root[data-theme='dark'][data-night='autumn'] { --bg: #140b0a; --panel: #2a1a16; --glass: rgb(255 205 170 / .08); --bar: rgb(38 22 18 / .64); --raised: rgb(255 212 180 / .1); --line: rgb(255 215 185 / .13); --muted: #c9b1a4; --accent: #ffa55c; --back: url('../art/photo/back-autumn.webp'); --veil: 64%; }
 :root[data-theme='dark'][data-night='still'] { --bg: #07080c; --panel: #16181f; --glass: rgb(200 205 225 / .07); --bar: rgb(14 15 20 / .66); --accent: #ff8f8a; --back: url('../art/photo/back-still.webp'); --veil: 30%; }
 :root[data-font='mono'] { --font-display: 'JetBrains Mono Variable', monospace; --font-body: 'JetBrains Mono Variable', monospace; }
 :root[data-contrast='high'] { --bg: #ffffff; --panel: #ffffff; --glass: #ffffff; --bar: #ffffff; --raised: #ececec; --ink: #000000; --muted: #333333; --line: #000000; --edge: #000000; --good: #00512b; --warn: #5c3300; --bad: #8c0000; --back: none; }

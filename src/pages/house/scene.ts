@@ -3,8 +3,10 @@
  * Each room is painted once as if under plain white light. Night, the window and every lamp are then worked
  * out as light falling on that painting, so a lamp at 20% or turned blue looks it. No browser parts in here.
  */
+import type { NightId } from '../../core/nights';
+
 export type RoomKind = 'living' | 'kitchen' | 'bedroom' | 'bathroom' | 'office' | 'hall' | 'outside' | 'other';
-export type Mood = 'rain' | 'snow' | 'still' | 'dawn';
+export type Mood = NightId | 'dawn';
 type RGB = [number, number, number];
 /** Brightness runs from 0 to 1. */
 export interface Glow { on: boolean; bright: number; colour: RGB }
@@ -23,7 +25,12 @@ const steps = (v: number, x: number, y: number, n = 7) => { const q = v * n, i =
 
 const MOODS: Record<Mood, { bg: RGB; sky: RGB[]; far: RGB; near: RGB; win: RGB; neon: RGB[]; ambient: RGB; moon: RGB; fall: RGB[] }> = {
   rain: { bg: rgb('#0a0d18'), sky: ['#0b1126', '#152048', '#22336b', '#30488c'].map(rgb), far: rgb('#1d2b58'), near: rgb('#0f1732'), win: rgb('#f0b070'), neon: [rgb('#d86bc8'), rgb('#62c9dc')], ambient: [0.13, 0.155, 0.29], moon: [0.17, 0.25, 0.5], fall: [rgb('#5f79bd'), rgb('#435995')] },
-  snow: { bg: rgb('#0f1620'), sky: ['#16202f', '#24344a', '#3a506b', '#587391'].map(rgb), far: rgb('#33475e'), near: rgb('#1a2635'), win: rgb('#f0a262'), neon: [rgb('#e88a5a'), rgb('#b4d2f5')], ambient: [0.19, 0.235, 0.32], moon: [0.27, 0.35, 0.47], fall: [rgb('#e4eefa'), rgb('#a4b9d0')] },
+  snow: { bg: rgb('#0b1224'), sky: ['#101b3a', '#1c2c58', '#31497f', '#5573ad'].map(rgb), far: rgb('#2c4273'), near: rgb('#16213f'), win: rgb('#ffc07a'), neon: [rgb('#ff9a6b'), rgb('#bfe0ff')], ambient: [0.17, 0.21, 0.35], moon: [0.3, 0.39, 0.6], fall: [rgb('#f4f8ff'), rgb('#b9cdec')] },
+  storm: { bg: rgb('#0d0818'), sky: ['#120b26', '#22164a', '#3a2873', '#5b419c'].map(rgb), far: rgb('#2d2058'), near: rgb('#160f2f'), win: rgb('#ffc15e'), neon: [rgb('#ff6f91'), rgb('#b79cff')], ambient: [0.16, 0.12, 0.29], moon: [0.3, 0.2, 0.52], fall: [rgb('#8a74d6'), rgb('#5f4aa8')] },
+  fog: { bg: rgb('#0e1516'), sky: ['#26363a', '#36494b', '#4b605f', '#657b76'].map(rgb), far: rgb('#4a5f5e'), near: rgb('#2a3a3a'), win: rgb('#f5b56b'), neon: [rgb('#e0705a'), rgb('#9fd8c4')], ambient: [0.15, 0.19, 0.18], moon: [0.24, 0.31, 0.29], fall: [] },
+  stars: { bg: rgb('#050a1a'), sky: ['#050a1e', '#0b1738', '#152a5c', '#254683'].map(rgb), far: rgb('#132a50'), near: rgb('#0a1630'), win: rgb('#ffb765'), neon: [rgb('#ff7d63'), rgb('#8ecbff')], ambient: [0.11, 0.15, 0.28], moon: [0.2, 0.3, 0.52], fall: [] },
+  autumn: { bg: rgb('#140b0a'), sky: ['#1d1114', '#3a1f20', '#6a3526', '#a65a30'].map(rgb), far: rgb('#4a2820'), near: rgb('#26130f'), win: rgb('#ffab52'), neon: [rgb('#f2603d'), rgb('#ffd9a8')], ambient: [0.26, 0.17, 0.13], moon: [0.44, 0.24, 0.13], fall: [rgb('#d9822f'), rgb('#a8431f')] },
+  aurora: { bg: rgb('#030f14'), sky: ['#062029', '#0d4a4c', '#178a72', '#3a5a94'].map(rgb), far: rgb('#0e3238'), near: rgb('#071d23'), win: rgb('#ffb872'), neon: [rgb('#ff6f9c'), rgb('#7df5c5')], ambient: [0.09, 0.19, 0.2], moon: [0.12, 0.45, 0.38], fall: [] },
   still: { bg: rgb('#060909'), sky: ['#060a0b', '#0a1315', '#0f1d1f', '#17292a'].map(rgb), far: rgb('#102021'), near: rgb('#070d0e'), win: rgb('#d9cf96'), neon: [rgb('#e2485c'), rgb('#7fd6c2')], ambient: [0.085, 0.125, 0.125], moon: [0.1, 0.19, 0.18], fall: [] },
   dawn: { bg: rgb('#d5d8dc'), sky: ['#a3b1c4', '#bac5d1', '#d5d5d3', '#ecd9c4'].map(rgb), far: rgb('#a5b0bf'), near: rgb('#7d8999'), win: rgb('#ffe2b0'), neon: [rgb('#c4574a'), rgb('#6f8fb5')], ambient: [0.66, 0.69, 0.74], moon: [0.4, 0.36, 0.3], fall: [] },
 };
@@ -240,7 +247,7 @@ export const light = (kind: RoomKind, mood: Mood, lit: Lit, time = 0): Uint8Clam
 export const weather = (kind: RoomKind, mood: Mood, from: Uint8ClampedArray, to: Uint8ClampedArray, tick: number): [number, number, number, number] | null => {
   const p = MOODS[mood], room = roomOf(kind, mood), win = room.windows[0];
   if (!p.fall.length || !win) return null;
-  const [wx, wy, ww, wh] = win, snow = mood === 'snow';
+  const [wx, wy, ww, wh] = win, snow = mood === 'snow' || mood === 'autumn';
   for (let y = wy; y < wy + wh; y++) to.set(from.subarray((y * W + wx) * 4, (y * W + wx + ww) * 4), (y * W + wx) * 4);
   const q = rnd(29), count = Math.round((ww * wh) / (snow ? 90 : 105));
   for (let k = 0; k < count; k++) {

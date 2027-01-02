@@ -1,3 +1,4 @@
+import { NIGHTS } from '../../core/nights';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { allPages, definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
@@ -114,7 +115,8 @@ const Page = () => {
       <PageHead title="Settings" />
       <section class="card settings"><h2>Appearance</h2>
         <div class="set"><span>Theme</span><Segmented label="Theme" value={setting('mode')} set={v => setSetting('mode', v)} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]} /></div>
-        <div class="set"><span>Night</span><Segmented label="Night" value={setting('night')} set={v => setSetting('night', v)} options={[{ value: 'rain', label: 'Rain' }, { value: 'snow', label: 'Snow' }, { value: 'still', label: 'Still' }]} /></div>
+        <fieldset class="nights"><legend>Night</legend>{NIGHTS.map(n => <button type="button" key={n.id} data-of={n.id} aria-pressed={setting('night') === n.id} onClick={() => setSetting('night', n.id)}><i />{n.name}</button>)}
+          <button type="button" data-of="real" aria-pressed={setting('night') === 'real'} onClick={() => setSetting('night', 'real')}><i />Match the weather</button></fieldset>
         <div class="set"><span>Home banner</span><Segmented label="Home banner" value={setting('banner')} set={v => setSetting('banner', v)} options={[{ value: 'map', label: 'Map' }, { value: 'street', label: 'Street' }, { value: 'own', label: 'My picture' }, { value: 'none', label: 'Off' }]} /></div>
         {setting('banner') === 'own' && <BannerPicture />}
         <div class="set"><span>Accent colour</span><div class="swatches">
