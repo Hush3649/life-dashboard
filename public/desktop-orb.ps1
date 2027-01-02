@@ -119,8 +119,7 @@ $PanelLook = @'
         <TextBox Name="Words" Background="#00000000" BorderThickness="0" Foreground="#FFF4F6FC" CaretBrush="#FFF2B066" SelectionBrush="#FFF2B066" Padding="9,8" MinHeight="62" MaxHeight="150" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="8000" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" AutomationProperties.Name="Write here"/>
       </Grid></Border>
       <DockPanel Margin="0,9,0,0"><Button Name="Save" DockPanel.Dock="Right" Background="#FFF2B066" Foreground="#FF1B1408" FontWeight="SemiBold" Padding="18,7">Save</Button>
-        <StackPanel Name="Due" Orientation="Horizontal"/></DockPanel>
-      <TextBlock Name="Said" Foreground="#FFF2C78E" FontSize="12.5" TextWrapping="Wrap" Margin="2,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+        <Grid><StackPanel Name="Due" Orientation="Horizontal"/><TextBlock Name="Said" Foreground="#FFF2C78E" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,10,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/></Grid></DockPanel>
       <Rectangle Height="1" Fill="#1EFFFFFF" Margin="0,13,0,9"/>
       <StackPanel Name="Tabs" Orientation="Horizontal" Margin="-4,0,0,5"/>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Height="186"><StackPanel Name="Rows" Margin="0,0,6,0"/></ScrollViewer>
@@ -362,10 +361,11 @@ $script:Kind = 'note'; $script:Due = ''; $script:Added = @()
 function Show-Kind {
   foreach ($b in $ui.Kinds.Children) { $on = $b.Tag -eq $script:Kind; $b.Background = if ($on) { $Chosen } else { $Clear }; $b.Foreground = if ($on) { $White } else { $Faint } }
   $ui.Hint.Text = $Kinds[$script:Kind][2]
-  $ui.Due.Visibility = if ($script:Kind -eq 'todo') { 'Visible' } else { 'Hidden' }
+  $ui.Due.Visibility = if ($script:Kind -eq 'todo' -and -not $ui.Said.Text) { 'Visible' } else { 'Hidden' }
   foreach ($b in $ui.Due.Children) { $on = $b.Tag -eq $script:Due; $b.Background = if ($on) { $Chosen } else { $Clear }; $b.Foreground = if ($on) { $White } else { $Faint } }
 }
-function Say([string]$text) { $ui.Said.Text = $text; $ui.Said.Visibility = if ($text) { 'Visible' } else { 'Collapsed' } }
+# In the place of the dates, so that nothing below moves.
+function Say([string]$text) { $ui.Said.Text = $text; $ui.Said.Visibility = if ($text) { 'Visible' } else { 'Collapsed' }; Show-Kind }
 function Save-Words {
   $text = $ui.Words.Text.Replace("`r`n", "`n").Trim()
   if (-not $text) { Say 'Write something first.'; return }
@@ -508,7 +508,7 @@ function Start-Orb {
       $b = New-Object Windows.Controls.Button; $b.Tag = $t[0]; $b.Content = $t[1]; $b.Padding = '8,5'; $b.Margin = '0,0,2,0'; $b.FontSize = 12.5; [Windows.Automation.AutomationProperties]::SetName($b, "Show: $($t[1])")
       $b.Add_Click({ param($s) try { $script:Tab = $s.Tag; Show-Rows } catch { Write-Problem $_ } }); $null = $ui.Tabs.Children.Add($b)
     }
-    $ui.Words.Add_TextChanged({ $ui.Hint.Visibility = if ($ui.Words.Text) { 'Hidden' } else { 'Visible' } })
+    $ui.Words.Add_TextChanged({ if ($ui.Words.Text -and $ui.Said.Text) { Say '' }; $ui.Hint.Visibility = if ($ui.Words.Text) { 'Hidden' } else { 'Visible' } })
     $ui.Words.Add_PreviewKeyDown({ param($s, $e) try { if ($e.Key -eq 'Return' -and -not ([Windows.Input.Keyboard]::Modifiers -band [Windows.Input.ModifierKeys]::Shift)) { $e.Handled = $true; Save-Words } } catch { Write-Problem $_ } })
     $ui.Save.Add_Click({ try { Save-Words } catch { Write-Problem $_; Say 'That could not be saved. Your words are still here.' } })
     $ui.Shut.Add_Click({ $Panel.Hide() }); $ui.Open.Add_Click({ try { Open-Page '' } catch { Write-Problem $_ } }); $ui.Cat.Add_Click({ try { Call-Cat } catch { Write-Problem $_ } })
