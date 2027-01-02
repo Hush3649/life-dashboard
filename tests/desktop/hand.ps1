@@ -14,7 +14,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'bare' { $shell.MinimizeAll() }
       'photo' {
         $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height
-        $g = [Drawing.Graphics]::FromImage($p); $g.CopyFromScreen(0, 0, 0, 0, $p.Size); $g.Dispose(); $p.Save($w[1]); $p.Dispose()
+        $g = [Drawing.Graphics]::FromImage($p); $g.CopyFromScreen(0, 0, 0, 0, $p.Size); $g.Dispose(); $p.Save($w[1], [Drawing.Imaging.ImageFormat]::Jpeg); $p.Dispose()
       }
     }
     [Console]::Out.WriteLine('ok')

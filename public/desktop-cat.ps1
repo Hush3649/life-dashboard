@@ -306,7 +306,7 @@ class Cat : Window {
     clock += ms;
     if ((t - checkedAt).TotalMilliseconds > 700) { checkedAt = t; Level(); if (!held && now != null && now.To == null) Steady(); }
     if (mine && !held) { Pt p; Win.GetCursorPos(out p); if (!Win.Pressed()) { mine = false; Touched(); } else if (Math.Abs(p.X - pressedAt.X) + Math.Abs(p.Y - pressedAt.Y) > 8) held = true; }
-    if (held) { if (Win.Pressed()) Carry(); else Drop(); }
+    if (held) { if (Win.Pressed()) Carry(); else LetGo(); }
     else Live(ms);
     if (!Out) return;
     Film(ms); Paint();
@@ -314,7 +314,7 @@ class Cat : Window {
     timer.Interval = TimeSpan.FromMilliseconds(calm && now.Prop != "zzz" ? 120 : calm ? 66 : 33);
   }
   void Carry() { Pt p; Win.GetCursorPos(out p); plan.Clear(); now = null; line = -1; on = null; SetPose("held"); x = p.X; y = p.Y + 35 * S; Say("", 0); }
-  void Drop() {
+  void LetGo() {
     held = mine = false;
     Pt p; Win.GetCursorPos(out p); Box r;
     var h = Win.Under(p, me);
@@ -613,7 +613,7 @@ public static class Program {
 '@
 
 function Open-Code {
-  Add-Type -TypeDefinition $Code -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Core, System.Web.Extensions, System.Windows.Forms, System.Drawing
+  Add-Type -IgnoreWarnings -TypeDefinition $Code -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Core, System.Web.Extensions, System.Windows.Forms, System.Drawing
 }
 function Uninstall {
   foreach ($path in $Shortcut, $StopFile, $Installed, (Join-Path $Folder 'state.json'), (Join-Path $Folder 'look.json'), (Join-Path $Folder 'problems.txt')) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }

@@ -37,5 +37,5 @@
 /* In the hand, or rather by the scruff */
 .creature.held { position: fixed; z-index: 90; margin: 0; translate: calc(-25px * var(--s)) calc(-9px * var(--s)); cursor: grabbing; }
 .creature.away { visibility: hidden; }
-.desk-cat { display: grid; gap: 8px; } .desk-cat h3 { margin: 8px 0 0; } .desk-cat .btn { justify-self: start; margin-top: 8px; }
+.desk-cat { display: grid; gap: 8px; } .desk-cat h3 { margin: 8px 0 0; } .desk-cat .btn { display: flex; width: max-content; margin-top: 8px; }
 .desk-line { display: block; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }

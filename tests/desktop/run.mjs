@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,10 +17,10 @@ for (const n of ['Letters', 'Holiday', 'Budget', 'Recipes', 'Running', 'Music'])
 const hand = spawn('powershell.exe', [...PS, 'tests/desktop/hand.ps1'], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
 const do_ = async (...w) => { hand.stdin.write(`${w.join('|')}\n`); const { value } = await lines.next(); assert.equal(value, 'ok', w.join(' ')); };
-const photo = n => do_('photo', join(shots, `${n}.png`));
+const photo = n => do_('photo', join(shots, `${n}.jpg`));
 const glide = async (a, b, steps = 12) => { for (let i = 1; i <= steps; i++) { await do_('move', Math.round(a.x + (b.x - a.x) * i / steps), Math.round(a.y + (b.y - a.y) * i / steps)); await wait(25); } };
 const ask = async (what, body = {}, headers = { Origin: SITE }) => { const r = await fetch(`http://127.0.0.1:47315/${what}`, { method: 'POST', body: JSON.stringify(body), headers }); return r.ok ? r.json() : r.status; };
-const until = async (what, f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(120)) { const v = await f(); if (v) return v; } throw new Error(`never: ${what} ${JSON.stringify(await ask('hello')).slice(0, 900)}`); };
+const until = async (what, f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(120)) { const v = await f(); if (v) return v; } throw new Error(`never: ${what} ${JSON.stringify(await ask('hello').catch(() => null))?.slice(0, 900)}`); };
 const cat = spawn('powershell.exe', [...PS, 'public/desktop-cat.ps1', '-Background', '-Trial', '-Folder', box, '-Site', SITE], { stdio: 'inherit' });
 process.env.VITE_SUPABASE_URL = '';
 const server = await createServer({ server: { port: 4220, strictPort: true }, logLevel: 'error' });
@@ -28,7 +28,7 @@ await server.listen();
 const browser = await puppeteer.launch({ headless: false, executablePath: process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', defaultViewport: null, args: ['--no-first-run', '--window-position=260,20', '--window-size=720,520'] });
 const problems = () => (existsSync(join(box, 'problems.txt')) ? readFileSync(join(box, 'problems.txt'), 'utf8') : '');
 try {
-  await until('the helper answers', () => ask('hello').catch(() => null), 40000);
+  await until('the helper answers', () => ask('hello').catch(() => cat.exitCode !== null && Promise.reject(new Error('it stopped'))), 40000);
   // Only the dashboard is answered, and only when it asks for this computer by number
   assert.equal(await ask('hello', {}, {}), 403); assert.equal(await ask('hello', {}, { Origin: 'https://example.com' }), 403);
   const [page] = await browser.pages();
@@ -85,4 +85,7 @@ try {
   writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (cat.exitCode !== null) r(); cat.on('exit', r); });
   assert.equal(problems(), '');
   console.log('Desktop cat test passed');
-} catch (e) { await photo('failed').catch(() => {}); console.log('problems:', problems()); throw e; } finally { cat.kill(); hand.kill(); await browser.close(); await server.close(); }
+} catch (e) { await photo('failed').catch(() => {}); console.log('problems:', problems()); throw e; } finally { cat.kill(); hand.kill(); await browser.close(); await server.close();
+  // The pictures again as text, for reading from the log
+  if (process.env.PRINT_PICTURES) for (const f of readdirSync(shots)) console.log(`PICTURE ${f} ${readFileSync(join(shots, f), 'base64')}`);
+}
