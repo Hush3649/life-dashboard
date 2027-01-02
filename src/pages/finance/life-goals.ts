@@ -22,3 +22,5 @@ export const moneyGoals = (): MoneyGoal[] => goalsFor('finance').map(({ id, data
   if (saving) return { ...base, by: d.target ?? saving.data.by, target: saving.data.target, saved: goalSaved(saving), saving: saving.id };
   return base;
 });
+/** "Build a £1,500 cushion" already says how much. */
+export const sumIn = (title: string): Pence => { const m = title.match(/£\s?([\d,]+(?:\.\d{1,2})?)(k\b)?/i); return m ? Math.round(Number(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1) * 100) || 0 : 0; };

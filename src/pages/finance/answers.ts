@@ -6,7 +6,8 @@ import { allCategories, accounts, balanceOf, between, debtLeft, debts, entries, 
 import { midSentence, money } from './money';
 import { nextPay } from './pay';
 import { finding, tab, type TabId } from './parts';
-import { safeToSpend } from './sums';
+import { safeToSpend, spare } from './sums';
+import { compare, inWords } from './compare';
 import { active, monthly, total } from '../subscriptions/data';
 
 const SPEND = ['spen', 'cost', 'paid out', 'bought', 'money out'];
@@ -41,10 +42,15 @@ export const financeAnswers = (q: Ask): Reply[] => {
       if (list.length) out.push({ key: 'earned', title: `${money(list.reduce((n, e) => n + e.amount, 0))} came in ${s.label}`, why: `${times(list.length)}, ${spanText(s)}`, run: open('earnings') });
     }
   }
+  if (q.has('improv', 'compar', 'doing better', 'spending more', 'spending less') && !q.has('run', 'sleep', 'weight', 'fitness')) {
+    const mode = payPlan() ? 'pay' : 'month', c = compare(t, mode, 'last');
+    if (!c.missing) { const most = c.changes[0]; out.push({ key: 'compare', title: inWords(c, 'last', mode).text, why: most ? `Biggest change: ${most.name}, ${money(Math.abs(most.diff))} ${most.diff > 0 ? 'more' : 'less'}` : 'Nothing much changed', run: open('compare') }); }
+  }
   const plan = payPlan(), next = plan && nextPay(plan, t);
   if (next && q.has('pay day', 'payday', 'next pay', 'paid next', 'get paid', 'am i paid')) out.push({ key: 'payday', title: `Next pay day: ${fmtFull(next)}`, why: `${daysBetween(t, next) === 0 ? 'Today' : `In ${daysBetween(t, next)} days`}, about ${money(mainPay()!.data.amount)}`, run: open('earnings') });
   if (accounts.all.length) {
-    const safe = safeToSpend(t);
+    const safe = safeToSpend(t), free = spare(t);
+    if (free && q.has('spare')) out.push({ key: 'spare', title: free.left < 0 ? `${money(-free.left)} short before pay day` : `${money(free.left)} spare`, why: `Until ${fmtShort(free.pay)}, after bills and about ${money(free.usual)} of everyday spending`, run: open('overview') });
     if (safe && q.has('safe', 'afford', 'left to spend', 'can i spend')) out.push({ key: 'safe', title: `${money(safe.total)} safe to spend`, why: `Until ${fmtShort(safe.pay)}, about ${money(safe.perDay)} a day`, run: open('overview') });
     if (q.has('balance', 'in my account', 'in the bank', 'money do i have', 'money have i')) out.push({ key: 'balance', title: `${money(spendable())} in your account`, why: `${money(putBy())} more is saved${inBillsPots() ? `, and ${money(inBillsPots())} is set aside for bills` : ''}`, run: open('overview') });
     if (q.has('savings', 'saved')) out.push({ key: 'saved', title: `${money(putBy())} saved`, why: 'In your pots and savings accounts, bills money left out', run: open('savings') });

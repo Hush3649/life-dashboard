@@ -7,7 +7,7 @@ import { clearFocus, go, route } from '../../core/nav';
 import { CardName, Empty, PageHead, toast } from '../../core/ui';
 import { EXAMPLE } from '../home/examples';
 import { nextSubRenewals, debtDue, everyday, forecast, safeToSpend } from './sums';
-import { accounts, addTx, anything, balanceOf, between, debtLeft, debts, goals, goalSaved, incomes, mainAccount, mainPay, payDebt, payPlan, planned, putBy, setBalance, spendable, staleDays, type Account, type Category, type Debt, type Goal, type Income, type Planned, type Scenario, type Shop, type Tx } from './data';
+import { accounts, addTx, anything, balanceOf, between, debtLeft, debts, entries, goals, goalSaved, incomes, mainAccount, mainPay, payDebt, payPlan, planned, putBy, setBalance, spendable, staleDays, type Account, type Category, type Debt, type Goal, type Income, type Move, type Planned, type Scenario, type Shop, type Tx } from './data';
 import { midSentence, money, parseMoney, pounds } from './money';
 import { nextExtra, payDates } from './pay';
 import { addFinanceExamples } from './examples';
@@ -19,11 +19,13 @@ import { Expenses, TxEditor } from './expenses';
 import { Savings } from './savings';
 import { SyncLine } from '../connections/line';
 import { Plan } from './plan';
+import { Compare, CompareCard } from './compare-view';
+import { payMoves } from './split';
 import { TodayCard } from './TodayCard';
 import { financeAnswers } from './answers';
 import './finance.css';
 
-const TABS: [TabId, string][] = [['overview', 'Overview'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
+const TABS: [TabId, string][] = [['overview', 'Overview'], ['compare', 'Compare'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
 const TAB_OF: Record<string, TabId> = { 'fin-income': 'earnings', 'fin-transaction': 'expenses', 'fin-goal': 'savings', goal: 'savings', 'fin-debt': 'earnings', 'fin-planned': 'plan', 'fin-scenario': 'plan' };
 
 const Page = () => {
@@ -62,6 +64,7 @@ const Page = () => {
         <Empty title="Let's see where you stand"><p>Import a statement from Monzo or any other bank. Nothing leaves your own dashboard.</p>
           <p><button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> <button type="button" class="btn" onClick={() => setAccOpen('new')}>Type my balance</button> <button type="button" class="btn" onClick={addFinanceExamples}>Show me examples</button></p></Empty>
       ))}
+      {now === 'compare' && <Compare />}
       {now === 'earnings' && <Earnings open={r => setTx(r ?? 'new')} />}
       {now === 'expenses' && <Expenses open={r => setTx(r ?? 'new')} />}
       {now === 'savings' && <Savings />}
@@ -97,8 +100,11 @@ export const quickPayment = (text: string, day = today.peek()) => {
 const ICON = 'wallet';
 export default definePage({
   id: 'finance', title: 'Finance', icon: ICON, group: 'money', position: 1, component: Page, widget: Widget,
-  homeCards: () => (accounts.all.length && payPlan() ? [{ id: 'today', title: 'To spend today', icon: 'wallet', component: TodayCard }] : []),
-  keywords: 'money bank monzo statement import budget spending pay wage salary earnings expenses savings debt forecast what if',
+  homeCards: () => [
+    ...(accounts.all.length && payPlan() ? [{ id: 'today', title: 'To spend today', icon: 'wallet' as const, component: TodayCard }] : []),
+    ...(entries.value.length ? [{ id: 'compare', title: 'Am I improving?', icon: 'chart-line' as const, component: CompareCard }] : []),
+  ],
+  keywords: 'money bank monzo statement import budget spending pay wage salary earnings expenses savings debt forecast what if compare over time improving split buffer',
   kinds: {
     'fin-transaction': { label: 'Payment', title: (d: Tx) => `${d.name} ${money(d.amount)}`, text: (d: Tx) => `${d.text} ${d.notes}` },
     'fin-account': { label: 'Account', title: (d: Account) => d.name },
@@ -111,6 +117,7 @@ export default definePage({
     'fin-shop': { label: 'Remembered shop', title: (d: Shop) => d.name, hidden: true },
     'fin-goal-entry': { label: 'Saving', title: d => money(d.amount), hidden: true },
     'fin-debt-payment': { label: 'Debt payment', title: d => money(d.amount), hidden: true },
+    'fin-move': { label: 'Money moved', title: (d: Move) => `${d.name} ${money(d.amount)}`, hidden: true },
     'fin-dismissed': { label: 'Dismissed suggestion', title: d => d.key, hidden: true },
     'fin-day': { label: 'Daily budget', title: () => 'Daily budget', hidden: true },
     'fin-setting': { label: 'Finance setting', title: () => 'Finance setting', hidden: true },
@@ -131,10 +138,12 @@ export default definePage({
     if (!accounts.all.length) return [];
     const t = today.value, plan = payPlan(), extra = plan && nextExtra(plan, t), stale = staleDays();
     const f = forecast(t, 30), low = spendable() >= 0 && f.low.balance + putBy() < 0 ? f.points.find(p => p.balance < 0)! : null;
+    const due = payMoves(t), toMove = due?.started && due.left > 0 && daysBetween(due.period, t) <= 7 ? due : null;
     const lead = extra && addDays(extra.month, -14);
     return [
       // One line a month: the day it is expected moves a little with every payment.
       ...(low ? [{ key: `low:${monthStart(t)}`, title: `Your balance may run out around ${fmtShort(low.day)}`, body: everyday() ? 'Going by your bills and usual spending' : 'Going by your bills', since: t }] : []),
+      ...(toMove ? [{ key: `moves:${toMove.period}`, title: `Pay day: ${money(toMove.left)} to move, as you planned`, body: toMove.list.filter(m => !m.rec && !m.bank).map(m => `${m.name} ${money(m.amount)}`).join(', '), since: toMove.period }] : []),
       ...(extra && lead! <= t ? [{ key: `extra:${extra.month}`, title: `${fmtMonth(extra.month)} has an extra pay day`, body: `You are paid on ${extra.days.map(fmtShort).join(' and ')}. Decide what it is for.`, since: lead! }] : []),
       ...(stale !== null && stale > 30 ? [{ key: `stale:${addDays(t, -stale)}`, title: 'Import your latest bank statement', body: `The last payment here is from ${fmtFull(addDays(t, -stale))}`, since: addDays(t, 30 - stale) }] : []),
     ];

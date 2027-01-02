@@ -14,11 +14,8 @@ import { LineChart } from './charts';
 import { useAdvice } from './advise';
 import { goals as lifeGoals, type Goal as LifeGoal } from '../goals/data';
 import { filledBySaving, nextFor } from '../goals/Glance';
-import { moneyGoals } from './life-goals';
+import { moneyGoals, sumIn } from './life-goals';
 import { go } from '../../core/nav';
-
-/** "Build a £1,500 cushion" already says how much. */
-const sumIn = (title: string): Pence => { const m = title.match(/£\s?([\d,]+(?:\.\d{1,2})?)(k\b)?/i); return m ? Math.round(Number(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1) * 100) || 0 : 0; };
 
 const GoalEditor = ({ rec, life, close }: { rec?: Rec<Goal>; /** The goal from the Goals page this is the money for. */ life?: Rec<LifeGoal>; close: () => void }) => {
   const [d, setD] = useState<Goal>(rec?.data ?? { name: life?.data.title ?? '', target: life ? sumIn(life.data.title) : 0, start: 0, startDay: today.peek(), by: life?.data.target ?? null, regular: 0, pot: null });
@@ -78,6 +75,8 @@ const Entries = ({ rec, edit, close }: { rec: Rec<Goal>; edit: () => void; close
 };
 export const Savings = () => {
   const t = today.value, more = useAdvice();
+  // How much, where from and where to come first, then what it is for.
+  const at = more.findIndex(p => p.id === 'split') + 1;
   const [edit, setEdit] = useState<string | 'new' | null>(null), [adding, setAdding] = useState<string | null>(null), [looking, setLooking] = useState<string | null>(null), [pricing, setPricing] = useState<string | null>(null);
   const list = [...goals.all].sort((a, b) => a.createdAt - b.createdAt);
   const mine = moneyGoals().filter(x => !x.saving), inPots = mine.filter(x => x.pot), lifeRec = pricing ? lifeGoals.get(pricing) : undefined;
@@ -96,6 +95,7 @@ export const Savings = () => {
         {open.some(g => g.data.regular) && <Stat label={`Set aside each ${plan ? 'pay day' : 'month'}`} value={money(open.reduce((n, g) => n + g.data.regular, 0))} />}
       </div>}
       <Parts page="finance:savings" list={[
+      ...more.slice(0, at),
       { id: 'goals', title: 'Your savings goals', head: true, action: list.length + mine.length > 0 && <button type="button" class="link" onClick={() => setEdit('new')}>New goal</button>, el: <>
       {extra && pay && open[0] && <p class="notice">Your extra pay in {fmtMonth(extra.month)} is about {money(pay.data.amount)}. On its own it would {pay.data.amount >= open[0].data.target - goalSaved(open[0]) ? 'finish' : 'move on'} {open[0].data.name}{pay.data.amount < open[0].data.target - goalSaved(open[0]) && ` by ${Math.round((pay.data.amount / open[0].data.target) * 100)}%`}.</p>}
       <div class="cards">{list.map(g => {
@@ -123,7 +123,7 @@ export const Savings = () => {
         );
       })}</div>
       {!list.length && !mine.length && <Empty title="Nothing to save for yet"><p>Set a target and a date, and see what each pay day needs to put in.</p><button type="button" class="btn primary" onClick={() => setEdit('new')}>New savings goal</button></Empty>}</> },
-      ...more,
+      ...more.slice(at),
       shown.length > 3 && { id: 'time', title: 'Saved over time', el: <Card title="Saved over time"><LineChart label="Total saved, week by week" lines={[{ name: 'Saved', points: shown.map(w => moves.filter(m => m.day <= w).reduce((n, m) => n + m.amount, 0)) }]} x={i => fmtShort(shown[i])} xFull={i => fmtFull(shown[i])} /></Card> },
       ]} />
       {(edit === 'new' || editRec) && <GoalEditor rec={editRec} close={() => setEdit(null)} />}
