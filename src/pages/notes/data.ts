@@ -98,8 +98,8 @@ export const snippet = (parts: Parts = {}) => searchText(parts).replace(/\s+/g, 
 export const noteAsText = (t: NoteType, head: string, parts: Parts = {}) =>
   [head, ...partsFor(t, parts).filter(p => !isBlank(parts[p.id])).map(p => `${p.label}\n${p.type === 'rating' ? `${parts[p.id]} out of 5` : valueText(parts[p.id])}`)].filter(Boolean).join('\n\n');
 
-export const addQuick = (text: string, more: Partial<QuickNote> = {}) => {
-  const r = quickNotes.add({ text: text.trim(), read: false, snoozedUntil: null, ...more });
+export const addQuick = (text: string, more: Partial<QuickNote> = {}, id?: string) => {
+  const r = quickNotes.add({ text: text.trim(), read: false, snoozedUntil: null, ...more }, id);
   emit('activity', { type: 'note.quick' });
   return r;
 };
