@@ -70,7 +70,7 @@ $OrbLook = @'
         <Ellipse Name="Light" Canvas.Left="20" Canvas.Top="38" Width="64" Height="52"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#90FFC06A" Offset="0"/><GradientStop Color="#00FFC06A" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
         <Ellipse Name="Smoke1" Canvas.Left="60" Canvas.Top="33" Width="5" Height="5" Fill="#B0D5DCF0" Opacity="0"><Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform></Ellipse>
         <Ellipse Name="Smoke2" Canvas.Left="60" Canvas.Top="33" Width="6.5" Height="6.5" Fill="#90D5DCF0" Opacity="0"><Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform></Ellipse>
-        <Rectangle Canvas.Left="60" Canvas.Top="38" Width="6" Height="14" Fill="#FF2C2440"/>
+        <Rectangle Canvas.Left="60" Canvas.Top="38" Width="6" Height="14" Fill="#FF4A3A58"/>
         <Path Fill="#FF3A3152" Data="M34,55 L70,55 L70,77 L34,77 Z"/>
         <Path Fill="#FF2F2745" Data="M58,55 L70,55 L70,77 L58,77 Z"/>
         <Path Fill="#FF573F5C" Data="M30,57 L50,37.5 L54,37.5 L74,57 Z"/>
@@ -123,7 +123,7 @@ $PanelLook = @'
       <TextBlock Name="Said" Foreground="#FFF2C78E" FontSize="12.5" TextWrapping="Wrap" Margin="2,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
       <Rectangle Height="1" Fill="#1EFFFFFF" Margin="0,13,0,9"/>
       <StackPanel Name="Tabs" Orientation="Horizontal" Margin="-4,0,0,5"/>
-      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="232" MinHeight="60"><StackPanel Name="Rows" Margin="0,0,6,0"/></ScrollViewer>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Height="186"><StackPanel Name="Rows" Margin="0,0,6,0"/></ScrollViewer>
       <Rectangle Height="1" Fill="#1EFFFFFF" Margin="0,9,0,10"/>
       <DockPanel><Button Name="More" Style="{StaticResource Quiet}" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="15" AutomationProperties.Name="Options" ToolTip="Options">&#xE713;</Button>
         <StackPanel Orientation="Horizontal"><Button Name="Open" Margin="0,0,8,0">Open dashboard</Button><Button Name="Cat">Call the cat</Button></StackPanel></DockPanel>
@@ -188,7 +188,8 @@ function Open-Page($page) {
       }
     } catch { Write-Problem $_; $h = $null }
     if ($h -and $h -ne [IntPtr]::Zero) {
-      if (Invoke-Call 'IsIconic' @(, $h)) { $null = Invoke-Call 'ShowWindow' @($h, 9) }
+      $small = try { [Windows.Automation.AutomationElement]::FromHandle($h).GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState -eq 'Minimized' } catch { $false }
+      if ($small) { $null = Invoke-Call 'ShowWindow' @($h, 9) } # back to the size it was
       if (Invoke-Call 'SetForegroundWindow' @(, $h)) { return }
     }
   }
@@ -298,7 +299,7 @@ function Add-Row($i, [string]$side) {
     [Windows.Controls.DockPanel]::SetDock($t, 'Left'); $null = $row.Children.Add($t)
   }
   if ($side) { $w = New-Object Windows.Controls.TextBlock; $w.Text = $side; $w.Foreground = $Faint; $w.FontSize = 12; $w.VerticalAlignment = 'Center'; $w.Margin = '8,0,4,0'; [Windows.Controls.DockPanel]::SetDock($w, 'Right'); $null = $row.Children.Add($w) }
-  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Padding = '4,5'
+  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Padding = if ($i.tick) { '4,5' } else { '30,5,4,5' } # words line up, tick or not
   $x = New-Object Windows.Controls.TextBlock; $x.Text = $i.t; $x.TextWrapping = 'Wrap'; $x.Foreground = if ($done) { $Faint } else { $White }; if ($done) { $x.TextDecorations = [Windows.TextDecorations]::Strikethrough }
   $b.Content = $x; $b.Tag = $i.p; $b.ToolTip = 'Open in the dashboard'; [Windows.Automation.AutomationProperties]::SetName($b, "Open: $($i.t)")
   $b.Add_Click({ param($s) try { Open-Page $s.Tag } catch { Write-Problem $_ } })
@@ -366,7 +367,7 @@ function Show-Kind {
 }
 function Say([string]$text) { $ui.Said.Text = $text; $ui.Said.Visibility = if ($text) { 'Visible' } else { 'Collapsed' } }
 function Save-Words {
-  $text = $ui.Words.Text.Trim()
+  $text = $ui.Words.Text.Replace("`r`n", "`n").Trim()
   if (-not $text) { Say 'Write something first.'; return }
   $due = switch ($script:Due) { 'today' { (Get-Date).ToString('yyyy-MM-dd', $Plain) } 'tomorrow' { (Get-Date).AddDays(1).ToString('yyyy-MM-dd', $Plain) } default { $null } }
   Add-ToTray $script:Kind $text $(if ($script:Kind -eq 'todo') { $due })
@@ -461,11 +462,12 @@ function Show-Panel {
   $Panel.Show(); Set-PanelPlace
   $null = $Panel.Activate(); $null = $ui.Words.Focus(); $ui.Words.CaretIndex = $ui.Words.Text.Length
 }
-function Set-PanelPlace {
+# When only its height changes, its top stays where it is.
+function Set-PanelPlace([switch]$Stay) {
   $half = 75 * $State.size; $x = $Orb.Left + $half; $y = $Orb.Top + $half; $a = Get-Area $x $y; $gap = 56 * $State.size
   $w = $Panel.ActualWidth; $h = $Panel.ActualHeight
   $left = if ($x + $gap + $w -le $a.r) { $x + $gap } else { $x - $gap - $w }
-  $Panel.Left = [Math]::Max($a.l, [Math]::Min($a.r - $w, $left)); $Panel.Top = [Math]::Max($a.t, [Math]::Min($a.b - $h, $y - $h / 2))
+  $Panel.Left = [Math]::Max($a.l, [Math]::Min($a.r - $w, $left)); $Panel.Top = [Math]::Max($a.t, [Math]::Min($a.b - $h, $(if ($Stay) { $Panel.Top } else { $y - $h / 2 })))
 }
 
 function Start-Orb {
@@ -513,7 +515,7 @@ function Start-Orb {
     $ui.More.Add_Click({ try { $script:Tab = if ($script:Tab -eq 'options') { 'today' } else { 'options' }; Show-Rows } catch { Write-Problem $_ } })
     $Panel.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape') { $e.Handled = $true; $Panel.Hide() } })
     $Panel.Add_Deactivated({ if (-not $script:Busy) { $Panel.Hide() } }) # what was being written is still there next time
-    $Panel.Add_SizeChanged({ if ($Panel.IsVisible) { try { Set-PanelPlace } catch { Write-Problem $_ } } })
+    $Panel.Add_SizeChanged({ if ($Panel.IsVisible) { try { Set-PanelPlace -Stay } catch { Write-Problem $_ } } })
     $Panel.Add_Closing({ param($s, $e) $e.Cancel = $true; $Panel.Hide() }); $Orb.Add_Closing({ param($s, $e) $e.Cancel = $true })
 
     $look.Globe.Add_MouseEnter({ Move-To $look.Whole ([Windows.UIElement]::OpacityProperty) 1; foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Move-To $Orb.FindName('Lift') $p 1.07 } })
