@@ -443,7 +443,7 @@ function Start-Loop($of, [string]$what, [double]$from, [double]$to, [double]$sec
 function Move-To($of, $property, [double]$to) { $of.BeginAnimation($property, (New-Object Windows.Media.Animation.DoubleAnimation $to, (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(180))))) }
 
 # ---------------------------------------------------------------- Where it stands
-function Set-Size { $s = $Orb.FindName('Size'); $middle = @(($Orb.Left + $Orb.ActualWidth / 2), ($Orb.Top + $Orb.ActualHeight / 2)); $s.ScaleX = $s.ScaleY = $State.size; $Orb.UpdateLayout(); if ($Orb.IsVisible) { $Orb.Left = $middle[0] - 75 * $State.size; $Orb.Top = $middle[1] - 75 * $State.size } }
+function Set-Size { $s = $Orb.FindName('Size'); $middle = @(($Orb.Left + 75 * $s.ScaleX), ($Orb.Top + 75 * $s.ScaleY)); $s.ScaleX = $s.ScaleY = $State.size; $Orb.UpdateLayout(); if ($Orb.IsVisible) { $Orb.Left = $middle[0] - 75 * $State.size; $Orb.Top = $middle[1] - 75 * $State.size } }
 function Save-State { $State.x = $Orb.Left; $State.y = $Orb.Top; ConvertTo-Json $State | Set-Content -LiteralPath $StateFile -Encoding Ascii }
 # Screens in this window's own units. One that was unplugged must not take the orb with it.
 function Get-Area([double]$x, [double]$y) {

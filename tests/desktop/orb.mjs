@@ -75,7 +75,7 @@ try {
   await button('Note'); online = false; await type('Written offline'); await type('{ENTER}'); await until('it waits', () => now().tray === 1 && /waiting/.test(now().sum)); assert(!readFileSync(join(box, 'unsent.txt'), 'utf8').includes('offline'), 'locked while it waits');
   await type('{ESC}'); await until('Escape closes it', () => !now().open);
   writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')); online = true; orb = start();
-  await until('it comes back', now, 40000); await until('what waited arrives', () => got.some(i => i.text === 'Written offline')); assert(Math.abs(now().orb[0] - to[0]) < 12, 'where it was left'); assert(!existsSync(join(box, 'unsent.txt')));
+  await until('it comes back', now, 40000); await until('what waited arrives', () => got.some(i => i.text === 'Written offline')); assert(Math.abs(now().orb[0] - to[0]) < 4, `where it was left: ${now().orb}`); assert(!existsSync(join(box, 'unsent.txt')));
   // A click brings the dashboard that is already open to the front, and it goes beneath that
   const count = (await browser.pages()).length; await press(now().orb); await until('the dashboard is in front', async () => (await page.evaluate(() => document.visibilityState)) === 'visible', 8000); await wait(1500); await photo('12-beneath');
   assert.equal((await browser.pages()).length, count, 'no second tab'); assert.equal(now().above, false, 'beneath the window');
@@ -83,7 +83,7 @@ try {
   await openPanel(); await button('Options'); await button('Keep above my windows'); await type('{ESC}'); await press(now().orb); await wait(1800); assert.equal(now().above, true); await photo('13-above');
   assert.equal(problems(), '');
   // Disconnected on the dashboard: it takes itself off
-  gone = true; await openPanel(); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); setTimeout(r, 15000); }); assert(!existsSync(join(box, 'key.txt')), 'nothing left behind');
+  gone = true; await do_('move', ...now().orb); await do_('menu'); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); setTimeout(r, 15000); }); assert(!existsSync(join(box, 'key.txt')), 'nothing left behind');
   assert.equal(new Set(got.map(i => i.id)).size, got.length);
   console.log('Desktop orb test passed');
 } catch (e) { await photo('failed').catch(() => {}); console.log('got', JSON.stringify(got)); throw e; } finally {
