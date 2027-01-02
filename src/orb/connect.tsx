@@ -19,7 +19,7 @@ const SetUp = () => {
   const make = async () => { setBusy(true); await attempt(async () => { const l = command(await invite()); setLine(l); void copy(l); }); setBusy(false); };
   return (
     <ol class="link-steps">
-      <li>{line ? <><code class="desk-line">{line}</code><button type="button" class="btn" onClick={() => void copy(line)}>Copy it again</button></> : <button type="button" class="btn primary" disabled={busy} onClick={() => void make()}>Copy the set-up line</button>} It works once, for ten minutes. It downloads <a href={`./${FILE}`} target="_blank" rel="noreferrer">a script you can read</a>.</li>
+      <li>{line ? <><code class="desk-line">{line}</code><button type="button" class="btn" style={{ margin: '10px 4px 0 0' }} onClick={() => void copy(line)}>Copy it again</button></> : <button type="button" class="btn primary" disabled={busy} onClick={() => void make()}>Copy the set-up line</button>} It works once, for ten minutes. It downloads <a href={`./${FILE}`} target="_blank" rel="noreferrer">a script you can read</a>.</li>
       <li>Open <b>Windows PowerShell</b> from the Start menu, paste the line and press Enter.</li>
       <li>The orb appears at the top right of your desktop. Drag it where you like.</li>
     </ol>

@@ -150,11 +150,13 @@ function Find-Call($name, $count) {
 function Invoke-Call($name, [object[]]$with) {
   $m = Find-Call $name $with.Count
   if (-not $m) { return $null }
-  $types = $m.GetParameters()
+  $types = $m.GetParameters(); $plain = New-Object object[] $with.Count # PowerShell's own wrapping is taken off: these calls want the bare thing
   for ($i = 0; $i -lt $with.Count; $i++) {
-    if ($with[$i] -is [IntPtr] -and $types[$i].ParameterType -eq [Runtime.InteropServices.HandleRef]) { $with[$i] = New-Object Runtime.InteropServices.HandleRef $null, $with[$i] }
+    $v = if ($null -eq $with[$i]) { $null } else { $with[$i].PSObject.BaseObject }
+    if ($v -is [IntPtr] -and $types[$i].ParameterType -eq [Runtime.InteropServices.HandleRef]) { $v = (New-Object Runtime.InteropServices.HandleRef $null, $v).PSObject.BaseObject }
+    $plain[$i] = $v
   }
-  $m.Invoke($null, $with)
+  $m.Invoke($null, $plain)
 }
 function Get-Words($name, [IntPtr]$h) { $s = New-Object Text.StringBuilder 300; $null = Invoke-Call $name @($h, $s, 300); $s.ToString() }
 # Beneath your windows, unless the desktop itself is in front, or you chose otherwise. Otherwise "Show desktop" would hide it too.
