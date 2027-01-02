@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/desktop/setup.ps1
       - run: node tests/desktop/run.mjs pictures
         env: { PRINT_PICTURES: 1 }
       - if: always()

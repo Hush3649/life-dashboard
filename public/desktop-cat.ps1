@@ -410,7 +410,7 @@ class Cat : Window {
   // Behind something: the part of him below `edge` is not drawn. Up for a look, and down again.
   void Peek(double px, double edge, int times, Spot after) {
     Action<string, double, double> to = (p, feet, ms) => plan.Enqueue(new Step { Pose = p, To = new Spot(px, edge + feet * S, null), Ms = ms, FromLine = edge });
-    var low = 46.0; var eyes = 24.0;
+    var low = 46.0; var eyes = 19.0;
     to("crouch", low, 260);
     for (var n = 0; n < times; n++) { plan.Enqueue(new Step { Pose = "idle", Ms = 700 + dice.Next(1500), FromLine = edge }); to("idle", eyes, 420); plan.Enqueue(new Step { Pose = "look", Ms = 1100 + dice.Next(1600), FromLine = edge }); to("idle", low, 160); }
     plan.Enqueue(new Step { Pose = "idle", Ms = 900, FromLine = edge });

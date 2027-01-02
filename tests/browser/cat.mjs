@@ -88,6 +88,14 @@ try {
         const played = await scene(page, css, shot, label.split(' ')[0]);
         assert(played.has('leap'), `${label}: ${[...played]}`);
       }
+      // Picked up by the scruff, and dropped
+      await page.waitForFunction(() => document.querySelector('.creature-hold')?.style.pointerEvents !== 'none', { polling: 20 });
+      const at = await page.$eval('.creature-hold', b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .6]; });
+      await page.mouse.move(...at); await page.mouse.down(); await page.mouse.move(700, 300, { steps: 6 });
+      assert(await page.$('.creature.held') && await page.$('.creature.away'), 'hangs from the pointer');
+      await shot('held');
+      await page.mouse.up(); await wait(900);
+      assert(!await page.$('.creature.held') && Math.abs(await page.$eval('.creature', e => e.getBoundingClientRect().bottom - e.parentElement.getBoundingClientRect().bottom)) < 3, 'lands on the floor');
       await choose(page);
       await wait(100);
       assert((await page.$eval('.menu-title', e => e.textContent)).includes('full'), 'the menu says it has eaten');

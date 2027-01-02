@@ -60,8 +60,8 @@ try {
   await seen('hide', '08-hides', a => a.line > 0 && a.pose === 'look');
   await until('out again', async () => (await ask('hello')).pose === 'happy', 20000);
   const before = new Map(now.icons.map(i => [i[0], i]));
-  await ask('do', { act: 'ride' });
-  now = await until('an icon moved', async () => { const a = await ask('hello'); return Object.keys(a.moved).length && a; }, 15000); await photo('09-moved-an-icon');
+  await ask('do', { act: 'ride' }); await wait(2150); await photo('09-moving-an-icon');
+  now = await until('an icon moved', async () => { const a = await ask('hello'); return Object.keys(a.moved).length && a; }, 15000); await wait(1000); await photo('09-moved-an-icon');
   const shifted = now.icons.filter(i => before.get(i[0])[1] !== i[1] || before.get(i[0])[2] !== i[2]);
   console.log('moved', JSON.stringify(shifted), JSON.stringify(now.moved)); assert.equal(shifted.length, 1, 'one icon, by itself');
   await ask('do', { act: 'back' }); await wait(600); now = await ask('hello');
