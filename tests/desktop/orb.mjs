@@ -95,7 +95,7 @@ try {
   const count = (await browser.pages()).length; await press(now().orb); await until('the dashboard is in front', async () => (await page.evaluate(() => document.visibilityState)) === 'visible', 8000); await wait(1500); await photo('12-beneath');
   assert.equal((await browser.pages()).length, count, 'no second tab'); assert.equal(now().above, false, 'beneath the window'); assert.equal(card('notes').above, false);
   await bare(); await until('in sight again on the desktop', () => now().above === true); await wait(600);
-  await openPanel(); await button('Options'); await button('Keep above my windows'); await type('{ESC}'); await press(now().orb); await wait(1800); assert.equal(now().above, true); await photo('13-above');
+  await openPanel(); await button('Options'); await button('Keep above my windows'); await wait(400); await photo('13-options'); await until('it is ticked', () => JSON.parse(readFileSync(join(box, 'state.json'), 'utf8')).above === true); await type('{ESC}'); await press(now().orb); await wait(1800); assert.equal(now().above, true); await photo('13-above');
   assert.equal(problems(), '');
   // Disconnected on the dashboard: it takes itself off
   gone = true; await do_('move', ...now().orb); await do_('menu'); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); setTimeout(r, 15000); }); assert(!existsSync(join(box, 'key.txt')), 'nothing left behind');
