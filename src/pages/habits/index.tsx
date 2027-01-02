@@ -6,7 +6,7 @@ import { reorder } from '../../core/order';
 import { addDays, addMonths, fmtFull, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { tintOf } from '../../core/looks';
-import { CardName, Dialog, Empty, Field, openMenu, PageHead, Segmented, Tile, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { CardName, Dialog, Empty, Field, openMenu, PageHead, Segmented, Tile, toast, toastDeleted, useSortable, type MenuItem, useCardView } from '../../core/ui';
 import { sleeps, steps, workouts } from '../fitness/data';
 import { placeName, placeOf } from '../goals/data';
 import { addHabit, archivedHabits, autoText, dayIs, habits, habitsOn, habitWeek, historyOf, isDone, lastWeeks, liveHabits, planText, runOf, setHabit, share, sum, sweepHabits, weekDays, type DayIs, type Habit } from './data';
@@ -197,7 +197,7 @@ export const HabitCard = ({ view = 'list' }: { view?: HabitView }) => {
     </section>
   );
 };
-const Widget = () => <HabitCard />;
+const Widget = () => <HabitCard view={(useCardView() || 'list') as HabitView} />;
 const KeepingCard = () => {
   const list = tracks(today.value).filter(x => x.now !== null);
   return (
@@ -209,7 +209,7 @@ const KeepingCard = () => {
 };
 
 export default definePage({
-  id: 'habits', title: 'Habits', icon: 'badge-check', group: 'grow', position: 2, keywords: 'habit tracker streak routine keeping up progress consistency', component: Page, widget: Widget,
+  id: 'habits', title: 'Habits', icon: 'badge-check', group: 'grow', position: 2, keywords: 'habit tracker streak routine keeping up progress consistency', component: Page, widget: Widget, views: [{ id: 'week', label: 'This week' }, { id: 'ticks', label: 'Ticks only' }],
   kinds: {
     habit: { label: 'Habit', title: (d: Habit) => d.title, text: (d: Habit) => d.why },
     'habit-mark': { label: 'Habit tick', title: () => 'Habit tick', hidden: true },

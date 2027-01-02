@@ -92,7 +92,7 @@ export const Grid = () => {
     const spotOf = (id: string) => s.list.find(x => x.id === id)!;
     const steps = (id: string) => (s.sizing?.id === id ? s.sizing.size : stepsOf(sizeOf(spotOf(id)), s.cols, s.per));
     const tall = (id: string) => (!big() || spotOf(id).view === 'title' ? null : s.sizing?.id === id ? s.sizing.tall : spotOf(id).tall ?? null);
-    for (const el of els) { const id = el.dataset.card!, h = tall(id); el.classList.toggle('tall', !!h); el.style.height = h ? `${h}px` : ''; el.style.width = `${steps(id) * s.step - GAP}px`; }
+    for (const el of els) { const id = el.dataset.card!, h = tall(id); el.classList.toggle('tall', !!h); el.classList.toggle('slim', s.per > 1 && steps(id) === 1); el.style.height = h ? `${h}px` : ''; el.style.width = `${steps(id) * s.step - GAP}px`; }
     const all = els.map(el => ({ id: el.dataset.card!, h: el.querySelector(':scope > .card') ? el.offsetHeight : 0 }));
     s.boxes = all.filter(b => b.h > 0).map(b => { const at = spotOf(b.id).at?.[s.cols]; return { ...b, size: steps(b.id), col: at !== undefined ? Math.round(at * s.per) : s.auto.get(b.id) }; });
     if (s.sizing) s.boxes = widen(s.boxes, s.sizing.id, s.sizing.size, s.steps, s.per);

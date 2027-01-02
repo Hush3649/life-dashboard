@@ -98,7 +98,8 @@ try {
   const text = () => page.$eval('[data-card="today"] .line span', e => Math.round(e.getBoundingClientRect().height));
   const before2 = [await wide(), await text()];
   await click('Add cards');
-  await click('Large', 'dialog');
+  const slide = (label, v) => page.$eval(`dialog input[aria-label="${label}"]`, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  await slide('Size of all cards', 100);
   await click('Done', 'dialog');
   await wait(450);
   const big = [await wide(), await text()];
@@ -106,15 +107,56 @@ try {
   await packed();
   await shot('large');
   await menu('[data-card="group:money"] h2');
-  await click('Size of all cards', '.menu');
-  await click('Small', '.menu');
+  await click('Size', '.menu');
+  await slide('All cards', 75);
   await wait(450);
   await packed();
   await shot('small');
-  await menu('[data-card="group:money"] h2');
-  await click('Size of all cards', '.menu');
-  await click('Medium', '.menu');
+  await slide('All cards', 85);
   await wait(450);
+
+  // One card on its own: what is in it, its height, and back again.
+  const money = () => card('group:money'), text2 = () => page.$eval('[data-card="group:money"] h2', e => Math.round(e.getBoundingClientRect().height)), first = [await money(), await text2()];
+  await slide('What is in it', 130);
+  await wait(450);
+  assert(await text2() > first[1] * 1.3 && await text() === before2[1], 'only one card changes');
+  await click('Chosen', 'dialog'); await slide('Pixels tall', 400); await wait(450);
+  assert.equal((await money()).h, 400);
+  await packed(); await shot('one-card');
+  await click('Reset this one', 'dialog'); await click('Done', 'dialog'); await wait(450);
+  assert.deepEqual([(await money()).w, (await money()).h], [first[0].w, first[0].h]);
+
+  // Its corner: half a column narrower or wider, and any height. A double click undoes it.
+  const pull = async (id, dx, dy) => { await show(`[data-card="${id}"]`); const b = await box(`[data-card="${id}"] [data-corner]`); await drag([b.x + 18, b.y + 18], [b.x + 18 + dx, b.y + 18 + dy]); return card(id); };
+  const inbox0 = await card('page:inbox');
+  const taller = await pull('page:inbox', 0, 120);
+  assert(Math.abs(taller.h - inbox0.h - 120) < 3 && taller.w === inbox0.w, `a corner pulled down: ${JSON.stringify([inbox0, taller])}`);
+  const slim = await pull('page:inbox', -inbox0.w / 2, 0);
+  assert(Math.abs(slim.w - (inbox0.w - 14) / 2) < 3, `half a column: ${slim.w}`);
+  await packed(); await shot('half');
+  await page.click('[data-card="page:inbox"] [data-corner]', { count: 2 }); await wait(450);
+  assert.deepEqual([(await card('page:inbox')).w, (await card('page:inbox')).h], [inbox0.w, inbox0.h]);
+
+  // Views: a section as a list, a card put away behind its name, and the notes card's own.
+  const view = async (id, name) => { await show(`[data-card="${id}"] h2`); await menu(`[data-card="${id}"] h2`); await click('View', '.menu'); await click(name, '.menu'); await wait(450); };
+  await view('group:money', 'List'); assert(await page.$('[data-card="group:money"] .as-rows'));
+  await view('group:money', 'Just the heading'); assert((await money()).h < 70); await packed();
+  await click('Show what is in Money section'); await wait(300); assert((await money()).h > 100);
+  await view('page:notes', 'List of entries'); assert.match(await page.$eval('[data-card="page:notes"]', e => e.innerText), /^Notes/); await shot('views');
+  await view('page:notes', 'Hide what it says'); assert.match(await page.$eval('[data-card="page:notes"]', e => e.innerText), /Nothing written yet/);
+
+  // Every width, for every kind of card, really changes it, and the card stays under the pointer's row of columns.
+  for (const id of ['group:money', 'page:inbox', 'today']) for (const name of ['Half a column', 'One and a half columns', 'The full width', 'One column']) {
+    const old = await card(id);
+    await show(`[data-card="${id}"] h2`); await menu(`[data-card="${id}"] h2`); await click('Width', '.menu'); await click(name, '.menu'); await wait(450);
+    assert.notEqual((await card(id)).w, old.w, `${id} to ${name}`); await packed();
+  }
+  // A width chosen on a big screen is shown as what fits here, so choosing that much again is not offered.
+  await menu('[data-card="today"] h2'); await click('Width', '.menu'); await click('Three columns', '.menu'); await wait(450);
+  await page.setViewport({ width: 1100, height: 1000 }); await wait(450);
+  await menu('[data-card="today"] h2'); await click('Width', '.menu'); assert.equal(await page.$eval('.menu button:disabled', e => e.textContent), 'The full width');
+  await page.keyboard.press('Escape'); await page.setViewport({ width: 1560, height: 1000 }); await wait(450);
+  await menu('[data-card="today"] h2'); await click('Width', '.menu'); await click('One column', '.menu'); await wait(450);
 
   // Width, moving from the menu, removing and undoing.
   assert((await menu('[data-card="group:money"] h2')).includes('Width'));
@@ -197,6 +239,30 @@ try {
   assert((await menu('.page-head h1')).some(t => t.includes('task')));
   await shot('menu-page');
   await page.keyboard.press('Escape');
+
+  // A page shown smaller, and as a list.
+  await menu('.page-head h1'); await click('Size of this page', '.menu');
+  const pageText = () => page.$eval('.page-head h1', e => e.getBoundingClientRect().height), h1 = await pageText();
+  await page.$eval('dialog input[type=range]', e => { e.value = 75; e.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(100);
+  assert(await pageText() < h1 * 0.8); await shot('page-small');
+  await click('Reset this page', 'dialog'); await wait(100); assert.equal(await pageText(), h1); await click('Done', 'dialog');
+
+  // Quick links: a known logo, a program, names off and on.
+  await click('Add a quick link'); await page.type('dialog input[inputmode=url]', 'open.spotify.com'); await click('Save', 'dialog');
+  await click('Add a quick link'); await click('Program', 'dialog'); await page.select('dialog select', 'calculator:'); await shot('add-link'); await click('Save', 'dialog');
+  await page.waitForSelector('.quick-list .logo svg');
+  assert.deepEqual(await page.$$eval('.quick-list a', l => l.slice(-2).map(a => [a.textContent, a.getAttribute('href'), a.target])), [['open.spotify.com', 'https://open.spotify.com/', '_blank'], ['Calculator', 'calculator:', '']]);
+  await shot('links');
+  await menu('.quick-list a'); await click('Show logos only', '.menu'); assert(await page.$('.quick-links.bare')); await shot('links-bare');
+  await menu('.quick-list a'); await click('Show the names', '.menu');
+
+  // Something in the calendar today is said softly, and can be put away.
+  await page.evaluate(() => { location.hash = 'calendar'; }); await page.waitForSelector('.day-add input');
+  await page.type('.day-add input', 'Haircut'); await page.keyboard.press('Enter'); await wait(150);
+  await page.evaluate(() => { location.hash = 'home'; }); await page.waitForSelector('.today-line');
+  assert.match(await page.$eval('.today-line', e => e.innerText.replace(/\s+/g, ' ')), /Haircut today/); await page.$eval('main', e => { e.scrollTop = 0; }); await shot('today-line');
+  await click('Put away for today'); await wait(100); assert.equal(await page.$('.today-line'), null);
+  await click('Undo'); await page.waitForSelector('.today-line');
 
   // Phone: one column, cards moved by their grip, and menus that open over the list of pages.
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

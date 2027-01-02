@@ -23,6 +23,8 @@
 .slot.sizing { z-index: 6; transition: none !important; } .slot.sizing > .card { border-color: var(--accent-ink); }
 .title-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 10px; } .title-card h2 { font-size: 1.0625rem; } .title-card h2 > * { display: flex; align-items: center; gap: 10px; } .title-card > .icon-btn { margin: 0 -10px 0 0; } .slot > .title-card::before { display: none; }
 .group-card.as-rows > div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-inline: 0; } .as-rows .app-tile { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0; text-align: left; } .as-rows .app-tile > span:not(.tile) { flex: 1; } .as-rows .app-tile .badge { position: static; }
+/* Half a column: names before details. */
+.slot.slim > .card { padding: 16px; } .slim :is(.line, .mini) small { display: none; } .slim .buttons { flex-direction: column; align-items: stretch; }
 /* The size box stands aside, so that the card can be seen changing. */
 .dialog:has(.card-size) { width: min(400px, calc(100vw - 24px)); margin: auto 24px 24px auto; } .dialog:has(.card-size)::backdrop { background: none; } .card-size { display: grid; gap: 4px; } .card-size select { width: auto; max-width: 60%; } .card-size .slide { width: 200px; }
 /* What is on today. */

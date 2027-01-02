@@ -2,7 +2,7 @@
 import type { DateItem } from '../../core/registry';
 import type { Day } from '../../core/dates';
 
-export interface Happening { id: string; title: string; /** "at 09:30", "on now, until 10:00" or "all day". */ when: string; /** Minutes until it starts: 0 or less once it is on, and nothing for a whole day. */ left: number | null; item: DateItem }
+export interface Happening { id: string; title: string; /** "at 09:30", "on now, until 10:00" or "today". */ when: string; /** Minutes until it starts: 0 or less once it is on, and nothing for a whole day. */ left: number | null; item: DateItem }
 const minutes = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const inWords = (n: number) => (n <= 1 ? 'in a minute' : n < 60 ? `in ${n} minutes` : 'in an hour');
 
@@ -17,5 +17,5 @@ export const happenings = (items: readonly DateItem[], t: Day, at: number): Happ
   if (ends !== null && ends <= at) return [];
   const until = ends !== null && item.endTime ? `, until ${item.endTime}` : '';
   const left = starts !== null ? starts - at : item.time && last === t && item.endTime ? 0 : null;
-  return [{ id: `${item.id}|${item.day}`, title: item.title, left, item, when: left === null ? 'all day' : left <= 0 ? `on now${until}` : left <= 60 ? `${inWords(left)}, at ${item.time}` : `at ${item.time}` }];
+  return [{ id: `${item.id}|${item.day}`, title: item.title, left, item, when: left === null ? 'today' : left <= 0 ? `on now${until}` : left <= 60 ? `${inWords(left)}, at ${item.time}` : `at ${item.time}` }];
 }).sort((a, b) => (a.left ?? 1e4) - (b.left ?? 1e4));

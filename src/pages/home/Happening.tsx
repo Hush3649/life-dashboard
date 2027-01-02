@@ -26,7 +26,7 @@ export const TodayLine = () => {
       { label: 'Stop showing this', icon: 'close', line: true, run: off },
     ], 'In your calendar today')}>
       <Icon of="calendar" size={18} />
-      <p>{list.slice(0, MOST).map((h, i) => <span key={h.id}><button type="button" onClick={() => (h.item.open ? h.item.open() : go('calendar', h.item.id))}>{h.title}</button> {i || h.left !== null ? '' : 'is on '}{h.when}</span>)}{list.length > MOST && <span><button type="button" onClick={() => go('calendar')}>{list.length - MOST} more</button></span>}</p>
+      <p>{list.slice(0, MOST).map(h => <span key={h.id}><button type="button" onClick={() => (h.item.open ? h.item.open() : go('calendar', h.item.id))}>{h.title}</button> {h.when}</span>)}{list.length > MOST && <span><button type="button" onClick={() => go('calendar')}>{list.length - MOST} more</button></span>}</p>
       <button type="button" class="icon-btn" aria-label="Put away for today" title="Put away for today" onClick={close}><Icon of="close" size={16} /></button>
     </section>
   );

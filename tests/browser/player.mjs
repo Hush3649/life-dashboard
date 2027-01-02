@@ -3,7 +3,7 @@
 // The server's own rules are tested in supabase/tests/player_test.sql.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
@@ -27,14 +27,15 @@ const api = createServer(async (req, res) => {
   if (path.endsWith('/player_beat')) {
     if (waiting?.secret === b.secret) return send(200, { state: 'waiting' });
     if (p?.secret !== b.secret) return send(200, { state: 'gone' });
+    if (b.programs) p.programs = b.programs;
     if (b.playing) Object.assign(p, { playing: b.playing, at: now, art: b.art ?? (p.key === b.playing.art ? p.art : null), key: b.playing.art });
     p.seen = now;
     const presses = p.presses; p.presses = [];
     return send(200, { state: 'on', watched: true, presses });
   }
   if (path.endsWith('/player_approve')) { const ok = waiting?.code === b.digits; if (ok) { p = { secret: waiting.secret, presses: [], seen: now }; waiting = null; } return send(200, ok); }
-  if (path.endsWith('/player_now')) return send(200, !p ? { state: 'none' } : { state: 'on', seen: (now - p.seen) / 1000, age: (now - p.at) / 1000, playing: p.playing ?? null, artKey: p.key ?? null, ...(p.key !== b.have && { art: p.art ?? null }) });
-  if (path.endsWith('/player_press')) { pressed.push(b); p?.presses.push(b); return send(200, !!p); }
+  if (path.endsWith('/player_now')) return send(200, !p ? { state: 'none' } : { state: 'on', seen: (now - p.seen) / 1000, age: (now - p.at) / 1000, playing: p.playing ?? null, ...(p.programs && { programs: p.programs }), artKey: p.key ?? null, ...(p.key !== b.have && { art: p.art ?? null }) });
+  if (path.endsWith('/player_press')) { pressed.push(b); p?.presses.push(b); return send(200, !!p && (b.button !== 'open' || !!p.programs?.includes(b.app))); }
   if (path.endsWith('/player_remove')) { p = null; return send(200, true); }
   send(404, { message: path });
 }).listen(PORT);
@@ -43,6 +44,7 @@ const api = createServer(async (req, res) => {
 const box = mkdtempSync('/tmp/laptop-'), stage = `${box}/playing.json`, done = `${box}/pressed.txt`;
 const track = (app, title, artist, playing, more = {}) => ({ app, title, artist, album: '', playing, length: 224, at: 75, seek: true, next: true, previous: true, ...more });
 let scene = [];
+const folder = `${box}/home/Life dashboard programs`; let programs = [];
 const show = list => { scene = list; writeFileSync(stage, JSON.stringify(list)); };
 show([track('Spotify.exe', 'Night Drive Home', 'The Quiet Lamps', true), track('Chrome', 'How canals work – a history', 'Waterways Channel', false, { next: false, previous: false })]);
 let helper, output = '', timer;
@@ -52,7 +54,7 @@ const startLaptop = () => {
     let last = '';
     timer = setInterval(async () => {
       const shape = JSON.stringify(scene), names = { 'Spotify.exe': 'Spotify' };
-      const r = await (await fetch(`http://localhost:${PORT}/rpc/player_beat`, { method: 'POST', body: JSON.stringify({ secret: 'stand-in', ...(shape !== last && { playing: { v: 1, art: scene.length ? 'k' : null, sessions: scene.map(s => ({ ...s, name: names[s.app] ?? s.app })) }, art: scene.length ? COVER : null }) }) })).json();
+      const r = await (await fetch(`http://localhost:${PORT}/rpc/player_beat`, { method: 'POST', body: JSON.stringify({ secret: 'stand-in', ...(shape !== last && { playing: { v: 1, art: scene.length ? 'k' : null, sessions: scene.map(s => ({ ...s, name: names[s.app] ?? s.app })) }, art: scene.length ? COVER : null }), programs }) })).json();
       if (r.state === 'on') last = shape;
       for (const x of r.presses ?? []) { if (x.button === 'play' || x.button === 'pause') scene = scene.map(s => (s.app === x.app ? { ...s, playing: x.button === 'play' } : s)); writeFileSync(done, `${existsSync(done) ? readFileSync(done) : ''}${x.button} ${x.app ?? ''} ${x.seconds ?? ''}\n`); }
     }, 300);
@@ -61,6 +63,9 @@ const startLaptop = () => {
   const source = readFileSync(new URL('../../public/laptop-media.ps1', import.meta.url), 'utf8');
   const fake = `
 $Shortcut = Join-Path $Folder 'startup.lnk'
+$Programs = '${folder}'
+function Open-Shortcut($file) { Add-Content '${done}' "opened $($file.Name)" }
+function Show-Programs { }
 function Add-Startup { Set-Content $Shortcut 'x' }
 function Start-Background { Start-Process '${PWSH}' -ArgumentList '-NoProfile', '-File', $Installed, '-Background' }
 function Open-Media { }
@@ -127,6 +132,28 @@ try {
   await click('Play How canals work – a history'); await until(() => /play Chrome/.test(did()), 'the other player too');
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await page.waitForSelector('.np'); assert.deepEqual(await page.$eval('.np', e => { const right = e.getBoundingClientRect().right; return [...e.querySelectorAll('*:not(.np-back)')].filter(x => x.getBoundingClientRect().right > right + 1).map(x => x.className); }), [], 'nothing sticks out on a phone'); await shot('phone', '.np');
+
+  // Programs: what is in the laptop's folder can be a quick link, and only that.
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 2 });
+  await page.waitForSelector('[aria-label="Add a quick link"]');
+  mkdirSync(folder, { recursive: true }); for (const f of ['Word.lnk', 'Caf\u00e9 [1].url', 'notes.txt', 'run.bat']) writeFileSync(`${folder}/${f}`, 'x');
+  programs = ['Café [1]', 'Word'];
+  const link = n => page.evaluate(n => [...document.querySelectorAll('.quick-list .link-name')].find(x => x.textContent === n).closest('button').click(), n);
+  const choices = () => page.$$eval('dialog optgroup[label*=laptop] option', l => l.map(o => o.textContent));
+  await click('Add a quick link'); await click('Program'); await until(async () => (await choices()).length === 2, 'the programs are listed');
+  assert.deepEqual(await choices(), ['Café [1]', 'Word']);
+  for (const n of ['Café [1]', 'Word']) { if (!(await page.$('dialog select'))) { await click('Add a quick link'); await click('Program'); await until(async () => (await choices()).length === 2, 'listed again'); } await page.select('dialog select', `laptop:${encodeURIComponent(n)}`); await click('Save'); await wait(200); }
+  await shot('programs', '.top-bar');
+  await link('Word'); await until(`/Opening Word on your laptop/.test(document.body.innerText)`); await link('Café [1]');
+  if (PWSH) await until(() => /opened Word.lnk/.test(did()) && /opened Café \[1\].url/.test(did()), 'the helper opened them'); else await until(() => /open Word/.test(did()), 'the laptop was asked');
+  programs = ['Café [1]']; rmSync(`${folder}/Word.lnk`); await wait(6000);
+  await link('Word'); await until(`/Word could not be opened/.test(document.body.innerText)`);
+  if (PWSH) {
+    // Running a newer file over a connected helper keeps the connection.
+    const key = p.secret, again = spawn(PWSH, ['-NoProfile', '-File', `${box}/laptop-media.ps1`], { env: { ...process.env, HOME: `${box}/home`, XDG_DATA_HOME: `${box}/home` } });
+    let said = ''; again.stdout.on('data', d => { said += d; }); again.stdin.write('\n'); await until(() => /still connected/.test(said), `the update: ${said}`);
+    const seen = p.seen; await until(() => p.seen > seen + 1000, 'and it runs again'); assert.equal(p.secret, key); again.kill();
+  }
   show([]); await until(`!document.querySelector('.np')`, 'the card goes when nothing is open');
 
   await page.evaluate(() => { location.hash = 'connections'; });
@@ -134,7 +161,7 @@ try {
   await page.evaluate(() => document.querySelector('[data-link=laptop] .link').click()); await wait(200);
   await page.evaluate(() => [...document.querySelectorAll('dialog')].at(-1).querySelector('.danger').click());
   await page.waitForSelector('[data-link=laptop] form');
-  if (PWSH) await until(() => !existsSync(`${box}/home/LifeDashboardMedia`), 'the helper removed itself');
+  if (PWSH) { await until(() => !existsSync(`${box}/home/LifeDashboardMedia`), 'the helper removed itself'); assert(existsSync(folder), 'and left the shortcuts alone'); }
   assert.deepEqual(errors, []);
   console.log(`ok${PWSH ? ', with the real helper' : ''}`);
 } finally {

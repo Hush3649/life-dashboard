@@ -36,6 +36,8 @@ const Edit = ({ rec, close }: { rec?: Rec<QuickLink>; close: () => void }) => {
   const [title, setTitle] = useState(rec?.data.title ?? ''), [url, setUrl] = useState(rec?.data.url ?? ''), [logo, setLogo] = useState(rec?.data.logo);
   const first = rec && targetOf(rec.data.url), [kind, setKind] = useState<'web' | 'program'>(first && first.type !== 'web' ? 'program' : 'web');
   const pick = useRef<HTMLInputElement>(null);
+  /** The address the logo is for. It waits until typing has finished, so half-typed names of sites are never asked for an icon. */
+  const [shown, setShown] = useState(url);
   const save = (e: Event) => {
     e.preventDefault();
     const t = targetOf(url);
@@ -50,11 +52,11 @@ const Edit = ({ rec, close }: { rec?: Rec<QuickLink>; close: () => void }) => {
   return (
     <Dialog title={rec ? 'Edit quick link' : 'Add a quick link'} onClose={close}>
       <form onSubmit={save}>
-        <Segmented label="What it opens" value={kind} set={k => { setKind(k); setUrl(''); }} options={[{ value: 'web', label: 'Website' }, { value: 'program', label: 'Program' }]} />
-        {kind === 'web' ? <Field label="Web address"><input autofocus required inputMode="url" value={url} onInput={e => setUrl(e.currentTarget.value)} placeholder="monzo.com" /></Field>
-          : <Program url={url} pick={(u, n) => { if (!title || title === laptopName(url) || PROGRAMS.some(p => p.name === title)) setTitle(u ? n : ''); setUrl(u); }} />}
+        <Segmented label="What it opens" value={kind} set={k => { setKind(k); setUrl(''); setShown(''); }} options={[{ value: 'web', label: 'Website' }, { value: 'program', label: 'Program' }]} />
+        {kind === 'web' ? <Field label="Web address"><input autofocus required inputMode="url" value={url} onInput={e => setUrl(e.currentTarget.value)} onChange={e => setShown(e.currentTarget.value)} placeholder="monzo.com" /></Field>
+          : <Program url={url} pick={(u, n) => { if (!title || title === laptopName(url) || PROGRAMS.some(p => p.name === title)) setTitle(u ? n : ''); setUrl(u); setShown(u); }} />}
         <Field label="Name (optional)"><input value={title} onInput={e => setTitle(e.currentTarget.value)} /></Field>
-        <div class="set"><span>Logo</span><span class="buttons"><Logo url={url} title={title || url || '?'} file={logo} />
+        <div class="set"><span>Logo</span><span class="buttons"><Logo url={shown} title={title || url || '?'} file={logo} />
           <button type="button" class="btn" onClick={() => pick.current!.click()}>Use my own</button>{logo && <button type="button" class="btn" onClick={() => setLogo(undefined)}>Back to the usual</button>}</span></div>
         <input ref={pick} type="file" accept="image/*" hidden aria-label="My own logo" onChange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void attempt(async () => setLogo(await addPicture(f, 128))); }} />
         <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>

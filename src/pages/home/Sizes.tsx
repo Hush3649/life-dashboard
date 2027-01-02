@@ -32,6 +32,8 @@ export const SizeBox = ({ id, cols, width, resize, tallNow }: { id: string; cols
   );
 };
 
+/** The card grids that can be laid out as a list. The same ones are in home.css. */
+const GRIDS = '.cards, .rc-grid, .cd-grid, .dp-grid';
 /** The other page whose size is being chosen. */
 export const sizingPage = signal<string | null>(null);
 /** How big a page is shown. Home sizes its cards one by one instead. */
@@ -50,7 +52,7 @@ export const PageSize = () => {
     <Dialog title={`Size of ${getPage(id)?.title ?? ''}`} onClose={close}>
       <div class="card-size">
         <Slide label="Everything on this page" value={sizes[id] ?? 1} set={v => setSetting('pageScale', { ...sizes, [id]: v })} />
-        <Toggle label="Cards as a list" hint="One under another, without their pictures" on={lists.includes(id)} set={v => setSetting('pageList', v ? [...lists, id] : lists.filter(x => x !== id))} />
+        {(lists.includes(id) || document.querySelector(`.page :is(${GRIDS})`)) && <Toggle label="Cards as a list" hint="One under another" on={lists.includes(id)} set={v => setSetting('pageList', v ? [...lists, id] : lists.filter(x => x !== id))} />}
       </div>
       <footer>{Object.keys(sizes).length + lists.length > (touched ? 1 : 0) && <button type="button" class="btn" onClick={() => reset({}, [])}>Reset every page</button>}{touched && <button type="button" class="btn" onClick={() => reset(rest, lists.filter(x => x !== id))}>Reset this page</button>}<button type="button" class="btn primary" onClick={close}>Done</button></footer>
     </Dialog>
