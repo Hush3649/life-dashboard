@@ -61,6 +61,8 @@ export interface Settings {
   /** Cards that come with the app and were taken off the home page. */
   homeOff: string[];
   homeCheckins: boolean;
+  /** The last day the evening look back was finished on. */
+  eveningDone: string;
   /** Cards on Home stand in titled sections, the same ones as the sidebar. Off is one board. */
   homeParts: boolean;
   /** Home shows one tab of cards at a time. Off goes by `homeParts`. */
@@ -126,7 +128,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeTabbed: true, homeTabs: [], homeLong: [], bannerTall: false, sidebarShape: 'short', homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
+  homeCards: [], homeOff: [], homeCheckins: true, eveningDone: '', homeParts: true, homeTabbed: true, homeTabs: [], homeLong: [], bannerTall: false, sidebarShape: 'short', homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

@@ -5,7 +5,8 @@ import { playerCard } from '../../player';
 import { weatherCard } from '../../weather';
 
 import { SortCard } from '../../capture/Pile';
+import { eveningCard } from '../../today/EveningCard';
 import { nextCard, runCard } from './Quick';
 
 export const sortCard: HomeCard = { id: 'sort', title: 'Thoughts to sort', icon: 'lightbulb', component: SortCard };
-export const builtIn: HomeCard[] = [nextCard, sortCard, runCard, weatherCard, briefingCard, playerCard];
+export const builtIn: HomeCard[] = [eveningCard, nextCard, sortCard, runCard, weatherCard, briefingCard, playerCard];
