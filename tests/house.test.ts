@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answer, controlsIn, regionOf, type Keys } from '../supabase/functions/smart-home/house';
-import { asksFirst, colourOf, colourValue, hueIn, keepsOnline, labelOf, levelOf, readOnly, say, settingsOf, statusOf, switchesOf, targetsIn, type Control, type Device, litIn, roomKind, type Live } from '../src/pages/house/data';
-import { H, light, W, weather } from '../src/pages/house/scene';
+import { isLight, asksFirst, colourOf, colourValue, hueIn, keepsOnline, labelOf, levelOf, readOnly, say, settingsOf, statusOf, switchesOf, targetsIn, type Control, type Device, litIn, roomKind, type Live } from '../src/pages/house/data';
+import { animate, H, light, W } from '../src/pages/house/scene';
 
 const KEY = 'sk-EUabcdef123456';
 const store = (start: Record<string, string> = {}): Keys & { kept: Record<string, string> } => ({ kept: start, get: async w => start[w] ?? null, set: async (w, v) => { if (v === null) delete start[w]; else start[w] = v; } });
@@ -139,13 +139,27 @@ describe('the picture of a room', () => {
     expect([lit.aurora, lit.tv, lit.heat, lit.leds]).toEqual([undefined, undefined, true, { router: true }]);
     expect(litIn(list, at(false))).toEqual({ leds: {} });
   });
+  it('draws each thing that is plugged in, and moves only what is on', () => {
+    const list = [thing('a', 'Lamp', 'cz', [sw('switch_1', 'Switch')]), thing('b', 'Blanket', 'cz', [sw('switch_1', 'Switch')]), thing('c', 'Strip', 'cz', [sw('switch_1', 'Phone '), sw('switch_2', 'Speaker '), sw('switch_3', 'Xbox'), sw('switch_4', 'Alexa Bedroom ')])];
+    const at = (x: boolean) => new Map<string, Live>([['a', { online: true, values: { switch_1: x } }], ['b', { online: true, values: { switch_1: x } }], ['c', { online: true, values: { switch_1: x, switch_2: x, switch_3: x, switch_4: x } }]]);
+    const all = litIn(list, at(true));
+    expect(all).toMatchObject({ lamp: { on: true }, blanket: true, phone: true, console: true, leds: { speaker: true, echo: true } });
+    expect(list.map(isLight)).toEqual([true, false, false]);
+    expect(litIn(list, at(false))).toEqual({ leds: {} });
+    const dark = light('bedroom', 'still', {});
+    for (const one of [{ blanket: true }, { phone: true }, { leds: { speaker: true } }, { leds: { echo: true } }, { laptop: true }, { lamp: all.lamp }]) expect(light('bedroom', 'still', one)).not.toEqual(dark);
+    for (const one of [{ console: true }, { tv: true }, { heat: true }]) expect(light('living', 'still', one)).not.toEqual(light('living', 'still', {}));
+    expect(light('hall', 'still', { blanket: true }), 'a room with no bed shows it as a plug').toEqual(light('hall', 'still', { leds: { plug: true } }));
+    expect(animate('bedroom', 'still', {}, dark, dark.slice(), 3)).toEqual([]);
+    expect(animate('bedroom', 'still', { blanket: true, phone: true, leds: { speaker: true } }, dark, dark.slice(), 3)).toHaveLength(3);
+  });
   it('is brighter with the light on, and rain only touches the window', () => {
     const sum = (a: Uint8ClampedArray) => a.reduce((x, y) => x + y, 0);
     for (const kind of ['living', 'kitchen', 'bedroom', 'bathroom', 'office', 'hall', 'outside', 'other'] as const) {
       const off = light(kind, 'rain', {}, 0), on = light(kind, 'rain', { main: { on: true, bright: 1, colour: [255, 150, 72] } }, 0);
       expect(off.length).toBe(W * H * 4);
       expect(sum(on)).toBeGreaterThan(sum(off));
-      const wet = off.slice(), r = weather(kind, 'rain', off, wet, 5);
+      const wet = off.slice(), [r] = animate(kind, 'rain', {}, off, wet, 5);
       if (r) expect(wet.some((v, i) => v !== off[i] && ((i >> 2) % W < r[0] || (i >> 2) % W >= r[0] + r[2] || Math.floor((i >> 2) / W) < r[1] || Math.floor((i >> 2) / W) >= r[1] + r[3]))).toBe(false);
     }
   });
