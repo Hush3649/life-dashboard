@@ -18,7 +18,7 @@ import type { Repeat, Unit } from './dates';
 export const Dialog = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const press = useRef(false);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  useLayoutEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog
       ref={ref} class={`dialog ${wide ? 'wide' : ''}`} aria-label={title}
