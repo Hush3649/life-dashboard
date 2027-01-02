@@ -41,7 +41,7 @@ test('a deleted note is not brought back by a late save, and a new one does not 
 });
 test('removing a section hides it, except on notes that use it', () => {
   writeDaily('2027-01-01', { good: 'sun' });
-  saveFormat('daily', formatOf('daily').filter(p => p.id !== 'good' && p.id !== 'top'));
+  saveFormat('daily', formatOf('daily').filter(p => p.id !== 'good' && p.id !== 'tasks'));
   const ids = (v: any) => partsFor('daily', v).map(p => p.id);
   expect(ids({})).toEqual(['habits', 'notes', 'day', 'song']);
   expect(ids({ good: 'sun' })).toEqual(['habits', 'notes', 'day', 'song', 'good']);

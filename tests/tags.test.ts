@@ -2,11 +2,16 @@ import 'fake-indexeddb/auto';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { register } from '../src/core/registry';
 import { remove, wipeDevice } from '../src/core/store';
-import { addQuick, feelingsIn, isBlank, notes, partsFor, quickNotes, writeDaily, writeNote } from '../src/pages/notes/data';
-import { inlineTags, noteOf, notesAbout, renameTag, slug, suggest, tagCounts, tagName, tagsOf } from '../src/pages/notes/tags';
+import { addQuick, feelingsIn, formatOf, isBlank, notes, partsFor, quickNotes, saveFormat, writeDaily, writeNote } from '../src/pages/notes/data';
+import { allNotes, inlineTags, noteOf, notesAbout, renameTag, slug, suggest, tagCounts, tagName, tagsOf } from '../src/pages/notes/tags';
 import { addGoal, addMilestone } from '../src/pages/goals/data';
-import { areas } from '../src/pages/areas/data';
+import { areaNotes, areas, type Area } from '../src/pages/areas/data';
 import { isPinned, pinnedTo, SCREEN, setPin, setSpot, spotOf } from '../src/pins/data';
+import { hexOf, isDark, PAPERS } from '../src/pins/paper';
+import { tasksOn } from '../src/pages/notes/DayTasks';
+import { pickTop } from '../src/today/data';
+import { addTodo, setDone } from '../src/pages/todo/data';
+import { addDays, today } from '../src/core/dates';
 import notesPage from '../src/pages/notes';
 import goalsPage from '../src/pages/goals';
 import areasPage from '../src/pages/areas';
@@ -66,6 +71,42 @@ test('a section added to one note is still known by name, and habits never count
   expect(isBlank({ picks: [] })).toBe(true);
   writeNote('n3', 'diary', '2027-01-03', { parts: { feelings: { picks: [] } } });
   expect(notes.get('n3')).toBeUndefined();
+});
+test('"Top three" gives way to the real tasks, and what was in it is kept', () => {
+  saveFormat('daily', [{ id: 'top', label: 'Top three', type: 'checklist' }, { id: 'notes', label: 'Notes', type: 'long' }]);
+  expect(formatOf('daily').map(p => p.type)).toEqual(['tasks', 'long']);
+  expect(partsFor('daily', { top: [{ id: 'a', text: 'Run', done: false }] }).at(-1)).toMatchObject({ label: 'Top three', type: 'checklist' });
+});
+test('a day has what was due and done on it, and today has late and starred ones too', () => {
+  const t = today.peek(), y = addDays(t, -1);
+  const late = addTodo('Late', { due: y }), now = addTodo('Now', { due: t }), star = addTodo('Star', { starred: true }), done = addTodo('Done');
+  addTodo('Some day');
+  setDone(done.id, true);
+  expect(tasksOn(t, t).map(r => r.id)).toEqual([star.id, late.id, now.id, done.id]);
+  expect(tasksOn(y, t).map(r => r.id)).toEqual([late.id]);
+});
+test('the three for the day are not listed twice', () => {
+  const t = today.peek(), a = addTodo('A', { due: t }), b = addTodo('B', { due: t });
+  pickTop(a.id, t);
+  expect(tasksOn(t, t).map(r => r.id)).toEqual([b.id]);
+});
+test('a note kept in an area is with the other notes, about that area', () => {
+  const a = areas.add({ name: 'Health' } as Area), n = areaNotes.add({ area: a.id, title: 'Plan', text: 'Less #sugar', pinned: false });
+  expect(allNotes().map(r => r.id)).toEqual([n.id]);
+  expect(tagsOf(areaNotes.get(n.id)!)).toEqual([a.id, '#sugar']);
+  expect(notesAbout(a.id)).toEqual([]); // The area lists it itself.
+  expect(notesAbout('#sugar')).toMatchObject([{ title: 'Plan', text: 'Less #sugar' }]);
+  const undo = renameTag('#sugar', 'sweets');
+  expect(areaNotes.get(n.id)!.data.text).toBe('Less #sweets');
+  undo();
+  expect(areaNotes.get(n.id)!.data.text).toBe('Less #sugar');
+  areas.remove(a.id);
+  expect(allNotes()).toEqual([]);
+});
+test('writing stays readable on any paper', () => {
+  expect(Object.values(PAPERS).some(isDark)).toBe(false);
+  expect(isDark('#203060')).toBe(true);
+  expect(hexOf('nonsense')).toBe(PAPERS.yellow);
 });
 test('a post-it keeps its place when taken off and put back', () => {
   const r = addQuick('Milk');

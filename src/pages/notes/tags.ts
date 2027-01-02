@@ -6,16 +6,19 @@ import { allPages, getPage, kindInfo, titleOf } from '../../core/registry';
 import { allRecords, getRec, patchMany, type Rec } from '../../core/store';
 import { toDay, type Day } from '../../core/dates';
 import { goals, placeOf } from '../goals/data';
-import { areas } from '../areas/data';
+import { areaNotes, areas, type AreaNote } from '../areas/data';
 import { notes, quickNotes, searchText, snippet, type Note, type QuickNote } from './data';
 
-export type AnyNote = Rec<Note> | Rec<QuickNote>;
+export type AnyNote = Rec<Note> | Rec<QuickNote> | Rec<AreaNote>;
+/** A note kept inside a life area. It is written and opened there, and is always about that area. */
+export const inArea = (r: Rec): r is Rec<AreaNote> => r.kind === 'area-note';
 export const isQuick = (r: Rec): r is Rec<QuickNote> => r.kind === 'quick-note';
 /** Every note, newest first. */
-export const allNotes = (): AnyNote[] => [...notes.all, ...quickNotes.all].sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || b.createdAt - a.createdAt);
+export const allNotes = (): AnyNote[] => [...notes.all, ...quickNotes.all, ...areaNotes.all.filter(r => areas.get(r.data.area))].sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || b.createdAt - a.createdAt);
 export const noteOf = (id: string): AnyNote | undefined => notes.get(id) ?? quickNotes.get(id);
-export const dayOf = (r: AnyNote): Day => (isQuick(r) ? toDay(new Date(r.createdAt)) : (r.data as Note).day);
-export const wordsOf = (r: AnyNote) => `${isQuick(r) ? r.data.text : (r.data as Note).title} ${searchText(r.data.parts)}`.trim();
+export const dayOf = (r: AnyNote): Day => (isQuick(r) || inArea(r) ? toDay(new Date(r.createdAt)) : (r.data as Note).day);
+export const partsOf = (r: AnyNote) => (inArea(r) ? {} : r.data.parts ?? {});
+export const wordsOf = (r: AnyNote) => inArea(r) ? `${r.data.title} ${r.data.text}`.trim() : `${isQuick(r) ? r.data.text : (r.data as Note).title} ${searchText(r.data.parts)}`.trim();
 
 /** A name as it is written after a #: "Ben Nevis" is ben-nevis. */
 export const slug = (s: string) => s.trim().toLowerCase().replace(/^#+/, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
@@ -24,7 +27,7 @@ const known = new WeakMap<object, string[]>();
 /** The tags picked for a note, then any written in it. */
 export const tagsOf = (r: AnyNote): string[] => {
   let t = known.get(r.data);
-  if (!t) known.set(r.data, (t = [...new Set([...(r.data.tags ?? []), ...inlineTags(wordsOf(r))])]));
+  if (!t) known.set(r.data, (t = [...new Set([...(inArea(r) ? [r.data.area] : []), ...(r.data.tags ?? []), ...inlineTags(wordsOf(r))])]));
   return t;
 };
 const live = (id: string) => { const r = getRec(id); return r && !r.deletedAt && !r.purged ? r : undefined; };
@@ -50,11 +53,12 @@ export const notesAboutRecs = (id: string): AnyNote[] => {
   const keys = keysFor(id);
   // Words that name one of an area's own goals count as being about that goal.
   const names = areas.get(id) ? goals.all.filter(g => g.data.area === id).map(g => `#${slug(g.data.title)}`) : [];
-  return allNotes().filter(r => r.id !== id && tagsOf(r).some(t => keys.includes(t) || names.includes(t) || under(t, id)));
+  // An area already lists the notes kept in it.
+  return allNotes().filter(r => r.id !== id && !(inArea(r) && r.data.area === id) && tagsOf(r).some(t => keys.includes(t) || names.includes(t) || under(t, id)));
 };
 export interface About { id: string; kind: string; day: Day; title: string; text: string }
 /** Notes tagged with a record, a page (`page:<id>`) or a `#word`, newest first. For other pages to use. */
-export const notesAbout = (id: string): About[] => notesAboutRecs(id).map(r => ({ id: r.id, kind: r.kind, day: dayOf(r), title: titleOf(r), text: isQuick(r) ? r.data.text : snippet(r.data.parts) }));
+export const notesAbout = (id: string): About[] => notesAboutRecs(id).map(r => ({ id: r.id, kind: r.kind, day: dayOf(r), title: titleOf(r), text: isQuick(r) || inArea(r) ? r.data.text : snippet(r.data.parts) }));
 
 export const setTags = (id: string, tags: string[]) => patchMany([{ id, data: { tags: [...new Set(tags)] } }]);
 /** Every tag in use and how many notes have it, most used first. */
@@ -70,6 +74,12 @@ export const renameTag = (from: string, name: string) => {
   if (to === '#' || to === from) return () => {};
   for (const r of allNotes()) {
     if (!tagsOf(r).includes(from)) continue;
+    if (inArea(r)) {
+      const { title, text, tags = [] } = r.data;
+      was.push({ id: r.id, data: { title, text, tags } });
+      next.push({ id: r.id, data: { title: swapText(title, from, to), text: swapText(text, from, to), tags: [...new Set(tags.map(t => (t === from ? to : t)))] } });
+      continue;
+    }
     const d = r.data as Note & QuickNote;
     const keep = { tags: d.tags ?? [], parts: d.parts ?? {}, ...(isQuick(r) ? { text: d.text } : { title: d.title }) };
     was.push({ id: r.id, data: keep });

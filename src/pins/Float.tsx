@@ -7,6 +7,7 @@ import { route } from '../core/nav';
 import { Icon } from '../core/icons';
 import { openMenu, toast, type MenuItem } from '../core/ui';
 import { Body, menuFor, openPinned, tintOf, useLive } from './Pins';
+import { hexOf, paperClass, setTint, tiltOf, TintPick, tintNameOf } from './paper';
 import { IMPORTANT, pinnedTo, SCREEN, setPin, setSpot, spotOf, type Spot } from './data';
 
 const EDGE = 8, MIN = { w: 150, h: 96 };
@@ -25,6 +26,7 @@ const PostIt = ({ id, i }: { id: string; i: number }) => {
   const saved = spotOf(id);
   const spot: Spot = { x: 1 - ((i * 0.06) % 0.5), y: 0.12 + ((i * 0.09) % 0.6), w: 230, h: 170, ...saved };
   const [held, setHeld] = useState<Spot | null>(null);
+  const [picking, setPicking] = useState(false);
   const [, redraw] = useState(0);
   const small = innerWidth <= 720;
   const shut = folded.value[id] ?? small;
@@ -76,23 +78,28 @@ const PostIt = ({ id, i }: { id: string; i: number }) => {
   };
   const off = () => { setPin(SCREEN, id, false); toast(`Taken off the screen. ${r.kind === 'quick-note' ? 'It is still in Notes' : 'Nothing was deleted'}`, { label: 'Undo', run: () => setPin(SCREEN, id, true) }); };
   const page = route.peek().page, here = getPage(page)?.title ?? 'this page';
-  const mine = menuFor(r), last = mine.at(-1)?.danger ? mine.splice(-1) : [];
+  const tint = tintNameOf(r), look = { '--tint': hexOf(tint), '--tilt': `${tiltOf(id)}deg` };
+  const mine = menuFor(r).filter(m => m.label !== 'Colour'), last = mine.at(-1)?.danger ? mine.splice(-1) : [];
   const menu = (): MenuItem[] => [
     ...mine,
+    { label: 'Colour', icon: 'palette', run: () => { fold(id, false); setPicking(true); } },
     spot.only ? { label: 'Show on every page', run: () => setSpot(id, { ...spot, only: null }) } : { label: `Show only on ${here}`, run: () => setSpot(id, { ...spot, only: page }) },
     { label: 'Put the size back', off: spot.w === 230 && spot.h === 170, run: () => setSpot(id, { ...spot, w: 230, h: 170 }) },
     ...last,
   ];
   const z = 1 + order.value.indexOf(id);
-  if (shut) return <button type="button" ref={el as any} class="post-it shut" data-rec={id} data-keep-clear style={{ '--tint': tintOf(r), zIndex: z }} aria-label={`Open ${title}`} onPointerDown={e => { front(); drag(false)(e); }} onKeyDown={nudge} onContextMenu={e => openMenu(e, menu(), title)}><Icon of="sticky" size={15} /><span>{title}</span></button>;
+  if (shut) return <button type="button" ref={el as any} class={`post-it shut ${paperClass(tint)}`} data-rec={id} data-keep-clear style={{ ...look, zIndex: z }} aria-label={`Open ${title}`} onPointerDown={e => { front(); drag(false)(e); }} onKeyDown={nudge} onContextMenu={e => openMenu(e, menu(), title)}><Icon of="sticky" size={15} /><span>{title}</span></button>;
   return (
-    <section ref={el} class={`post-it ${held ? 'held' : ''}`} data-rec={id} data-keep-clear aria-label={title} style={{ '--tint': tintOf(r), zIndex: z, width: `${Math.min(spot.w, innerWidth - 24)}px`, height: `${spot.h}px` }} onPointerDownCapture={front} onContextMenu={e => openMenu(e, menu(), title)}>
+    <section ref={el} class={`post-it ${paperClass(tint)} ${held ? 'held' : ''} ${picking ? 'picking' : ''}`} data-rec={id} data-keep-clear aria-label={title} style={{ ...look, zIndex: z, width: `${Math.min(spot.w, innerWidth - 24)}px`, height: `${spot.h}px` }} onPointerDownCapture={front} onContextMenu={e => openMenu(e, menu(), title)}>
+      <div class="post-it-sheet" aria-hidden="true" />
       <header tabIndex={0} role="group" aria-label={`Move ${title} with the arrow keys`} onPointerDown={drag(false)} onKeyDown={e => { if (e.target === e.currentTarget) nudge(e); }}>
         <Icon of="grip" size={14} /><i />
+        <button type="button" class="icon-btn" aria-label={`Colour of ${title}`} title="Colour" aria-expanded={picking} onClick={() => setPicking(!picking)}><Icon of="palette" size={15} /></button>
         <button type="button" class="icon-btn" aria-label={`More for ${title}`} onClick={e => openMenu(e, menu(), title)}><Icon of="dots" size={15} /></button>
         <button type="button" class="icon-btn" aria-label={`Fold ${title}`} title="Fold" onClick={() => fold(id, true)}><Icon of="minus" size={15} /></button>
         <button type="button" class="icon-btn" aria-label={`Take ${title} off the screen`} title="Take off the screen" onClick={off}><Icon of="close" size={15} /></button>
       </header>
+      {picking && <TintPick value={tint} set={t => setTint(r, t, spot)} />}
       <div class="post-it-body"><Body r={r} /></div>
       <span class="post-it-size" aria-hidden="true" onPointerDown={drag(true)} />
     </section>

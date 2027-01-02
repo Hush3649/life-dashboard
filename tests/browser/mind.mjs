@@ -42,7 +42,7 @@ try {
 
   // A daily note saves as it is written, and keeps the last words when the page is left at once.
   await tab('notes');
-  await page.type('[aria-label="Add to Top three"]', 'Long run');
+  await page.type('[aria-label="Add a task for today"]', 'Long run');
   await page.keyboard.press('Enter');
   await page.type('textarea[aria-label=Notes]', 'Cold and bright. Ran along the river.');
   await click('4 out of 5');

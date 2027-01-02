@@ -9,8 +9,9 @@ import { TaskEditor } from '../pages/todo/Editor';
 import { PlaceSelect } from '../pages/goals/places';
 import { milestones, moveStop, moveTask, placeName, placeOf } from '../pages/goals/data';
 import { todos } from '../pages/todo/data';
-import { addChecklist, addReminder, addSticky, reminders, SCREEN, setPin, sheets, closeSheet, TINTS, type ClipType, type Sheet } from './data';
+import { addChecklist, addReminder, addSticky, reminders, SCREEN, setPin, sheets, closeSheet, type ClipType, type Sheet } from './data';
 import { TaggedNotes } from '../pages/notes/TagUI';
+import { TintPick } from './paper';
 import { Clips, CLIPS } from './Pins';
 
 type Close = { close: () => void };
@@ -19,7 +20,7 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
   const [type, setType] = useState<ClipType>(s.type);
   const [text, setText] = useState('');
   const [name, setName] = useState('');
-  const [tint, setTint] = useState<string>(TINTS[0]);
+  const [tint, setTint] = useState('yellow');
   const [day, setDay] = useState(addDays(today.peek(), 1));
   const [time, setTime] = useState('');
   const [here, setHere] = useState(page !== 'home' && !!s.pin);
@@ -45,7 +46,7 @@ const NewClip = ({ s, close }: { s: Sheet & { do: 'new' } } & Close) => {
         {type === 'reminder'
           ? <Field label="Remind me to"><input autofocus required value={text} onInput={e => setText(e.currentTarget.value)} /></Field>
           : <Field label={type === 'sticky' ? 'Sticky' : 'Items'} hint={type === 'checklist' ? 'One on each line. You can add more later.' : undefined}><textarea autofocus={type === 'sticky'} rows={4} value={text} onInput={e => setText(e.currentTarget.value)} /></Field>}
-        {type === 'sticky' && <div class="tint-pick" role="group" aria-label="Colour">{TINTS.map(t => <button type="button" key={t} aria-label={t} aria-pressed={tint === t} style={{ '--tint': `var(--${t})` }} onClick={() => setTint(t)} />)}</div>}
+        {type === 'sticky' && <TintPick value={tint} set={setTint} />}
         {type === 'reminder' && <div class="row"><Field label="Day"><input type="date" required value={day} onInput={e => { if (e.currentTarget.value) setDay(e.currentTarget.value); }} /></Field><Field label="Time (optional)"><input type="time" value={time} onInput={e => setTime(e.currentTarget.value)} /></Field></div>}
         {page !== 'home' && <Toggle label={`Show at the top of ${getPage(page)?.title ?? 'this page'}`} on={here} set={setHere} />}
         <Toggle label="Show on Home" on={home} set={setHome} />

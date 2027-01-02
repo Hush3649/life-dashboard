@@ -1,7 +1,7 @@
 .note-split { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
 .note-main, .note-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .note-new { justify-self: start; }
-.day-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .day-nav h2 { flex: 1; text-align: center; } .day-nav input[type=date] { width: 160px; min-height: 40px; }
+.day-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .day-nav h2 { flex: 1; min-width: max-content; text-align: center; } .day-nav input[type=date] { width: 160px; min-height: 40px; }
 .note-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .note-sheet .note-title:not([type=checkbox]) { font: 600 1.5rem/1.2 var(--font-display); background: none; border-width: 0 0 1px; border-color: var(--line); border-radius: 0; padding-inline: 0; }
 .note-part { display: grid; gap: 8px; } .note-sheet .note-part h3 { margin: 0; color: var(--ink); } .note-part h3 small { font: 400 .8125rem var(--font-body); } .note-part h3 + * { margin-top: 0; }
@@ -26,6 +26,8 @@
 .note-more { display: grid; gap: 8px; } .note-more h3 { margin: 0; color: var(--muted); } .feel-own { width: 150px !important; min-height: 36px !important; } .stickies .tag-row { padding: 4px 14px; } .pin-peek { display: block; }
 .that-day ul, .feel-most ul { display: grid; gap: 4px; } .that-day li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; } .that-day li span { flex: 1; overflow-wrap: anywhere; } .that-day li .icon { flex: none; color: var(--muted); }
 .feel-most li { display: grid; grid-template-columns: 104px 1fr 24px; align-items: center; gap: 10px; --tint: var(--yellow); } .feel-most small { text-align: right; }
+
+.with-three .three { margin-bottom: 22px; } .day-tasks { display: grid; gap: 8px; } .day-tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 38px; } .day-tasks li > button { flex: 1; overflow-wrap: anywhere; } .day-tasks .done > button { color: var(--muted); text-decoration: line-through; } .note-checks > .link { justify-self: start; }
 
 .note-rows { display: grid; gap: 6px; } .note-row { display: flex; align-items: center; gap: 4px; padding-right: 4px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); } .note-row .link { flex: none; padding: 0 10px; }
 .note-open { flex: 1; display: grid; gap: 2px; padding: 10px 12px; } .note-open > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; } .note-open b { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; overflow-wrap: anywhere; } .note-open .clip { max-width: none; color: var(--muted); font-size: .9375rem; }

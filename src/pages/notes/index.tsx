@@ -12,7 +12,7 @@ import {
   writeDaily, writeNote, writeQuick, type Note, type NoteType, type Part, type PartType, type QuickNote,
 } from './data';
 import { parseSong, songName, type Song } from './song';
-import { allNotes, dayOf, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
+import { allNotes, dayOf, inArea, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
 import { NoteLine, Tag, TagBar, TaggedNotes } from './TagUI';
 import { datesBetween } from '../../core/feed';
 import { dayMoney } from '../finance/today';
@@ -60,7 +60,7 @@ const FormatEditor = ({ type, close }: { type: NoteType; close: () => void }) =>
           ))}
         </ul>
         <div class="format-add">
-          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).filter(([v]) => v !== 'habits').map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).filter(([v]) => v !== 'habits' && v !== 'tasks').map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
           <button type="button" class="btn" onClick={() => setParts([...parts, { id: newId(), label: kind === 'song' ? 'Song of the day' : '', type: kind }])}><Icon of="plus" size={12} />Add section</button>
         </div>
         {type !== 'quick' && <fieldset><legend>Ready-made sections</legend><div class="choices">{SECTIONS.filter(s => !parts.some(p => p.id === s.id) && !removed.some(p => p.id === s.id)).map(s => <button type="button" class="chip new" key={s.id} onClick={() => setParts([...parts, { ...s }])}><Icon of="plus" size={10} />{s.label}</button>)}</div></fieldset>}
@@ -89,7 +89,9 @@ const NoteEditor = ({ id, type, day }: { id: string; type: Note['type']; day: Da
 };
 /** What the other pages have for that day, so the note sits beside what happened. */
 const ThatDay = ({ day }: { day: Day }) => {
-  const list = datesBetween(day, day).filter(i => i.page.id !== 'notes');
+  // Tasks are in the note itself, unless that section was taken out.
+  const inNote = formatOf('daily').some(p => p.type === 'tasks' && !p.off);
+  const list = datesBetween(day, day).filter(i => i.page.id !== 'notes' && !(inNote && i.page.id === 'todo'));
   const money = dayMoney(day);
   return list.length || money ? (
     <section class="card that-day"><h2>{day === today.value ? 'Also today' : 'Also that day'}</h2>
@@ -305,10 +307,10 @@ const Everything = ({ tag, setTag }: { tag: string | null; setTag: (t: string | 
     { label: 'Take it off every note', danger: true, run: () => {
       const was = all.filter(r => r.data.tags?.includes(t)).map(r => ({ id: r.id, data: { tags: r.data.tags! } }));
       patchMany(was.map(r => ({ id: r.id, data: { tags: r.data.tags.filter(x => x !== t) } }))); pick(null);
-      toast(`Taken off ${was.length} ${was.length === 1 ? 'note' : 'notes'}${t[0] === '#' ? '. Words written with # inside notes stay' : ''}`, { label: 'Undo', run: () => patchMany(was) });
+      toast(`Taken off ${was.length} ${was.length === 1 ? 'note' : 'notes'}${t[0] === '#' ? '. Words written with # inside notes stay' : all.some(r => inArea(r) && r.data.area === t) ? '. Notes kept in the area stay there' : ''}`, { label: 'Undo', run: () => patchMany(was) });
     } },
   ];
-  if (!all.length) return <Empty title="Nothing written yet"><p>Every daily note, diary entry and quick note comes together here.</p></Empty>;
+  if (!all.length) return <Empty title="Nothing written yet"><p>Every daily note, diary entry, quick note and note in a life area comes together here.</p></Empty>;
   return (
     <div class="note-main">
       <input type="search" aria-label="Find in every note" placeholder="Find in every note" value={q} onInput={e => { setQ(e.currentTarget.value); setMax(40); }} />
