@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
-import { allPages, firstName, getPage, GROUPS, groupName, type PageDef } from '../core/registry';
-import { currentLayout, currentPins, moveTab, setSetting, setting } from '../core/settings';
+import { allPages, firstName, getPage, groupName, kindInfo, titleOf, type PageDef } from '../core/registry';
+import { getRec, recordsOf, type Rec } from '../core/store';
+import { ALWAYS, currentLayout, currentPins, DEFAULTS, fullLayout, isPageArchived, isShortcut, moveTab, setSetting, setting } from '../core/settings';
 import { go, route } from '../core/nav';
 import { tintOf } from '../core/looks';
 import { Icon } from '../core/icons';
@@ -8,6 +9,7 @@ import { openMenu, renameNamed, Tile, useSortable, type MenuItem } from '../core
 import { useDragOut } from '../core/drag';
 import { homeItem } from '../pages/home/cards';
 import { searchOpen } from './Search';
+import { archivePage, dropShortcut, editingSidebar } from './sections';
 
 export const toggleStar = (id: string) => {
   const s = setting('starred');
@@ -25,11 +27,21 @@ export const tabMenu = (p: PageDef): MenuItem[] => {
       children: pins.map((old, i) => ({ label: `Swap with ${getPage(old)!.title}`, run: () => setSetting('pins', pins.map((x, j) => (j === i ? p.id : x))) })),
     },
     {
-      label: 'Move to group', icon: 'sidebar',
-      children: GROUPS.filter(g => !currentLayout().find(l => l.id === g.id)!.tabs.includes(p.id)).map(g => ({ label: groupName(g.id), run: () => moveTab(p.id, g.id, 999) })),
+      label: 'Move to section', icon: 'sidebar', children: moveItems(p.id),
     },
+    ...(ALWAYS.includes(p.id) || isPageArchived(p.id) ? [] : [{ label: 'Archive this page', icon: 'archive', run: () => archivePage(p.id) }]),
   ];
 };
+const moveItems = (tab: string): MenuItem[] => currentLayout().filter(g => !g.tabs.includes(tab) && !(isShortcut(tab) && g.id === 'system')).map(g => ({ label: groupName(g.id), run: () => moveTab(tab, g.id, 999) }));
+/** The record behind a shortcut, or nothing while it is deleted or archived. Reading the kind keeps its name up to date. */
+const recOf = (tab: string): Rec | undefined => {
+  const r = getRec(tab.slice(4));
+  if (!r || !kindInfo(r.kind)) return undefined;
+  return recordsOf(r.kind).find(x => x.id === r.id);
+};
+const shown = (tab: string) => (isShortcut(tab) ? !!recOf(tab) : !!getPage(tab));
+const shortcutMenu = (tab: string): MenuItem[] => [{ label: 'Move to section', icon: 'sidebar', children: moveItems(tab) }, { label: 'Take out of the sidebar', icon: 'minus', run: () => dropShortcut(tab) }];
+const openRec = (r: Rec) => go(kindInfo(r.kind)!.page, r.id);
 
 const count = (n: number) => n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>;
 const Go = ({ p, done, plain }: { p: PageDef; done?: () => void; plain?: boolean }) => (
@@ -47,10 +59,21 @@ const Tab = ({ p, sortable, done }: { p: PageDef; sortable?: boolean; done?: () 
     </div>
   );
 };
+/** A shortcut to one list, goal, note or anything else. */
+const Shortcut = ({ tab, r, sortable, done }: { tab: string; r: Rec; sortable?: boolean; done?: () => void }) => {
+  const page = kindInfo(r.kind)!.page, title = titleOf(r);
+  return (
+    <div class="tab shortcut" style={{ '--tint': tintOf(page) }} data-sort-id={sortable ? tab : undefined} onContextMenu={e => openMenu(e, shortcutMenu(tab), title)}>
+      <button type="button" class="tab-go" title={title} onClick={() => { openRec(r); done?.(); }}><Tile page={page} icon={getPage(page)!.icon} /><span class="tab-name">{title}</span></button>
+      {sortable && <span class="tab-grip" data-grip aria-hidden="true"><Icon of="grip" size={16} /></span>}
+    </div>
+  );
+};
 /** The groups as they show in the lists: pinned pages sit above them, and the system pages below. */
 const listed = () => {
   const pins = currentPins();
-  return currentLayout().filter(g => g.id !== 'system').map(g => ({ id: g.id, all: g.tabs, tabs: g.tabs.filter(t => !pins.includes(t)) }));
+  const all = fullLayout();
+  return currentLayout().filter(g => g.id !== 'system').map(g => ({ id: g.id, all: all.find(x => x.id === g.id)!.tabs, tabs: g.tabs.filter(t => !pins.includes(t) && shown(t)) }));
 };
 /** A place among the tabs on show, turned into a place among all of the group's tabs. */
 export const placeIn = (all: string[], shown: string[], id: string, i: number) => {
@@ -62,26 +85,43 @@ export const placeIn = (all: string[], shown: string[], id: string, i: number) =
 export const Tabs = ({ done }: { done?: () => void }) => {
   const ref = useSortable((id, group, i) => { const g = listed().find(x => x.id === group)!; moveTab(id, group, placeIn(g.all, g.tabs, id, i)); });
   const closed = setting('closedGroups');
-  const starred = setting('starred').map(getPage).filter(p => !!p);
+  const starred = setting('starred').filter(id => getPage(id) && !isPageArchived(id));
   const flip = (id: string) => setSetting('closedGroups', closed.includes(id) ? closed.filter(x => x !== id) : [...closed, id]);
-  const Group = ({ id, name, tabs, sortable }: { id: string; name: string; tabs: PageDef[]; sortable: boolean }) => (
+  const Group = ({ id, name, tabs, sortable }: { id: string; name: string; tabs: string[]; sortable: boolean }) => (
     <section class="tab-group">
       <button type="button" class="group-head" data-out={id === 'starred' ? undefined : `group:${id}`} data-out-name={name} aria-expanded={!closed.includes(id)} onClick={() => flip(id)}><span>{name}</span><Icon of={closed.includes(id) ? 'right' : 'down'} size={14} /></button>
-      {!closed.includes(id) && <div data-sort-list={sortable ? id : undefined}>{tabs.map(p => <Tab key={p.id} p={p} sortable={sortable} done={done} />)}</div>}
+      {!closed.includes(id) && <div data-sort-list={sortable ? id : undefined}>{tabs.map(t => { const r = isShortcut(t) && recOf(t); return r ? <Shortcut key={t} tab={t} r={r} sortable={sortable} done={done} /> : <Tab key={t} p={getPage(t)!} sortable={sortable} done={done} />; })}{!tabs.length && <p class="tab-none">Drag pages here</p>}</div>}
     </section>
   );
   return (
     <div class="tabs" ref={ref} data-scroll>
       {starred.length > 0 && Group({ id: 'starred', name: 'Starred', tabs: starred, sortable: false })}
-      {listed().filter(g => g.tabs.length).map(g => Group({ id: g.id, name: groupName(g.id), tabs: g.tabs.map(t => getPage(t)!), sortable: true }))}
+      {listed().filter(g => g.tabs.length || setting('sections').some(s => s.id === g.id)).map(g => Group({ id: g.id, name: groupName(g.id), tabs: g.tabs, sortable: true }))}
+      <button type="button" class="edit-side" title="Edit the sidebar" onClick={() => { editingSidebar.value = true; }}><Icon of="pencil" size={14} /><span>Edit the sidebar</span></button>
     </div>
   );
 };
 
+/** The narrowest and widest the sidebar goes. */
+export const WIDE = [210, 440] as const;
+const fit = (n: number) => Math.round(Math.max(WIDE[0], Math.min(WIDE[1], n)));
+
 export const Sidebar = () => {
-  const slim = setting('sidebar') === 'slim', pins = currentPins(), out = useDragOut();
+  const [drag, setDrag] = useState<number | null>(null);
+  const slim = setting('sidebar') === 'slim', width = drag ?? setting('sidebarWidth'), pins = currentPins(), out = useDragOut();
+  const pull = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const from = e.clientX - width, el = e.currentTarget as HTMLElement;
+    let to = width;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setDrag((to = fit(ev.clientX - from)));
+    const end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('lostpointercapture', end); if (to !== width) setSetting('sidebarWidth', to); setDrag(null); };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('lostpointercapture', end);
+  };
   return (
-    <aside class={`sidebar ${slim ? 'slim' : ''}`} aria-label="Pages" ref={out}>
+    <aside class={`sidebar side-${setting('sidebarSize')} ${slim ? 'slim' : ''}`} style={slim ? undefined : { width: `${width}px` }} aria-label="Pages" ref={out}>
       <div class="side-top">
         <button type="button" class="side-search" aria-label="Search" onClick={() => { searchOpen.value = true; }}><Icon of="search" size={18} /><span>Search</span><kbd>Ctrl F</kbd></button>
         <button type="button" class="icon-btn" aria-label={slim ? 'Open the sidebar' : 'Shrink the sidebar'} onClick={() => setSetting('sidebar', slim ? 'full' : 'slim')}><Icon of="sidebar" /></button>
@@ -89,6 +129,8 @@ export const Sidebar = () => {
       <div class="pins">{pins.map(id => { const p = getPage(id)!; return <div class="pin" key={id} style={{ '--tint': tintOf(id) }} data-sort-id={id} data-out={`page:${id}`} data-out-name={p.title} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}><Go p={p} /></div>; })}</div>
       <Tabs />
       <div class="side-foot">{allPages().filter(p => p.group === 'system' && !pins.includes(p.id)).map(p => <div key={p.id} data-sort-id={p.id} data-out={`page:${p.id}`} data-out-name={p.title} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}><Go p={p} plain /></div>)}</div>
+      {!slim && <div class="side-edge" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin={WIDE[0]} aria-valuemax={WIDE[1]} aria-valuenow={width} title="Drag to change the width, double-click to reset" onPointerDown={pull} onDblClick={() => setSetting('sidebarWidth', DEFAULTS.sidebarWidth)}
+        onKeyDown={e => { const by = { ArrowLeft: -12, ArrowRight: 12 }[e.key]; if (by) { e.preventDefault(); setSetting('sidebarWidth', fit(width + by)); } }} />}
     </aside>
   );
 };
@@ -97,14 +139,16 @@ export const Sidebar = () => {
 export const AllPages = ({ done }: { done: () => void }) => {
   const [arrange, setArrange] = useState(false);
   const flip = <button type="button" class="link" onClick={() => setArrange(!arrange)}>{arrange ? 'Done' : 'Arrange'}</button>;
-  if (arrange) return <><Tabs done={done} />{flip}</>;
-  const starred = setting('starred').filter(getPage);
-  const groups = [...(starred.length ? [{ id: 'starred', tabs: starred }] : []), ...currentLayout().filter(g => g.tabs.length)];
+  if (arrange) return <div class="arrange-tabs"><Tabs done={done} />{flip}</div>;
+  const starred = setting('starred').filter(id => getPage(id) && !isPageArchived(id));
+  const groups = [...(starred.length ? [{ id: 'starred', tabs: starred }] : []), ...currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(shown) })).filter(g => g.tabs.length)];
   return (
     <div class="all-pages">
       {groups.map(g => (
         <section key={g.id}><h3>{g.id === 'starred' ? 'Starred' : groupName(g.id)}</h3>
-          <div>{g.tabs.map(id => { const p = getPage(id)!; return (
+          <div>{g.tabs.map(id => { const r = isShortcut(id) && recOf(id); if (r) { const page = kindInfo(r.kind)!.page; return (
+            <button type="button" class="app-tile" key={id} onClick={() => { openRec(r); done(); }} onContextMenu={e => openMenu(e, shortcutMenu(id), titleOf(r))}><Tile page={page} icon={getPage(page)!.icon} size={26} /><span>{titleOf(r)}</span></button>); }
+            const p = getPage(id)!; return (
             <button type="button" class="app-tile" key={id} aria-current={route.value.page === id ? 'page' : undefined} onClick={() => { go(id); done(); }} onContextMenu={e => openMenu(e, tabMenu(p), p.title)}>
               <Tile page={id} icon={p.icon} size={26} /><span>{p.title}</span>{count(p.badge?.() ?? 0)}
             </button>); })}</div>
@@ -119,7 +163,7 @@ export const BottomBar = ({ more }: { more: () => void }) => {
   const elsewhere = !pins.includes(route.value.page);
   const hidden = allPages().filter(p => !pins.includes(p.id)).some(p => (p.badge?.() ?? 0) > 0);
   return (
-    <nav class="bottom-bar" aria-label="Pinned pages">
+    <nav class="bottom-bar" aria-label="Pinned pages" style={{ gridTemplateColumns: `repeat(${pins.length + 1}, minmax(0, 1fr))` }}>
       {pins.map(id => {
         const p = getPage(id)!;
         const n = p.badge?.() ?? 0;

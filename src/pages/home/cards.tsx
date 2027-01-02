@@ -1,10 +1,10 @@
 /** What can be a card on the home page, and which ones are there now. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { allPages, getPage, GROUPS, groupName, titleOf, type PageDef } from '../../core/registry';
+import { allPages, getPage, groupName, titleOf, type PageDef } from '../../core/registry';
 import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, relative, relativeIn, today } from '../../core/dates';
-import { currentLayout, setSetting, setting, type HomeSpot } from '../../core/settings';
+import { currentLayout, isPageArchived, setSetting, setting, type HomeSpot } from '../../core/settings';
 import { allRecords, revision } from '../../core/store';
 import { go, route } from '../../core/nav';
 import { photoOf } from '../../core/looks';
@@ -66,7 +66,7 @@ const PageCard = ({ p }: { p: PageDef }) => {
 /** A whole section of the sidebar as one card. */
 const GroupCard = ({ id, name }: { id: string; name: string }) => (
   <section class="card group-card"><h2><CardName>{name}</CardName></h2>
-    <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home').map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
+    <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home' && getPage(t)).map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
       <button type="button" class="app-tile" key={t} onClick={() => go(t)}><Tile page={t} icon={p.icon} size={24} /><span>{p.title}</span>{n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>}</button>); })}</div>
   </section>
 );
@@ -78,13 +78,13 @@ const plainInfo = (id: string): CardInfo | undefined => {
   const cut = id.indexOf(':'), type = id.slice(0, cut), key = id.slice(cut + 1);
   if (type === 'page') {
     const p = getPage(key);
-    if (!p || key === 'home') return undefined;
+    if (!p || key === 'home' || isPageArchived(key)) return undefined;
     const W = p.widget;
     // The plain card hides itself when the page's own card has something to show.
     return { id, title: p.title, icon: p.icon, page: key, photo: photoOf(key), draw: mine => <>{W && <W />}{(mine || !W) && <PageCard p={p} />}</> };
   }
   if (type === 'group') {
-    const g = GROUPS.find(x => x.id === key);
+    const g = currentLayout().find(x => x.id === key);
     return g && { id, title: `${groupName(g.id)} section`, icon: 'layout-grid', draw: () => <GroupCard id={g.id} name={groupName(g.id)} /> };
   }
   const own = type === 'own' && builtIn.find(c => c.id === key);

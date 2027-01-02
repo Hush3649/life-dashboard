@@ -184,7 +184,7 @@ const Plain = ({ focus }: { focus: string | null }) => {
         <ul class="list-index" ref={ref} data-sort-list="lists">{all.map(x => {
           const [n, d] = counts.get(x.id) ?? [0, 0];
           return (
-            <li key={x.id} data-sort-id={x.id} class={x.id === shown?.id ? 'on' : ''} onContextMenu={e => openMenu(e, indexMenu(x), x.data.name)}>
+            <li key={x.id} data-rec={x.id} data-sort-id={x.id} class={x.id === shown?.id ? 'on' : ''} onContextMenu={e => openMenu(e, indexMenu(x), x.data.name)}>
               <span class="grip" data-grip aria-hidden="true"><Icon of="grip" size={14} /></span>
               <button type="button" aria-current={x.id === shown?.id || undefined} onClick={() => show(x.id)}>
                 <span><b>{x.data.name}</b><small>{x.data.style === 'ticks' && n ? `${d} of ${n}` : n === 1 ? '1 item' : `${n} items`}</small></span>

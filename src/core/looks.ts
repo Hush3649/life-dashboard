@@ -14,7 +14,7 @@ const LOOKS: Record<string, [Tint, string?]> = {
   fitness: ['red', 'track'],
   house: ['yellow', 'bulbs'], recipes: ['orange', 'salt'], shopping: ['green', 'fruit'], maintenance: ['grey', 'wheel'], renewals: ['blue', 'road'],
   notes: ['yellow', 'manuscript'], lists: ['teal', 'coffee'], bookmarks: ['red', 'book'], research: ['blue', 'library'],
-  connections: ['teal', 'earth'], preferences: ['grey'], deleted: ['grey'],
+  connections: ['teal', 'earth'], preferences: ['grey'], deleted: ['grey'], archive: ['grey'],
 };
 /** A CSS colour for a page, such as `var(--green)` for Finance. */
 export const tintOf = (page: string) => `var(--${LOOKS[page]?.[0] ?? 'blue'})`;

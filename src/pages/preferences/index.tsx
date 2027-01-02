@@ -10,6 +10,7 @@ import { clearFocus, route } from '../../core/nav';
 import { addFile, files } from '../../core/files';
 import { ANIMAL, COATS, sheetOf } from '../../creature/state';
 import { OnDesktop } from '../../creature/OnDesktop';
+import { editingSidebar } from '../../shell/sections';
 import { Televisions } from './Tv';
 import { attempt, confirmBox, Dialog, Field, FileImage, PageHead, Segmented, toast, Toggle } from '../../core/ui';
 
@@ -141,7 +142,7 @@ const Page = () => {
         <fieldset><legend>Phone bar</legend><div class="row">{pins.map((id, i) => (
           <select key={i} aria-label={`Phone bar, place ${i + 1}`} value={id} onChange={e => { const v = e.currentTarget.value, next = [...pins]; const j = next.indexOf(v); if (j >= 0) next[j] = id; next[i] = v; setSetting('pins', next); }}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
         ))}</div></fieldset>
-        <button type="button" class="link" onClick={() => { setSetting('layout', []); setSetting('closedGroups', []); toast('Sidebar order reset'); }}>Put the sidebar back in its first order</button>
+        <div class="set"><span>Sidebar<small>Sections, order and size</small></span><button type="button" class="btn" onClick={() => { editingSidebar.value = true; }}>Edit the sidebar</button></div>
       </section>
       <section class="card settings" ref={sync}><h2>Account and sync</h2><Account /></section>
       <section class="card settings"><h2>Backup</h2><BackupBox /></section>

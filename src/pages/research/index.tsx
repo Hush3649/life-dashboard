@@ -74,7 +74,7 @@ const List = () => {
       {all.length > 0 && (
         <ul class="rs-projects">
           {all.map(({ p, list, at }) => (
-            <li key={p.id} class="rs-project" onContextMenu={e => openMenu(e, projectMenu(p, () => setNaming(p)), p.data.name)}>
+            <li key={p.id} class="rs-project" data-rec={p.id} onContextMenu={e => openMenu(e, projectMenu(p, () => setNaming(p)), p.data.name)}>
               <button type="button" class="rs-project-open" onClick={() => openAt({ project: p.id })}>
                 <Thumb list={list} />
                 <b>{p.data.name}</b>

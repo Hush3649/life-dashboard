@@ -162,7 +162,7 @@ const Page = () => {
       {all.length > 0 && <input type="search" aria-label="Find a recipe" placeholder="Find by name or ingredient" value={q} onInput={e => setQ(e.currentTarget.value)} />}
       <ul class="rc-grid">
         {shown.map(r => (
-          <li key={r.id} class="rc-card" onContextMenu={e => openMenu(e, menu(r), r.data.title)}>
+          <li key={r.id} class="rc-card" data-rec={r.id} onContextMenu={e => openMenu(e, menu(r), r.data.title)}>
             <button type="button" onClick={() => setOpen(r.id)}>
               <div class="rc-pic">{r.data.photo ? <FileImage id={r.data.photo} alt="" /> : <Icon of={icon} size={48} />}</div>
               <div class="rc-info"><b>{r.data.favourite && <Icon of="starred" size={12} />}{r.data.title}</b><small>{[r.data.minutes && fmtMinutes(r.data.minutes), r.data.serves && `Serves ${r.data.serves}`, `${r.data.ingredients.length} ${r.data.ingredients.length === 1 ? 'ingredient' : 'ingredients'}`].filter(Boolean).join(', ')}</small></div>

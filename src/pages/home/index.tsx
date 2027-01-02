@@ -1,6 +1,6 @@
 import './home.css';
 import { useEffect } from 'preact/hooks';
-import { definePage, groupName } from '../../core/registry';
+import { definePage, getPage, groupName } from '../../core/registry';
 import { fmtLong, now, today } from '../../core/dates';
 import { currentLayout, setSetting, setting } from '../../core/settings';
 import { allRecords, purge, revision } from '../../core/store';
@@ -21,7 +21,7 @@ const CardChooser = () => {
     const c = cardInfo(id)!, on = isOn(id);
     return <button type="button" class="app-tile choice" aria-pressed={on} onClick={() => (on ? removeCard : addCard)(id)}><Tile page={c.page} icon={c.icon} size={24} /><span>{c.title}</span>{on && <b class="badge"><Icon of="check" size={12} /></b>}</button>;
   };
-  const groups = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== 'home') })).filter(g => g.tabs.length);
+  const groups = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== 'home' && getPage(t)) })).filter(g => g.tabs.length);
   return (
     <Dialog title="Cards on Home" onClose={() => { choosingCards.value = false; }}>
       <div class="set"><span>Card size on a computer</span><Segmented label="Card size" value={setting('homeScale')} set={v => setSetting('homeScale', v)} options={[...SIZE_NAMES]} /></div>
