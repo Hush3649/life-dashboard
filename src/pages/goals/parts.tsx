@@ -8,7 +8,9 @@ import { go } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
 import { Dialog, Empty, Field, openMenu, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { liveArea, sortedAreas } from '../areas/data';
+import { TaggedNotes } from '../notes/TagUI';
 import { ClipChips, Clips } from '../../pins/Pins';
+import { HabitsFor } from '../habits/Ticks';
 import { addGoal, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Milestone, type Path } from './data';
 import { Route, TaskList, useCarry } from './route';
 import './style.css';
@@ -119,6 +121,7 @@ const Paths = ({ g, show, edit }: { g: Rec<Goal>; show?: readonly string[]; edit
       })}
       <div class="path-whole">
         <TaskList at={g.id} name={g.data.title} title="Tasks for the whole goal" />
+        <TaggedNotes id={g.id} quiet />
         <div class="stop-extras"><Clips id={g.id} /><button type="button" class="chip" onClick={() => setNaming('new')}><Icon of="route" size={14} />Another path</button></div>
       </div>
       {(naming === 'new' || rec) && <PathNamer key={naming} goal={g.id} rec={rec} close={() => setNaming(null)} />}
@@ -153,6 +156,7 @@ const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show
         {!d.done && d.target && <DaysLeft to={d.target} from={d.start} />}
         <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, items, d.title)}><Icon of="dots" size={16} /></button>
       </div>
+      {!d.done && <HabitsFor id={g.id} />}
       <div class="goal-track">
         {path.length > 0 && <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m)) }} /></i>)}</div>}
         <button type="button" class="path-flip" aria-expanded={open} onClick={flip}><span>{stops.length ? `${stops.filter(m => m.data.done).length} of ${stops.length} ${stops.length === 1 ? 'milestone' : 'milestones'}, ${pct(at)}` : at ? pct(at) : 'Plan the path'}</span><Icon of={open ? 'down' : 'right'} size={12} /></button>

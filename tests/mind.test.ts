@@ -43,8 +43,8 @@ test('removing a section hides it, except on notes that use it', () => {
   writeDaily('2027-01-01', { good: 'sun' });
   saveFormat('daily', formatOf('daily').filter(p => p.id !== 'good' && p.id !== 'top'));
   const ids = (v: any) => partsFor('daily', v).map(p => p.id);
-  expect(ids({})).toEqual(['notes', 'day', 'song']);
-  expect(ids({ good: 'sun' })).toEqual(['notes', 'day', 'song', 'good']);
+  expect(ids({})).toEqual(['habits', 'notes', 'day', 'song']);
+  expect(ids({ good: 'sun' })).toEqual(['habits', 'notes', 'day', 'song', 'good']);
   expect(formatOf('daily').some(p => p.id === 'top')).toBe(false);
 });
 test('streak survives until the day is over', () => {
