@@ -122,3 +122,28 @@ export const InOutChart = ({ bars, pick }: { bars: Bar[]; pick?: (i: number) => 
     </figure>
   );
 };
+/** One amount for each period, with the average of the whole ones. A faint bar is not finished. */
+export const StepChart = ({ bars, label }: { bars: { label: string; full: string; value: Pence; faint?: boolean }[]; label: string }) => {
+  const [ref, w] = useWidth();
+  const [at, setAt] = useState<number | null>(null);
+  const ys = ticks(Math.min(...bars.map(b => b.value)), Math.max(...bars.map(b => b.value))), lo = ys[0], hi = ys.at(-1)!;
+  const band = (w - LEFT) / bars.length, size = Math.max(6, Math.min(44, band * 0.6)), skip = Math.ceil(54 / band);
+  const py = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM), ends = bars.filter(b => !b.faint), mean = ends.length > 1 ? ends.reduce((n, b) => n + b.value, 0) / ends.length : null;
+  return (
+    <figure class="chart" role="group" aria-label={label}>
+      <div class="plot" ref={ref} onPointerLeave={() => setAt(null)}>
+        {w > 0 && <svg width={w} height={H}>
+          {ys.map(v => <g key={v}><line class={v === 0 ? 'axis' : 'grid'} x1={LEFT} x2={w} y1={Math.round(py(v)) + 0.5} y2={Math.round(py(v)) + 0.5} /><text x={LEFT - 8} y={py(v) + 4} text-anchor="end">{pounds(v)}</text></g>)}
+          {bars.map((b, i) => { const mid = LEFT + band * (i + 0.5); return (
+            <g key={b.full} class={`band ${at === i ? 'on' : ''}`} tabIndex={0} role="img" aria-label={`${b.full}: ${money(b.value)}${b.faint ? ' so far' : ''}`} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)}>
+              <rect class="hit" x={LEFT + band * i} y={TOP} width={band} height={H - TOP - BOTTOM} />
+              <rect class={`bar-in ${b.faint ? 'faint' : ''}`} x={mid - size / 2} width={size} rx={Math.min(5, size / 3)} y={Math.min(py(0), py(b.value))} height={Math.max(b.value ? 2 : 0, Math.abs(py(0) - py(b.value)))} />
+              {(bars.length - 1 - i) % skip === 0 && <text x={mid} y={H - 6} text-anchor="middle">{b.label}</text>}
+            </g>); })}
+          {mean !== null && <line class="mean" x1={LEFT} x2={w} y1={py(mean)} y2={py(mean)} />}
+        </svg>}
+        {at !== null && bars[at] && <div class="tip" style={at >= bars.length / 2 ? { right: `${w - (LEFT + band * at) + 6}px` } : { left: `${LEFT + band * (at + 1) + 6}px` }}><small>{bars[at].full}{bars[at].faint ? ', so far' : ''}</small><p><b>{money(bars[at].value)}</b></p></div>}
+      </div>
+    </figure>
+  );
+};

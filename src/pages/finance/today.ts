@@ -8,7 +8,7 @@ import { flows, foundSubs, isForSub, safeToSpend } from './sums';
 import type { Pence } from './money';
 
 /** Bills, debts and regular payments to people. They are set aside before the day's amount is worked out, so they never use it up. */
-const isSetAside = () => {
+export const isSetAside = () => {
   const found = new Set(foundSubs().flatMap(f => f.ids)), fixed = subs.all.map(r => r.data), owed = new Set(debts.all.map(d => shopKey(d.data.name))), people = new Set(spending()?.steady.map(h => h.key));
   // A bank also calls small things bills, such as a parking or vending machine, so only larger ones are taken at its word.
   return (t: Entry) => found.has(t.id) || owed.has(t.key) || people.has(t.key) || fromBillsPot(t.id) || (t.cat === 'bills' && t.amount <= -1500) || fixed.some(s => isForSub(t, s));
