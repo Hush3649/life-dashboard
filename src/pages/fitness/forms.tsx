@@ -1,3 +1,4 @@
+import { linkOn } from '../connections/data';
 import { useState } from 'preact/hooks';
 import { emit } from '../../core/bus';
 import { addDays, daysBetween, fmtFull, fmtShort, relative, today, type Day } from '../../core/dates';
@@ -165,6 +166,7 @@ export const SleepForm = ({ day: start, close }: { day: Day } & Close) => {
         <div class="row fit-three"><Field label="Went to bed"><input type="time" value={d.bed} onInput={e => times({ bed: e.currentTarget.value })} /></Field>
           <Field label="Woke up"><input type="time" value={d.wake} onInput={e => times({ wake: e.currentTarget.value })} /></Field>
           <Num label="Hours asleep" min={0} max={24} value={d.hours} set={hours => setD({ ...d, hours })} /></div>
+        {linkOn('garmin') && <p class="muted small">{old?.data.source === 'garmin' ? 'From your watch. If you change the hours, yours are kept.' : old?.data.fixed ? 'You corrected the watch, so these hours stay.' : 'When your watch sends its hours, they replace these. How it felt stays.'}</p>}
         <fieldset><legend>How was it?</legend><div class="fit-quality">{[1, 2, 3, 4, 5].map(q => <button type="button" class="btn" key={q} aria-pressed={d.quality === q} onClick={() => setD({ ...d, quality: d.quality === q ? null : q })}>{QUALITY[q]}</button>)}</div></fieldset>
         <Field label="Notes"><textarea rows={2} value={d.notes} placeholder="Late coffee, noisy street, strange dream" onInput={e => setD({ ...d, notes: e.currentTarget.value })} /></Field>
         <Foot close={close} remove={old && (() => { sleeps.remove(old.id); toastDeleted('Sleep', old.id); close(); })} />

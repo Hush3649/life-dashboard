@@ -35,7 +35,7 @@ export interface Food { day: Day; meal: Meal; name: string; kcal: number; protei
 export interface Weight { day: Day; kg: number; source: Source }
 export interface Steps { day: Day; steps: number; source: Source }
 /** `day` is the morning you woke up. */
-export interface Sleep { day: Day; bed: string | null; wake: string | null; minutes: number | null; quality: number | null; notes: string; source: Source }
+export interface Sleep { day: Day; bed: string | null; wake: string | null; minutes: number | null; quality: number | null; notes: string; source: Source; /** The watch had sent these hours and they were changed by hand, so it leaves them alone. */ fixed?: boolean }
 
 export interface PlannedExercise { name: string; sets: number; lo: number; hi: number }
 export type Effort = 'easy' | 'steady' | 'hard' | 'long' | 'race';
@@ -123,7 +123,7 @@ export const logSteps = (day: Day, n: number) => {
 export const logSleep = (day: Day, change: Partial<Sleep>) => {
   if (change.minutes != null) between(change.minutes / 60, 0, 24, 'Hours of sleep');
   const old = onDay(sleeps.all, day), isNew = !old;
-  saveDay(sleeps, 'sleep', { day, bed: null, wake: null, minutes: null, quality: null, notes: '', source: 'manual' }, change.minutes != null && change.minutes !== old?.data.minutes ? { ...change, source: 'manual' } : change);
+  saveDay(sleeps, 'sleep', { day, bed: null, wake: null, minutes: null, quality: null, notes: '', source: 'manual' }, change.minutes != null && change.minutes !== old?.data.minutes ? { ...change, source: 'manual', ...(old?.data.source === 'garmin' ? { fixed: true } : {}) } : change);
   if (isNew) emit('activity', { type: 'fitness.sleep' });
 };
 /** Minutes from going to bed to waking, across midnight. */

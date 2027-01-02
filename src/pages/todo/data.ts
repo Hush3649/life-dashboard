@@ -15,6 +15,8 @@ export interface Todo extends Ordered {
   list: string | null;
   /** The goal, path, milestone or life area it belongs to. Older tasks have none. */
   at?: string | null;
+  /** The day it was picked as one of today's three. See src/today. */
+  top?: Day | null;
   subtasks: Subtask[];
   /** When it last moved forward: added, or a step was ticked. */
   movedAt: number;

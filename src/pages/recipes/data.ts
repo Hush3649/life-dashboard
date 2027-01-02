@@ -1,4 +1,7 @@
 import { collection, type Rec } from '../../core/store';
+import { emit } from '../../core/bus';
+import type { Day } from '../../core/dates';
+import { foods, type Meal } from '../fitness/data';
 
 export interface Recipe {
   title: string;
@@ -9,6 +12,9 @@ export interface Recipe {
   notes: string;
   serves: number | null;
   minutes: number | null;
+  /** For one serving. Older recipes have neither. */
+  kcal?: number | null;
+  protein?: number | null;
   /** A saved picture's file id. */
   photo: string | null;
   favourite: boolean;
@@ -27,3 +33,13 @@ export const matches = (r: Rec<Recipe>, q: string) => {
   return q.toLowerCase().split(/\s+/).every(w => all.includes(w));
 };
 export const fmtMinutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`);
+
+export const withoutIngredients = () => sorted(recipes.all.filter(r => !r.data.ingredients.length));
+/** Puts servings of it in the food log. Numbers the recipe did not have yet are kept on it for next time. Returns the way back. */
+export const eat = (r: Rec<Recipe>, o: { day: Day; meal: Meal; servings: number; kcal: number; protein: number | null }) => {
+  const { kcal = null, protein = null } = r.data, by = (n: number) => Math.round(n * o.servings);
+  const f = foods.add({ day: o.day, meal: o.meal, name: r.data.title, kcal: by(o.kcal), protein: o.protein === null ? null : by(o.protein), carbs: null, fat: null });
+  recipes.patch(r.id, { kcal: o.kcal, protein: o.protein });
+  emit('activity', { type: 'fitness.food' });
+  return () => { foods.remove(f.id); recipes.patch(r.id, { kcal, protein }); };
+};

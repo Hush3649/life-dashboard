@@ -7,8 +7,11 @@ import { fmtShort, now, relativeIn, today } from '../core/dates';
 import type { FeedItem } from '../core/feed';
 import { go } from '../core/nav';
 import { restore } from '../core/store';
+import { setDone } from '../pages/todo/data';
 import { CardName, Dialog, Field, Tile, toast, Toggle } from '../core/ui';
 import { WeatherIcon } from '../weather/art';
+import { TodayThree } from '../today/TodayThree';
+import { taskParts } from '../today/data';
 import { deg } from '../weather';
 import { current, describe, isToday, online, outlook, useForecast } from '../weather/data';
 import { addRun, asRun, brief, changeRun, dropRun, hoursOn, runs, type Run } from './data';
@@ -68,6 +71,7 @@ const Briefing = () => {
   const { place, forecast: f } = useForecast();
   const is = f && current(f, at), sky = is && describe(is.code, is.day), day = f?.days.find(d => isToday(d, at, place.zone));
   const b = brief(t), known = b.shifts.length > 0 || !!b.nextShift;
+  const parts = taskParts(t), dues = parts.due.filter(r => r.data.due! <= t), rest = parts.due.length + parts.starred.length + parts.undated.length + parts.later - Math.min(5, dues.length);
   const key = (i: FeedItem) => `${i.page.id}${i.id}${i.day}`;
   return (<>
     <section class="card brief">
@@ -84,6 +88,9 @@ const Briefing = () => {
             <p class="brief-next">{[outlook(f, at, place.zone), day && `high ${deg(day.high)}, low ${deg(day.low)}`].filter(Boolean).join('. ').replace('. h', '. H')}</p></>
             : <p class="brief-none">{online ? 'No forecast right now.' : 'This copy does not fetch the weather.'}</p>}
         </Block>
+        <section class="brief-block brief-tasks"><Tile page="todo" icon="todo" /><div><TodayThree quiet />
+          {dues.length > 0 && <ul>{dues.slice(0, 5).map(r => <li key={r.id} data-rec={r.id}><input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={false} onChange={() => setDone(r.id, true)} /><button type="button" onClick={() => go('todo', r.id)}><span>{r.data.text}</span><small>{r.data.due === t ? 'due today' : `was due ${relativeIn(r.data.due!, t)}`}</small></button></li>)}</ul>}
+          {rest > 0 && <button type="button" class="link" onClick={() => go('todo')}>{dues.length ? 'And ' : ''}{many(rest, 'other open task')}</button>}</div></section>
         <Block icon="calendar" tint="red" name="Events">
           {b.events.length ? <ul>{b.events.map(i => <Row key={key(i)} i={i} note={hoursOn(i, t)} />)}</ul> : <p class="brief-none">Nothing on today</p>}
         </Block>

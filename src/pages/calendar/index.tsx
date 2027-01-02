@@ -6,9 +6,11 @@ import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, addMonths, daysBetween, describeRepeat, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, relative, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { setSetting, setting } from '../../core/settings';
-import { confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, Tile, toastDeleted, Toggle } from '../../core/ui';
+import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, RepeatField, Segmented, Tile, toastDeleted, Toggle } from '../../core/ui';
 import { adding } from '../../shell/adding';
-import { linkOn } from '../connections/data';
+import { linkOn, showCalendar } from '../connections/data';
+import { Offers } from '../../offers/Offers';
+import { calendarOffers } from '../../offers/data';
 import { blankEvent, eventDates, events, googleDates, googleEvents, type CalEvent, type GoogleEvent } from './data';
 import { GoogleEditor } from './Google';
 import { Peek } from './Peek';
@@ -102,6 +104,7 @@ const Page = () => {
   const [seen, setSeen] = useState<{ e: GoogleEvent; day: Day } | null>(null);
   const [peek, setPeek] = useState<FeedItem | null>(null);
   const [ahead, setAhead] = useState(60);
+  const [turning, setTurning] = useState(false);
   const hidden = setting('calendarHidden'), off = setting('calendarTypesOff') as Type[];
   const sources = allPages().filter(p => p.dates);
   const focus = route.value.focus;
@@ -159,6 +162,10 @@ const Page = () => {
         <Segmented label="View" value={view} set={setView} options={[{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }, { value: 'timeline', label: 'Timeline' }]} />
         <button type="button" class="btn primary" onClick={() => setEdit({ start: blankEvent(view === 'timeline' ? t : day) })}><Icon of="plus" size={14} />Event</button>
       </PageHead>
+      <Offers title="Google calendars not shown here" yes="Show" busy={turning} list={calendarOffers()} add={o => {
+        setTurning(true);
+        void attempt(() => showCalendar(o.data, true)).finally(() => setTurning(false));
+      }} />
       <div class="cal-nav">
         {view !== 'timeline' && <>
           <button type="button" class="icon-btn" aria-label="Earlier" onClick={() => step(-1)}><Icon of="left" /></button>

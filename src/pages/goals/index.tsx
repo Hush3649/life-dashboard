@@ -7,6 +7,7 @@ import { clearFocus, go, route } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
 import { CardName, Dialog, Field, openMenu, PageHead, toast, toastDeleted } from '../../core/ui';
 import { addGoal, addQuest, completeQuest, dealIdeas, deck, goals, levelFor, milestones, openGoals, openQuests, placeOf, QUEST_XP, questDone, quests, setGoalDone, setMilestoneDone, skipQuest, sweepGoals, totalXp, weeklyXp, type Goal, type Milestone, type Path, type Quest } from './data';
+import { dayXp, EACH, MOST_A_DAY, watchEveryday } from './everyday';
 import { GoalBoard } from './parts';
 
 const icon = 'target';
@@ -24,12 +25,13 @@ const LevelMeter = () => {
 };
 const LevelCard = () => {
   const total = totalXp();
-  const weeks = weeklyXp(today.value);
+  const weeks = weeklyXp(today.value), now = dayXp(today.value);
   const top = Math.max(...weeks.map(w => w.points), 1);
   return (
     <section class="card level-card">
       <p class="level-head"><span class="level">Level {levelFor(total).level}</span><small>{total} XP in all</small></p>
       <LevelMeter />
+      <p class="muted small">{now.points ? `${now.title} today, +${now.points} XP. ` : ''}A task or habit is worth {EACH.task} XP, a workout {EACH.workout} and a milestone {EACH.milestone}, up to {MOST_A_DAY} a day.</p>
       <h3>XP each week</h3>
       <div class="bars" role="group" aria-label="XP earned in each of the last eight weeks">
         {weeks.map((w, i) => {
@@ -191,6 +193,8 @@ const Widget = () => {
     </section>
   );
 };
+
+watchEveryday();
 
 export default definePage({
   id: 'goals', title: 'Goals', icon, group: 'grow', position: 1, keywords: 'side quests xp level game milestones path target', component: Page, widget: Widget,
