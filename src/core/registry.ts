@@ -60,6 +60,8 @@ export interface KindInfo {
   /** Its rows can be archived. The usual kinds are listed in src/archive/menu.ts already. */
   archive?: boolean;
 }
+/** Another way of showing a home page card. The card reads the chosen one with `useCardView()` from ui.tsx. */
+export interface CardView { id: string; label: string }
 /** A card of its own on the home page, such as a pinned sticky. It can be dragged, resized and given a picture. */
 export interface HomeCard {
   /** Stable, usually the record id. */
@@ -70,6 +72,8 @@ export interface HomeCard {
   size?: number;
   /** Its root element is a `.card`. */
   component: ComponentType;
+  /** More ways of showing it. Leave out the usual one; "Just the heading" comes by itself. */
+  views?: CardView[];
   /** "Remove from Home". Unpin it here; the record stays. */
   remove?: () => void;
 }
@@ -96,6 +100,8 @@ export interface PageDef {
   checkins?: () => CheckIn[];
   /** A card on the home page. */
   widget?: ComponentType;
+  /** More ways of showing that card. Leave out the usual one. "List" and "Just the heading" come by themselves. */
+  views?: CardView[];
   /** More home page cards, one for each thing pinned there. */
   homeCards?: () => HomeCard[];
   badge?: () => number;

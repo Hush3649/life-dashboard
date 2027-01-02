@@ -1,23 +1,35 @@
-/** Where each card goes. Columns are packed from the top, so no gaps are left between cards. */
+/**
+ * Where each card goes. Columns are packed from the top, so no gaps are left between cards.
+ * Everything here counts in steps. `per` is how many of them make one column: 2 on a computer, where a card can be half a column wide, and 1 on a phone.
+ */
 import type { HomeSpot } from '../../core/settings';
 
 export const GAP = 14;
 /** The narrowest a card may be at full size. Smaller cards fit more columns. */
 export const MIN_WIDTH = 315;
 export const SCALES = { small: 0.75, medium: 0.85, large: 1 } as const;
+/** How big the contents of cards are, as a part of full size. */
+export const scaleOf = (v: keyof typeof SCALES | number) => (typeof v === 'number' ? v : SCALES[v]);
+export const SMALLEST = 0.5, BIGGEST = 1.5;
+/** A width in columns as steps, never wider than the page. */
+export const stepsOf = (size: number, cols: number, per: number) => Math.max(1, Math.min(cols * per, Math.round(size * per)));
+const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+/** Every width there is room for, in columns. */
+export const widths = (cols: number): { size: number; label: string }[] => [0.5, 1, 1.5, 2, 3, 4, 5, 6].filter(n => n <= cols)
+  .map(size => ({ size, label: size === 0.5 ? 'Half a column' : size === 1.5 ? 'One and a half columns' : size === cols && cols > 1 ? 'The full width' : `${NUMBERS[size]} column${size > 1 ? 's' : ''}` }));
 export const columnsFor = (width: number, scale = 1) => Math.max(1, Math.min(6, Math.floor((width + GAP) / (MIN_WIDTH * scale + GAP))));
 
-export interface Box { id: string; /** Columns wide. */ size: number; /** Left out, it goes to the shortest column. */ col?: number; h: number }
+export interface Box { id: string; /** Steps wide. */ size: number; /** Left out, it goes to the shortest column. */ col?: number; h: number }
 export interface Place { id: string; col: number; size: number; top: number; h: number }
 
-export const arrange = (boxes: readonly Box[], cols: number, gap = GAP): Place[] => {
+export const arrange = (boxes: readonly Box[], cols: number, gap = GAP, per = 1): Place[] => {
   const bottoms = Array<number>(cols).fill(0);
   const last = Array<Place | null>(cols).fill(null);
   return boxes.map(b => {
     const size = Math.min(b.size, cols);
     const topAt = (c: number) => Math.max(...bottoms.slice(c, c + size));
     let col = b.col !== undefined && b.col + size <= cols ? b.col : -1;
-    if (col < 0) for (let c = col = 0; c + size <= cols; c++) if (topAt(c) < topAt(col)) col = c;
+    if (col < 0) for (let c = col = 0; c + size <= cols; c += size % per ? 1 : per) if (topAt(c) < topAt(col)) col = c;
     const top = topAt(col);
     // A wide card under columns of different lengths would leave a hole. The card above grows to fill it.
     for (let c = col; c < col + size; c++) {
@@ -34,14 +46,14 @@ export const arrange = (boxes: readonly Box[], cols: number, gap = GAP): Place[]
 };
 export const heightOf = (places: readonly Place[]) => places.reduce((m, p) => Math.max(m, p.top + p.h), 0);
 
-/** The order and column that put `card` nearest to a point, given the top left corner it is held at. `step` is one column with its gap. */
-export const nearest = (rest: readonly Box[], card: Box, cols: number, step: number, x: number, y: number): Box[] => {
+/** The order and column that put `card` nearest to a point, given the top left corner it is held at. `wide` is one step with its gap. */
+export const nearest = (rest: readonly Box[], card: Box, cols: number, wide: number, x: number, y: number, per = 1): Box[] => {
   const size = Math.min(card.size, cols);
   let best: Box[] = [...rest, card], off = Infinity;
-  for (let i = 0; i <= rest.length; i++) for (let col = 0; col + size <= cols; col++) {
+  for (let i = 0; i <= rest.length; i++) for (let col = 0; col + size <= cols; col += size % per ? 1 : per) {
     const order = [...rest.slice(0, i), { ...card, col }, ...rest.slice(i)];
-    const p = arrange(order, cols)[i];
-    const d = Math.hypot(p.col * step - x, p.top - y);
+    const p = arrange(order, cols, GAP, per)[i];
+    const d = Math.hypot(p.col * wide - x, p.top - y);
     if (d < off - 0.5) { off = d; best = order; }
   }
   return best;
@@ -49,14 +61,14 @@ export const nearest = (rest: readonly Box[], card: Box, cols: number, step: num
 
 export type Way = 'up' | 'down' | 'left' | 'right' | 'top';
 /** One step for the keyboard and the menu. Nothing comes back when there is nowhere to go. */
-export const nudge = (boxes: readonly Box[], id: string, way: Way, cols: number): Box[] | null => {
-  const places = arrange(boxes, cols), me = places.find(p => p.id === id);
+export const nudge = (boxes: readonly Box[], id: string, way: Way, cols: number, per = 1): Box[] | null => {
+  const places = arrange(boxes, cols, GAP, per), me = places.find(p => p.id === id);
   if (!me) return null;
   const list = boxes.map(b => ({ ...b, col: places.find(p => p.id === b.id)!.col }));
   const at = list.findIndex(b => b.id === id), card = list[at], rest = list.filter(b => b.id !== id);
   if (way === 'left' || way === 'right') {
-    const col = me.col + (way === 'left' ? -1 : 1);
-    return col < 0 || col + me.size > cols ? null : nearest(rest, { ...card, col }, cols, 1e5, col * 1e5, me.top);
+    const col = me.col + (way === 'left' ? -1 : 1) * (me.size % per ? 1 : per);
+    return col < 0 || col + me.size > cols ? null : nearest(rest, { ...card, col }, cols, 1e5, col * 1e5, me.top, per);
   }
   const shares = (b: Box) => b.col! < me.col + me.size && b.col! + Math.min(b.size, cols) > me.col;
   if (way === 'top') return rest.slice(0, at).some(shares) ? [card, ...rest] : null;
@@ -66,12 +78,21 @@ export const nudge = (boxes: readonly Box[], id: string, way: Way, cols: number)
   return [...rest.slice(0, to), card, ...rest.slice(to)];
 };
 
+/** A card made wider or narrower where it stands. It moves left only when there is no room. */
+export const widen = (boxes: readonly Box[], id: string, size: number, cols: number, per = 1): Box[] => {
+  const at = arrange(boxes, cols, GAP, per);
+  return boxes.map(b => {
+    const col = at.find(p => p.id === b.id)!.col;
+    return b.id === id ? { ...b, size, col: Math.floor(Math.min(col, cols - size) / (size % per ? 1 : per)) * (size % per ? 1 : per) } : { ...b, col };
+  });
+};
+
 /** What to keep after a move: the order from top to bottom, and every card's column on a screen this wide. */
-export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly HomeSpot[]): HomeSpot[] => {
+export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly HomeSpot[], per = 1): HomeSpot[] => {
   const was = new Map(old.map(s => [s.id, s]));
   // On one column the order is all there is to know.
-  const now: HomeSpot[] = (cols === 1 ? arrange(boxes, 1) : arrange(boxes, cols).sort((a, b) => a.top - b.top || a.col - b.col))
-    .map(p => ({ ...was.get(p.id), id: p.id, ...(cols > 1 ? { at: { ...was.get(p.id)?.at, [cols]: p.col } } : {}) }));
+  const now: HomeSpot[] = (cols === 1 ? arrange(boxes, 1) : arrange(boxes, cols, GAP, per).sort((a, b) => a.top - b.top || a.col - b.col))
+    .map(p => ({ ...was.get(p.id), id: p.id, ...(cols > 1 ? { at: { ...was.get(p.id)?.at, [cols / per]: p.col / per } } : {}) }));
   // A card with nothing to show today keeps its place, after the one it used to follow.
   old.forEach((s, i) => { if (!now.some(n => n.id === s.id)) now.splice(i ? now.findIndex(n => n.id === old[i - 1].id) + 1 : 0, 0, s); });
   return now;

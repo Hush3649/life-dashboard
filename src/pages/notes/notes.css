@@ -42,3 +42,4 @@
   .weeks div:nth-child(-n + 10) { display: none; } .note-rating button { flex: 1; } .day-nav h2 { font-size: 1.125rem; } .day-nav input[type=date] { order: 1; flex: 1 0 60%; }
   .format small { width: 64px; } .quick-add { grid-template-columns: 1fr; }
 }
+.note-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .card .lines ~ .btn { margin-top: 12px; }

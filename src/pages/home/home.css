@@ -15,9 +15,28 @@
 .choice[aria-pressed=true] { background: var(--raised); } .choice .badge { background: var(--good); color: var(--bg); padding: 0; }
 .drag-chip { position: fixed; left: 0; top: 0; z-index: 60; padding: 9px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--float); font-weight: 550; pointer-events: none; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .photo-grid button { aspect-ratio: 16 / 10; background: center / cover; border-radius: var(--radius); } .photo-grid button:hover { outline: 2px solid var(--muted); } .photo-grid button[aria-pressed=true] { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* A height chosen by hand: the card scrolls inside itself. */
+.slot.tall { grid-template-rows: minmax(0, 1fr); } .slot.tall > .card { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.slot-corner { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: 26px; height: 26px; cursor: nwse-resize; touch-action: none; opacity: 0; transition: opacity .15s; }
+.slot-corner::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 10px; height: 10px; border: solid var(--muted); border-width: 0 2px 2px 0; border-radius: 0 0 4px; }
+.slot:hover > .slot-corner, .slot-corner:focus-visible, .arranging .slot-corner, .sizing > .slot-corner { opacity: 1; }
+.slot.sizing { z-index: 6; transition: none !important; } .slot.sizing > .card { border-color: var(--accent-ink); }
+.title-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 10px; } .title-card h2 { font-size: 1.0625rem; } .title-card h2 > * { display: flex; align-items: center; gap: 10px; } .title-card > .icon-btn { margin: 0 -10px 0 0; } .slot > .title-card::before { display: none; }
+.group-card.as-rows > div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-inline: 0; } .as-rows .app-tile { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0; text-align: left; } .as-rows .app-tile > span:not(.tile) { flex: 1; } .as-rows .app-tile .badge { position: static; }
+/* Half a column: names before details. */
+.slot.slim > .card { padding: 16px; } .slim :is(.line, .mini) small { display: none; } .slim .buttons { flex-direction: column; align-items: stretch; }
+/* The size box stands aside, so that the card can be seen changing. */
+.dialog:has(.card-size) { width: min(400px, calc(100vw - 24px)); margin: auto 24px 24px auto; } .dialog:has(.card-size)::backdrop { background: none; } .card-size { display: grid; gap: 4px; } .card-size select { width: auto; max-width: 60%; } .card-size .slide { width: 200px; }
+/* What is on today. */
+.today-line { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 16px; background: linear-gradient(100deg, color-mix(in srgb, var(--blue) 16%, transparent), transparent 75%), var(--glass); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shine); animation: today-in .6s ease-out; }
+.today-line > .icon { color: var(--blue); } .today-line.soon > .icon { color: var(--accent-ink); animation: today-glow 2.8s ease-in-out infinite; } .today-line p { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--muted); } .today-line p button { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; } .today-line p button:hover { text-decoration: underline; text-underline-offset: 3px; }
+@keyframes today-in { from { opacity: 0; translate: 0 -6px; } } @keyframes today-glow { 50% { filter: drop-shadow(0 0 7px var(--accent)); opacity: .7; } }
+/* Other pages: shown smaller or bigger as a whole, and cards one under another. */
+.as-list :is(.cards, .rc-grid, .cd-grid, .dp-grid) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@media (min-width: 721px) { .page[style*='--page-scale'] { zoom: var(--page-scale); max-width: calc(1180px / var(--page-scale)); } .page[style*='--page-scale'] dialog { zoom: calc(1 / var(--page-scale)); } }
 /* Cards and daily questions shrink as a whole, writing and pictures included. A box opened from inside a card stays full size. */
 @media (min-width: 721px) {
-  .home-scaled { display: grid; gap: 14px; } .home-scaled :is(.slot > .card, .checkin) { zoom: var(--card-scale); } .home-scaled .card dialog { zoom: calc(1 / var(--card-scale)); }
+  .slot-corner { display: block; } .home-scaled { display: grid; gap: 14px; } .home-scaled :is(.slot > .card, .checkin) { zoom: var(--card-scale); } .home-scaled .card dialog { zoom: calc(1 / var(--card-scale)); }
   .home-scaled .checkins { gap: 14px; } .hello h1 { font-size: 2.25rem; } .hello p { font-size: 1rem; }
 }
-@media (max-width: 720px) { .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .wide-set { display: none; } .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }

@@ -61,6 +61,26 @@ reset role;
 select pg_temp.want((select playing is null from private.players where owner is not null), 'forgotten on the server too');
 set role anon;
 select pg_temp.want(player_beat(repeat('a', 64)) -> 'presses' = '[]', 'an old press is not acted on later');
+-- Opening programs.
+reset role; set role authenticated;
+select pg_temp.want(not player_now() ? 'programs' and not player_press('open', 'Word'), 'an older helper lists no programs, and nothing can be opened');
+reset role; set role anon;
+select pg_temp.want(player_beat(repeat('a', 64), programs => '["Word","Caf\u00e9 \"Nine\""]') ->> 'state' = 'on', 'the computer lists its programs');
+select pg_temp.no(format('select player_beat(%L, programs => %L)', repeat('a', 64), '{"a":1}'), 'but only as a list');
+select pg_temp.no(format('select player_beat(%L, programs => %L)', repeat('a', 64), '[5]'), 'and only names');
+reset role; set role authenticated;
+select pg_temp.want(player_now() -> 'programs' ->> 0 = 'Word' and jsonb_array_length(player_now() -> 'programs') = 2, 'the owner sees them');
+select pg_temp.want(player_press('open', 'Word') and not player_press('open', 'cmd') and not player_press('open', 'word'), 'and can open only what is listed');
+select pg_temp.no($$select player_press('open')$$, 'with a name');
+select pg_temp.be('0b', 'b1');
+select pg_temp.want(not player_press('open', 'Word'), 'another person opens nothing');
+select pg_temp.be('0a', 'a2');
+reset role; set role anon;
+select pg_temp.want((select r #>> '{presses,0,button}' = 'open' and r #>> '{presses,0,app}' = 'Word' from (select player_beat(repeat('a', 64)) r) x), 'the computer is asked to open it');
+select pg_temp.want(player_beat(repeat('a', 64), programs => '[]') ->> 'state' = 'on', 'an empty folder is fine');
+reset role; set role authenticated;
+select pg_temp.want(player_now() -> 'programs' = '[]' and not player_press('open', 'Word'), 'and then nothing can be opened');
+
 reset role; set role authenticated;
 select pg_temp.want(player_approve((select other from c)), 'another computer can take its place');
 reset role; set role anon;

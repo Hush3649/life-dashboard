@@ -81,8 +81,10 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 24px; height:
 .quick-links { flex: 1; display: flex; gap: 8px; align-items: center; overflow: hidden; }
 .quick-list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .quick-list:empty { display: none; }
-.quick-links a, .link-add { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 38px; padding: 0 14px; background: var(--bar); backdrop-filter: blur(20px) saturate(1.6); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; font-size: .875rem; font-weight: 500; }
-.quick-links a:hover, .link-add:hover { background: var(--panel); } .link-add { color: var(--muted); }
+.quick-list > *, .link-add { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 38px; padding: 0 14px; background: var(--bar); backdrop-filter: blur(20px) saturate(1.6); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; font-size: .875rem; font-weight: 500; }
+.quick-list > :hover, .link-add:hover { background: var(--panel); } .link-add { color: var(--muted); }
+.quick-list > * { gap: 8px; padding-left: 9px; } .bare .quick-list > * { padding: 0 8px; } .bare .link-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ql-logo { display: grid; place-items: center; flex: none; width: 22px; height: 22px; overflow: hidden; background: #fff; color: #33394a; border-radius: min(var(--radius), 7px); font-size: .75rem; } .ql-logo.own { background: none; } .ql-logo img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; } .ql-logo.own img { width: 100%; height: 100%; object-fit: cover; }
 .sync { width: 38px; height: 38px; display: grid; place-items: center; flex: none; } .sync i { width: 9px; height: 9px; border-radius: min(var(--radius), 5px); background: var(--muted); }
 .sync.ok i { background: var(--good); } .sync.syncing i { background: var(--accent); } .sync.error i { background: var(--bad); } .sync.offline i { background: var(--warn); }
 .search-btn { display: none; }

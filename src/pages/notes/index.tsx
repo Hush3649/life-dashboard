@@ -5,7 +5,7 @@ import { newId, patchMany, type Rec } from '../../core/store';
 import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
-import { CardName, attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
+import { attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { addTodo } from '../todo/data';
 import {
   addQuick, appendDaily, feelingsIn, dailyFor, dailyId, daysWritten, formatOf, isBlank, isSong, noteAsText, notes, PART_NAMES, quickNotes, ratingOf, saveFormat, searchText, SECTIONS, snippet, songOf, STANDARD, streak, TYPE_NAMES,
@@ -18,6 +18,7 @@ import { datesBetween } from '../../core/feed';
 import { dayMoney } from '../finance/today';
 import { pounds } from '../finance/money';
 import { PartFields, SongPlayer, useAutosave } from './parts';
+import { NotesCard, noteViews } from './card';
 import './notes.css';
 
 const SONG = 'music';
@@ -390,15 +391,6 @@ export default definePage({
     ];
   },
   quickAdd: [{ label: "Add to today's note", run: t => appendDaily(today.peek(), t) }],
-  widget: () => {
-    const r = dailyFor(today.value);
-    const song = songOf(r?.data.parts);
-    return (
-      <section class="card"><h2><CardName>Today's note</CardName></h2>
-        {r && snippet(r.data.parts) ? <p class="note-peek">{snippet(r.data.parts)}</p> : <p class="muted">Nothing written yet.</p>}
-        {song && <SongPlayer song={song} />}
-        <button type="button" class="btn" onClick={() => go('notes')}>{r ? 'Open it' : 'Start writing'}</button>
-      </section>
-    );
-  },
+  widget: NotesCard,
+  views: noteViews,
 });

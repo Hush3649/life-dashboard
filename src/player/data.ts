@@ -59,5 +59,11 @@ export const press = async (button: Button, t?: Track, seconds?: number) => {
   clearTimeout(timer);
   timer = window.setTimeout(look, 900);
 };
+/** Opens one of the programs in the laptop's own folder of shortcuts. */
+export const openProgram = async (name: string) => {
+  let ok = false;
+  try { ok = canPlay() && await playerPress('open', name, null); } catch { /* said below */ }
+  if (!ok) throw new Error(`${name} could not be opened. Check that the laptop is awake and that its shortcut is still in the folder.`);
+};
 export const approve = async (digits: string) => { await approvePlayer(digits); forget(); await look(); };
 export const disconnect = async () => { await removePlayer(); forget(); await look(); };

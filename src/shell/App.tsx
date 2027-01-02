@@ -23,6 +23,7 @@ import { editingSidebar, pageBack } from './sections';
 import { isPageArchived } from '../core/settings';
 import '../archive/menu';
 import { Capture } from '../capture/Capture';
+import { asList, pageScale, PageSize } from '../pages/home/Sizes';
 import { capturing, openCapture } from '../capture/state';
 
 const SYNC_TEXT = { off: 'On this device only', 'signed-out': 'Not signed in', syncing: 'Syncing', ok: 'Synced', offline: 'Offline, will sync later', error: 'Sync problem' };
@@ -55,7 +56,7 @@ export const App = () => {
         {page.banner && <page.banner />}
         <ImportantLine page={page.id} />
         <PinStrip page={page.id} />
-        <div class="page" key={page.id}><Page /></div>
+        <div class={`page ${asList(page.id) ? 'as-list' : ''}`} style={pageScale(page.id) === 1 ? undefined : { '--page-scale': pageScale(page.id) }} key={page.id}><Page /></div>
         {page.id !== 'home' && page.id !== 'notes' && <div class="page-notes"><TaggedNotes key={page.id} id={`page:${page.id}`} heading={`Notes about ${page.title}`} quiet /></div>}
       </main>
       <BottomBar more={() => setMore(true)} />
@@ -69,6 +70,7 @@ export const App = () => {
       <Sheets />
       {editingSidebar.value && <EditSidebar />}
       {naming.value && <NameDialog />}
+      <PageSize />
       <Menus />
       <Overlays />
     </div>

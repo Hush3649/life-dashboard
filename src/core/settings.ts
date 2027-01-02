@@ -60,14 +60,30 @@ export interface Settings {
   /** Cards that come with the app and were taken off the home page. */
   homeOff: string[];
   homeCheckins: boolean;
-  /** How big the home page's cards are on a computer. A phone always shows them full size. */
-  homeScale: 'small' | 'medium' | 'large';
+  /** How big the home page's cards are on a computer, as a name or a part of full size. A phone always shows them full size. */
+  homeScale: 'small' | 'medium' | 'large' | number;
+  /** The line on Home about what is in the calendar today. */
+  homeEvents: boolean;
+  /** What was waved away from that line, and on which day. */
+  homeEventsSeen: { day: string; ids: string[] };
+  /** How big everything on a page is on a computer, by page id. Left out means full size. */
+  pageScale: Record<string, number>;
+  /** Pages whose cards are laid out as a list. */
+  pageList: string[];
+  /** Quick links show their names beside their logos. */
+  linkNames: boolean;
 }
 export interface HomeSpot {
   /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
   id: string;
-  /** How many columns wide. */
+  /** How many columns wide. Halves are fine. */
   size?: number;
+  /** How big what is in it is, as a part of full size. Left out, it follows `homeScale`. Computers only, like `tall`. */
+  scale?: number;
+  /** A height chosen by hand, in pixels. Left out, it is as tall as what is in it. */
+  tall?: number;
+  /** Which way of showing it was chosen: an id from its `views`. */
+  view?: string;
   /** Which column it is in, by how many columns the screen has room for. */
   at?: Record<string, number>;
   /** Added by hand, so it shows even when it has nothing in it. */
@@ -79,7 +95,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium',
+  homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], linkNames: true,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

@@ -42,9 +42,9 @@ export const setPicture = (key: string, next: Picture): (() => void) => {
 
 const WIDEST = 1600;
 /** Keeps an upload as a picture no bigger than a card can show. */
-export const addPicture = async (f: File): Promise<string> => {
+export const addPicture = async (f: File, widest = WIDEST): Promise<string> => {
   const img = await createImageBitmap(f).catch(() => { throw new Error('That file could not be opened as a picture.'); });
-  const k = Math.min(1, WIDEST / Math.max(img.width, img.height));
+  const k = Math.min(1, widest / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k));
   c.height = Math.max(1, Math.round(img.height * k));

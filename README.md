@@ -69,7 +69,13 @@ A television is never signed in. It makes a long random key, shows six digits fo
 
 ## Laptop media
 
-`src/player`: the "Now playing" home card, and connecting a laptop on the Connections page. A web page cannot see other programs, so `public/laptop-media.ps1` runs on the laptop and uses Windows' own media controls (`GlobalSystemMediaTransportControlsSessionManager`), which covers Spotify, browsers and most players without an account at any of them. It needs only the Windows PowerShell 5.1 that comes with Windows; keep the file plain ASCII. The helper has a random key, tied to the owner by a six-digit code (`player_ask`, `player_approve`, `player_beat` in `supabase/migrations/20270101110000_player.sql`). The key can only say what is playing and collect button presses. The server holds the present moment only, and clears it when the laptop goes quiet and the dashboard next looks. The helper looks for presses every 1.5 seconds while somebody is watching the card and every 5 otherwise. An installed helper does not update itself: after changing the script, raise `v`, and it has to be downloaded and run again.
+`src/player`: the "Now playing" home card, and connecting a laptop on the Connections page. A web page cannot see other programs, so `public/laptop-media.ps1` runs on the laptop and uses Windows' own media controls (`GlobalSystemMediaTransportControlsSessionManager`), which covers Spotify, browsers and most players without an account at any of them. It needs only the Windows PowerShell 5.1 that comes with Windows; keep the file plain ASCII. The helper has a random key, tied to the owner by a six-digit code (`player_ask`, `player_approve`, `player_beat` in `supabase/migrations/20270101110000_player.sql`). The key can only say what is playing, list the programs it may open, and collect button presses. Besides that list the server holds the present moment only, and clears it when the laptop goes quiet and the dashboard next looks. The helper looks for presses every 1.5 seconds while somebody is watching the card and every 5 otherwise. An installed helper does not update itself: after changing the script it has to be downloaded and run again, which keeps the connection.
+
+The helper also opens programs. It lists the shortcuts (`.lnk`, `.url`) in one folder on the laptop, "Life dashboard programs", and opens one when `player_press('open', name)` asks (`20270101220000_player_open.sql`). Only the person at the laptop decides what is in the folder: the server refuses names that are not listed, and the helper compares the name with the files that are there and never makes a path from it. Keep both checks.
+
+## Quick links
+
+`src/shell/links.ts` decides what a link may open: web pages, the programs in `PROGRAMS` (only those kinds of link, so add to the list rather than loosen it), or a shortcut on the laptop. Logos are an uploaded picture, a mark from `src/art/logos.ts` (made by `tools/logos/make.mjs`), the site's own icon asked of the site itself, or a letter.
 
 ## Quick capture
 
@@ -95,7 +101,10 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 ## Home and menus
 
 - `src/pages/home`: `cards.tsx` says what can be a card (built-in ones in `builtin.ts`, page widgets, sidebar sections, pinned things), `layout.ts` packs them into columns, `Grid.tsx` moves them. A widget that returns nothing is hidden, unless the card was added by hand: then a plain card for that page shows.
-- The `homeScale` setting shrinks every card as a whole with CSS `zoom` (computers only), so build cards at normal size.
+- The `homeScale` setting, and `scale` on one card, size cards as a whole with CSS `zoom` (computers only), so build cards at normal size. A card can be half a column wide (`layout.ts` counts in half columns) or given a height by hand, where it scrolls inside itself. Every look is in the card's `HomeSpot` and can be reset.
+- Views: list more ways of showing a card in `views` (on the page for its `widget`, or on a `HomeCard`), and read the chosen one in the card with `useCardView()`. "Just the heading" comes by itself, and so does "List" for pages with records or dates.
+- Any other page can be shown smaller, bigger or as a list (`pageScale`, `pageList`, `Sizes.tsx`). `getBoundingClientRect` gives screen pixels there; divide by `currentCSSZoom` before writing them back into a style.
+- `happening.ts` says what is in the calendar today, for the line under the greeting.
 - Right click: give a row its own menu with `openMenu(e, items, title)`. Anything without one gets the page's menu from `src/shell/Menus.tsx`. Mark rows with `id="rec-<id>"` or `data-rec="<id>"`, and choices added once with `menuExtras` show up on all of them.
 - Pictures: `<Photo>` and home cards can be changed or removed by right click. Choices are `card-picture` records, uploads are ordinary files.
 - Names: Everything on show can be renamed. An ordinary record gets `renameItem(value, save)` in its menu. Things that come with the app, such as pages, sidebar sections and home cards, get `renameNamed(what, first)`, kept as `name` records (`src/core/names.ts`). A page's `title` and `groupName(id)` already give the chosen name. Put a widget's heading in `<CardName>` so renaming its card works.
