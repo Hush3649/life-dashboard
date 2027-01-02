@@ -51,7 +51,7 @@ let orb = start();
 const browser = await puppeteer.launch({ headless: false, executablePath: process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', defaultViewport: null, args: ['--no-first-run', '--window-position=40,40', '--window-size=700,520'] });
 try {
   const [page] = await browser.pages(); await page.setContent('<title>Home \u00b7 Life</title><body style="background:#223">The dashboard'); 
-  await do_('bare'); await wait(600); await do_('keys', '{ENTER}'); await wait(400); await bare();
+  await wait(600); await bare();
   await until('the orb is there', () => now() || (orb.exitCode !== null && Promise.reject(new Error('it stopped'))), 40000);
   let s = await until('it has read the summary', () => /left for today/.test(now()?.sum) && now()); assert.equal(s.sum, '4 left for today'); await until('in sight on the bare desktop', () => now().above === true);
   for (const l of ['night', 'dawn', 'day', 'dusk']) { writeFileSync(join(box, 'light.txt'), l); await wait(1600); await photo(`01-${l}`); }
