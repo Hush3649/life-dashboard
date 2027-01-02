@@ -193,7 +193,9 @@ export const statusOf = (d: Device, s: Live | undefined): string => {
   const first = sw.length > 1 ? (on ? `${on} of ${sw.length} on` : 'All off') : on ? 'On' : 'Off';
   return [first, ...(on && level && s.values[level.code] !== undefined ? [say(level, s.values[level.code])] : []), ...facts].join(', ');
 };
-export const isLight = (d: Device) => lookOf(d) === 'light' && switchesOf(d).length > 0;
+/** A plug named after the lamp in it counts as a light. */
+const LAMP = /\b(lamps?|lights?|lantern)\b/i;
+export const isLight = (d: Device) => (lookOf(d) === 'light' && switchesOf(d).length > 0) || (lookOf(d) === 'plug' && switchesOf(d).length === 1 && LAMP.test(d.name) && !keepsOnline(d, switchesOf(d)[0]));
 /** What a scene can change: each socket of an extension lead by itself, and never the one the internet is on. */
 export interface Target { key: string; name: string; d: Device; switches: Control[]; cover: Control | null; level: Control | null }
 export const targetsIn = (d: Device): Target[] => {
@@ -251,10 +253,16 @@ export const litIn = (list: readonly Device[], states: ReadonlyMap<string, Live>
     for (const c of sw) {
       if (s.values[c.code] !== true) continue;
       const name = sw.length > 1 ? labelOf(c) : `${d.name} ${d.type}`;
-      if (/radiator|heat|fire/i.test(name) || lookOf(d) === 'climate') lit.heat = true;
-      else if (/\b(tv|telly|television|xbox|playstation|ps\d|console|monitor)\b/i.test(name)) lit.tv = true;
+      if (/blanket/i.test(name)) lit.blanket = true;
+      else if (/radiator|heat|fire/i.test(name) || lookOf(d) === 'climate') lit.heat = true;
+      else if (keepsOnline(d, c)) lit.leds!.router = true;
+      else if (/\b(xbox|playstation|ps\s?\d|nintendo|switch console|console)\b/i.test(name)) lit.console = true;
+      else if (/\b(tv|telly|television|monitor)\b/i.test(name)) lit.tv = true;
       else if (/laptop|computer|\bpc\b|\bmac/i.test(name)) lit.laptop = true;
-      else lit.leds![keepsOnline(d, c) ? 'router' : /alexa|echo|google|homepod/i.test(name) ? 'echo' : /speaker|sound|hi-?fi|music/i.test(name) ? 'speaker' : 'plug'] = true;
+      else if (/\b(i?phone|mobile|tablet|ipad|charger)\b/i.test(name)) lit.phone = true;
+      else if (/kettle|coffee/i.test(name)) lit.kettle = true;
+      else if (LAMP.test(name)) lit.lamp ??= { on: true, bright: 0.8, colour: [255, 153, 81] };
+      else lit.leds![/alexa|echo|google|homepod/i.test(name) ? 'echo' : /speaker|sound|hi-?fi|music/i.test(name) ? 'speaker' : 'plug'] = true;
     }
   }
   return lit;
