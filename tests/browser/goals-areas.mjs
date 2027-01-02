@@ -112,19 +112,22 @@ try {
     await wait(300);
   };
   const total = async () => parseInt((await texts('.level-head small'))[0], 10);
+  // The milestone ticked earlier is worth some, which arrives after a quiet moment.
+  await wait(1700);
+  const had = await total();
   await swipe(30);
-  assert.equal(await total(), 0, 'a small nudge does nothing');
+  assert.equal(await total(), had, 'a small nudge does nothing');
   await swipe(160);
-  assert.equal(await total(), 50, 'right completes');
+  assert.equal(await total(), had + 50, 'right completes');
   await swipe(-160);
-  assert.equal(await total(), 50, 'left skips');
+  assert.equal(await total(), had + 50, 'left skips');
   assert(await has('.quest-deck .board-head', '3 left'));
   await page.focus('.quest-card');
   await page.keyboard.press('ArrowRight');
   await wait(300);
-  assert.equal(await total(), 100);
+  assert.equal(await total(), had + 100);
   await click('Undo');
-  assert.equal(await total(), 50);
+  assert.equal(await total(), had + 50);
   await click('Complete');
   await wait(300);
   await click('Goal');
@@ -136,9 +139,9 @@ try {
   await click('Career 1');
   assert.deepEqual(await texts('.goals .goal-title'), ['Move into a senior role'], 'a tab shows only its area');
   await click('No area 1');
-  await page.click('.path-flip'); await wait(90);
+  await page.$eval('.path-flip', e => e.click()); await wait(90); // messages can lie over it
   await click('Done: Run a half marathon');
-  assert.equal(await total(), 200);
+  assert.equal(await total(), had + 200);
   assert(await has('.level', 'Level 2'));
   await shot('goals');
   await click('More for Move into a senior role');

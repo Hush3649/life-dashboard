@@ -21,7 +21,8 @@ export const nextFor = (g: Rec<Goal>): { text: string; late?: boolean } => {
   if (g.data.done) return { text: g.data.doneAt ? `Finished ${fmtFull(doneDay(g.data.doneAt)!)}` : 'Finished' };
   if (readyToFinish(g)) return { text: 'Ready to finish' };
   const real = g.data.measure && reading(g.data.measure);
-  if (real) return { text: real.text };
+  // Its own name is already above the line.
+  if (real) return { text: real.text.replace(` for ${g.data.title}`, '') };
   const stop = pathOf(g.id).find(m => !m.data.done);
   if (stop) return { text: `Next: ${stop.data.title}${stop.data.due ? `, by ${fmtShort(stop.data.due)}` : ''}`, late: !!stop.data.due && stop.data.due < today.value };
   const task = tasksAt(g.id).find(t => !t.data.done);

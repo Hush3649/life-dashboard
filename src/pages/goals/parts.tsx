@@ -150,7 +150,7 @@ const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show
       <div class="goal-head" data-drop={g.id} onContextMenu={e => openMenu(e, items, d.title)}>
         {sortable && <span class="grip" data-grip aria-hidden="true"><Icon of="grip" size={14} /></span>}
         <button type="button" class="goal-open path-flip" aria-expanded={open} onClick={flip}>
-          <Glance at={progress(g)} title={d.title} line={next.text} late={next.late} tag={inArea ? undefined : area?.data.name} to={d.done ? null : d.target} />
+          <Glance at={progress(g)} title={d.title} line={open && d.measure ? '' : next.text} late={next.late} tag={inArea ? undefined : area?.data.name} to={d.done ? null : d.target} />
           <Icon of={open ? 'down' : 'right'} size={14} />
         </button>
         <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, items, d.title)}><Icon of="dots" size={16} /></button>

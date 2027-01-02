@@ -7,7 +7,7 @@ const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
 const outDir = '/tmp/life-dashboard-paths-test';
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-const server = await preview({ build: { outDir }, preview: { port: 4251, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4262, strictPort: true }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -40,7 +40,7 @@ try {
   const centre = async h => { await h.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(60); const b = await h.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
   await page.setViewport({ width: 1360, height: 1000 });
-  await page.goto('http://localhost:4251/#goals');
+  await page.goto('http://localhost:4262/#goals');
   await page.waitForSelector('.page-head');
   for (const [t, d] of [['Run a marathon', 110], ['Learn Spanish', 200]]) { await click('Goal'); await fill('Goal', t); await fill('Start', day(-30)); await fill('Target date', day(d)); await click('Save'); }
   await page.evaluate(() => document.querySelector('.path-flip').click());
