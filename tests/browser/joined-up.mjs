@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
-const server = await createServer({ server: { port: 4263, strictPort: true }, logLevel: 'error' });
+const server = await createServer({ server: { port: 4291, strictPort: true }, logLevel: 'error' });
 await server.listen();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
@@ -27,7 +27,7 @@ try {
   const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.three, .tasks-card, .brief, .offers, .measured, .rc-bare')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'nothing spills out');
 
   await page.setViewport({ width: 1360, height: 1500 });
-  await page.goto('http://localhost:4263/');
+  await page.goto('http://localhost:4291/');
   await page.waitForSelector('.brief');
   await page.evaluate(async () => {
     const { put } = await import('/src/core/store.ts'), { addDays, today } = await import('/src/core/dates.ts');
