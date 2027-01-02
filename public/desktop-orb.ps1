@@ -28,6 +28,7 @@ $StopFile = Join-Path $Folder 'stop'
 $AwakeFile = Join-Path $Folder 'awake'
 $Shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Life dashboard orb.lnk'
 $RunArguments = "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Installed`" -Background"
+foreach ($name in 'Folder', 'Server', 'Site') { if ($PSBoundParameters.ContainsKey($name)) { $RunArguments += " -$name `"$($PSBoundParameters[$name])`"" } } # the running copy uses the same places as the set-up
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 function Write-Problem($what) { try { "$(Get-Date -Format s) $($what | Out-String)$($what.ScriptStackTrace)" | Add-Content -LiteralPath $Problems -Encoding UTF8 } catch { } }
@@ -559,8 +560,10 @@ function Start-Orb {
     $Beat.Start()
     Set-Content -LiteralPath $AwakeFile '' -Encoding Ascii
     [Windows.Threading.Dispatcher]::Run()
-  } catch { Write-Problem $_ } finally { $Only.ReleaseMutex() }
-  if ($script:End -eq 'remove') { Uninstall }
+  } catch { Write-Problem $_ } finally {
+    # Taken off before the next copy is let in, so that a set-up that is waiting never loses its files half way.
+    try { if ($script:End -eq 'remove') { Uninstall } } finally { $Only.ReleaseMutex() }
+  }
 }
 # Only for the test: where everything is on the screen, and a chosen time of day.
 function Write-Trial {
@@ -587,13 +590,14 @@ function Uninstall {
 $Only = New-Object Threading.Mutex $false, 'LifeDashboardOrb'
 function Enter-Only([int]$wait) { try { $Only.WaitOne($wait) } catch [Threading.AbandonedMutexException] { $true } }
 function Stop-Background {
-  Set-Content -LiteralPath $StopFile '' -Encoding Ascii
+  try { Set-Content -LiteralPath $StopFile '' -Encoding Ascii } catch { } # no folder: that copy is taking itself off already
   $free = Enter-Only 15000
   if ($free) { $Only.ReleaseMutex() }
   if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }
   $free
 }
 function Start-Background { Start-Process (Join-Path $PSHOME 'powershell.exe') -ArgumentList $RunArguments -WindowStyle Hidden }
+function Show-Gone { Write-Host '  This orb was disconnected on your dashboard. Copy a new line from there: Connections, then Desktop orb.' }
 function Set-Up {
   Write-Host ''
   Write-Host '  Life dashboard: the orb on your desktop' -ForegroundColor Yellow
@@ -603,6 +607,7 @@ function Set-Up {
     $answer = Read-Host '  The orb is already set up here. Press Enter to update it, or type R to remove it'
     if (-not (Stop-Background)) { Write-Host '  The old copy is still busy. Restart the computer and try again.'; return }
     if ($answer -match '^\s*r') { Uninstall; Write-Host '  Removed. Nothing is left on this computer.'; return }
+    if (-not (Test-Path -LiteralPath $KeyFile)) { Uninstall; Show-Gone; return }
   } elseif (-not $Invite) { Write-Host '  Copy the line from your dashboard: Connections, then Desktop orb.'; return }
   elseif ($there -and -not (Stop-Background)) { Write-Host '  The old copy is still busy. Restart the computer and try again.'; return }
   $done = $false
@@ -620,8 +625,9 @@ function Set-Up {
     $link.Save()
     Start-Background
     Write-Host '  Starting...'
-    for ($i = 0; $i -lt 60 -and -not $done; $i++) { Start-Sleep -Milliseconds 500; $done = Test-Path -LiteralPath $AwakeFile }
+    for ($i = 0; $i -lt 60 -and -not $done -and (Test-Path -LiteralPath $KeyFile); $i++) { Start-Sleep -Milliseconds 500; $done = Test-Path -LiteralPath $AwakeFile }
     if ($done) { Write-Host '  Ready. The orb is at the top right of your desktop. Drag it where you like, and right-click it to write something.' -ForegroundColor Green }
+    elseif (-not (Test-Path -LiteralPath $KeyFile)) { Show-Gone }
     else {
       Write-Host '  The orb did not appear, so it was taken off again.' -ForegroundColor Red
       if (Test-Path -LiteralPath $Problems) { Get-Content -LiteralPath $Problems | Select-Object -First 12 | ForEach-Object { Write-Host "  $_" } }
