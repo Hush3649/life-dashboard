@@ -87,7 +87,7 @@ try {
   assert.deepEqual((await texts('.chips .chip')), ['All 4', 'Owned 3', 'To read 1', 'Reading 0', 'Read 0']);
 
   // Finish and rate one.
-  const open = async t => { await page.evaluate(x => [...document.querySelectorAll('.shelf-open')].find(b => b.querySelector('b:not(.sleeve b)')?.textContent === x).click(), t); await page.waitForSelector('.shelf-edit'); };
+  const open = async t => { await page.evaluate(x => [...document.querySelectorAll('.shelf-open')].find(b => b.querySelector('b:not(.sleeve b)')?.textContent === x).click(), t); await page.waitForSelector('.shelf-edit', { visible: true }); };
   await open('Dune');
   assert.equal(await page.$$eval('.shelf-edit .chip[aria-pressed=true]', l => l.map(e => e.textContent).join()), 'Paperback,Hardback');
   await click('Read'); await click('5 out of 5'); await click('5 out of 5');
