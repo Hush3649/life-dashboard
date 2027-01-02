@@ -103,11 +103,12 @@ export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly Hom
  */
 const LOOK = ['size', 'tall', 'at'] as const;
 const bare = (s: HomeSpot): HomeSpot => { const { size: _s, tall: _t, at: _a, ...rest } = s; return rest; };
-export const asPart = (s: HomeSpot): HomeSpot => ({ ...bare(s), ...s.inPart });
-export const fromPart = (s: HomeSpot, was?: HomeSpot): HomeSpot => {
+/** The same card as it stands in a section, or in a tab. Each way of showing Home keeps sizes and places of its own. */
+export const asPart = (s: HomeSpot, where: 'inPart' | 'inTab' = 'inPart'): HomeSpot => ({ ...bare(s), ...s[where] });
+export const fromPart = (s: HomeSpot, was?: HomeSpot, where: 'inPart' | 'inTab' = 'inPart'): HomeSpot => {
   const pick = (x?: HomeSpot) => Object.fromEntries(LOOK.filter(k => x?.[k] !== undefined).map(k => [k, x![k]])), look = pick(s);
-  const { inPart: _, ...rest } = bare(s);
-  return { ...rest, ...pick(was), ...(Object.keys(look).length ? { inPart: look } : {}) };
+  const { [where]: _, ...rest } = bare(s);
+  return { ...rest, ...pick(was), ...(Object.keys(look).length ? { [where]: look } : {}) };
 };
 /**
  * How many columns each section gets when small ones stand side by side. `need` is how wide all its cards are together, `widest` the widest one.

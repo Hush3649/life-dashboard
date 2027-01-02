@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 import { writeFileSync } from 'node:fs';
 
 const shots = process.argv[2];
@@ -130,7 +131,7 @@ try {
   assert.equal(await page.$$eval('.shelf-covers img', l => l.length), 1);
   await shot('music');
 
-  await tab('home');
+  await tab('home'); await oneBoard(page);
   await page.waitForSelector('.shelf-covers.mini');
   await page.$eval('.shelf-covers.mini', e => e.scrollIntoView({ block: 'center' })); await shot('home-card');
   await page.click('.mini .shelf-open'); await page.waitForSelector('.shelf-edit');

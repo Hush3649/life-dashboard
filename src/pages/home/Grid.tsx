@@ -10,7 +10,8 @@ import { groupName } from '../../core/registry';
 import { revision } from '../../core/store';
 import { InCard, InView, openMenu, renameNamed, toast, type MenuItem } from '../../core/ui';
 import { pictureItems } from '../../shell/Pictures';
-import { arranging, cardInfo, changeCard, choosingCards, drawCard, emptyCards, isChanged, partOf, removeCard, resetCard, savePart, sizeOf, sizing, spots, viewOf, type CardInfo } from './cards';
+import { arranging, cardInfo, cardsIn, changeCard, choosingCards, drawCard, emptyCards, homeShape, isChanged, moveTo, partOf, removeCard, resetCard, savePart, sizeOf, sizing, spots, viewOf, type CardInfo } from './cards';
+import { homeTabs } from './tabs';
 import { SizeBox } from './Sizes';
 import { arrange, columnsFor, GAP, heightOf, nearest, nudge, scaleOf, spotsFrom, stepsOf, widen, widths, type Box, type Way } from './layout';
 
@@ -32,7 +33,8 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
       ...(big() ? [{ label: 'Size', icon: 'gear', run: () => { sizing.value = info.id; } }] : []),
       ...(isChanged(spot) ? [{ label: 'Reset its size and view', icon: 'refresh-cw', run: () => resetCard(info.id) }] : []),
       ...(moves.length ? [{ label: 'Move', icon: 'grip', children: moves }] : []),
-      ...(setting('homeParts') ? [{ label: 'Section', icon: 'inbox', children: currentLayout().filter(g => g.id !== 'system').map(g => ({ label: groupName(g.id), off: partOf(spot) === g.id, run: () => changeCard(info.id, { part: g.id, at: undefined }) })) }] : []),
+      ...(homeShape() === 'tabs' ? [{ label: 'Move to tab', icon: 'layout-grid', children: homeTabs().map(t => ({ label: t.name, off: partOf(spot) === t.id, run: () => moveTo([info.id], t.id) })) }] : []),
+      ...(homeShape() === 'parts' ? [{ label: 'Section', icon: 'inbox', children: currentLayout().filter(g => g.id !== 'system').map(g => ({ label: groupName(g.id), off: partOf(spot) === g.id, run: () => changeCard(info.id, { part: g.id, at: undefined }) })) }] : []),
       { label: 'Arrange cards', icon: 'layout-grid', line: true, run: () => { arranging.value = true; } },
       { label: 'Add cards', icon: 'plus', run: () => { choosingCards.value = true; } },
       { label: 'Remove from Home', icon: 'minus', danger: true, line: true, run: () => removeCard(info.id) },
@@ -63,7 +65,7 @@ const shared = (): Zone | null => (zones.size ? { el: [...zones.values()][0].el,
 
 /** `part` is the section whose cards these are. Without it they all are. */
 export const Grid = ({ part = '' }: { part?: string }) => {
-  const list = spots().filter(s => !part || partOf(s) === part);
+  const list = part ? cardsIn(part) : spots();
   const grid = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
   const now = useRef({ list, boxes: [] as Box[], cols: 1, /** Steps in a column, and steps across the page. */ per: 1, steps: 1, step: 0, sizing: null as { id: string; size: number; tall: number | null } | null, held: null as Held | null, auto: new Map<string, number>(), key: '', frame: 0 });
   now.current.list = list;

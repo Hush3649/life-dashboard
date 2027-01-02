@@ -7,33 +7,40 @@ import { currentLayout, setSetting, setting } from '../../core/settings';
 import { allRecords, purge, revision } from '../../core/store';
 import { go } from '../../core/nav';
 import { Icon } from '../../core/icons';
-import { Dialog, Empty, Tile, toast, Toggle } from '../../core/ui';
+import { Dialog, Empty, Segmented, Tile, toast, Toggle } from '../../core/ui';
 import { CheckIns } from '../../shell/CheckIns';
-import { addCard, arranging, partOf, sizeOf, spots, emptyCards, cardInfo, choosingCards, isOn, removeCard, resetCards, resetLooks } from './cards';
+import { addCard, arranging, partOf, sizeOf, spots, emptyCards, cardInfo, choosingCards, homeShape, isOn, moveTo, removeCard, resetCards, resetLooks } from './cards';
 import { builtIn } from './builtin';
 import { columnsFor, scaleOf, spans } from './layout';
 import { Slide } from './Sizes';
 import { TodayLine } from './TodayLine';
 import { Grid } from './Grid';
 import { flip, orderParts, partsOf, setParts } from '../../core/arranging';
+import { homeTabs, tabNow } from './tabs';
+import { TabBody, TabRow } from './Tabs';
+import { Think } from '../../capture/Think';
+import { WeatherNow } from './WeatherNow';
 import { Banner } from './Banner';
 import { addExamples, EXAMPLE } from './examples';
 
 const CardChooser = () => {
   const Choice = ({ id }: { id: string }) => {
-    const c = cardInfo(id)!, on = isOn(id);
-    return <button type="button" class="app-tile choice" aria-pressed={on} onClick={() => (on ? removeCard : addCard)(id)}><Tile page={c.page} icon={c.icon} size={24} /><span>{c.title}</span>{on && <b class="badge"><Icon of="check" size={12} /></b>}</button>;
+    const c = cardInfo(id)!, tabs = homeShape() === 'tabs', spot = spots().find(s => s.id === id), at = tabs && spot && !emptyCards.value.includes(id) ? partOf(spot) : null;
+    // With tabs, a tick means it is on this one. A card on another tab says which, and a tap brings it here.
+    const on = tabs ? at === tabNow() : isOn(id), away = at && !on ? homeTabs().find(t => t.id === at)?.name : undefined;
+    return <button type="button" class="app-tile choice" aria-pressed={on} onClick={() => (on ? removeCard(id) : away ? moveTo([id], tabNow()) : addCard(id))}><Tile page={c.page} icon={c.icon} size={24} /><span>{c.title}</span>{away && <small>{away}</small>}{on && <b class="badge"><Icon of="check" size={12} /></b>}</button>;
   };
   const groups = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== 'home' && getPage(t)) })).filter(g => g.tabs.length);
   return (
     <Dialog title="Cards on Home" onClose={() => { choosingCards.value = false; }}>
       <div class="wide-set"><Slide label="Size of all cards" value={scaleOf(setting('homeScale'))} set={v => setSetting('homeScale', v)} /></div>
-      <p class="muted">Tap a card to add it or take it off.</p>
+      <p class="muted">{homeShape() === 'tabs' ? `Tap a card to put it on ${homeTabs().find(t => t.id === tabNow())!.name} or take it off. A card is on one tab at a time.` : 'Tap a card to add it or take it off.'}</p>
       <div class="all-pages">
         <section><h3>Overviews</h3><div>{builtIn.map(c => <Choice key={c.id} id={`own:${c.id}`} />)}<Choice id="today" />{groups.filter(g => g.id !== 'system').map(g => <Choice key={g.id} id={`group:${g.id}`} />)}</div></section>
         {groups.map(g => <section key={g.id}><h3>{groupName(g.id)}</h3><div>{g.tabs.map(t => <Choice key={t} id={`page:${t}`} />)}</div></section>)}
       </div>
-      <Toggle label="Cards in sections" hint="Under the same names as the sidebar" on={setting('homeParts')} set={v => setSetting('homeParts', v)} />
+      <div class="set"><span>Show Home as<small>Each one keeps its own sizes and places</small></span><Segmented label="Show Home as" value={homeShape()} set={v => { setSetting('homeTabbed', v === 'tabs'); if (v !== 'tabs') setSetting('homeParts', v === 'parts'); }} options={[{ value: 'tabs', label: 'Tabs' }, { value: 'parts', label: 'Sections' }, { value: 'board', label: 'One board' }]} /></div>
+      <Toggle label="Short banner" hint="Leaves more room for the cards" on={!setting('bannerTall')} set={v => setSetting('bannerTall', !v)} />
       <Toggle label="Say each thing once" hint="What the briefing shows is left out of Today and To do" on={setting('homeOnce')} set={v => setSetting('homeOnce', v)} />
       <Toggle label="Daily questions" hint="Above the cards" on={setting('homeCheckins')} set={v => setSetting('homeCheckins', v)} />
       <Toggle label="What is in the calendar today" hint="One line above the cards, when there is something" on={setting('homeEvents')} set={v => setSetting('homeEvents', v)} />
@@ -74,6 +81,25 @@ const Page = () => {
   revision.value;
   const mine = allRecords().filter(r => !r.purged && !r.deletedAt && !['setting', 'notice-state', 'checkin', 'card-picture', 'quick-link', 'name'].includes(r.kind));
   const examples = mine.filter(r => r.id.startsWith(EXAMPLE));
+  const empty = !mine.length && <Empty title="This is your dashboard"><p>Start with a task, or see it filled in first.</p><p><button type="button" class="btn primary" onClick={() => go('todo')}>Add a task</button> <button type="button" class="btn" onClick={addExamples}>Show me examples</button></p></Empty>;
+  const made = examples.length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { purge(...examples.map(r => r.id)); toast('Examples removed'); }}>Remove the examples</button></p>;
+  if (homeShape() === 'tabs') {
+    const first = homeTabs()[0].id === tabNow();
+    return (
+      <div class="home-tabbed">
+        <header class="hello unseen"><h1>{hello}{name && `, ${name}`}</h1></header>
+        <Think hello={innerWidth > 720 ? `${hello}${name && `, ${name}`}` : undefined} />
+        <TabRow><p class="home-day">{fmtLong(today.value)}<WeatherNow /></p></TabRow>
+        <div class="home-scaled" style={{ '--card-scale': scaleOf(setting('homeScale')) }}>
+          {first && <TodayLine />}
+          {empty}{made}
+          {first && setting('homeCheckins') && <CheckIns one />}
+          <TabBody />
+        </div>
+        {choosingCards.value && <CardChooser />}
+      </div>
+    );
+  }
   return (
     <>
       <header class="hello"><div><h1>{hello}{name && `, ${name}`}</h1>{!isOn('own:weather') && <p>{fmtLong(today.value)}</p>}</div>
@@ -81,8 +107,7 @@ const Page = () => {
       <div class="home-scaled" style={{ '--card-scale': scaleOf(setting('homeScale')) }}>
       <TodayLine />
       {setting('homeCheckins') && <CheckIns />}
-      {!mine.length && <Empty title="This is your dashboard"><p>Start with a task, or see it filled in first.</p><p><button type="button" class="btn primary" onClick={() => go('todo')}>Add a task</button> <button type="button" class="btn" onClick={addExamples}>Show me examples</button></p></Empty>}
-      {examples.length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { purge(...examples.map(r => r.id)); toast('Examples removed'); }}>Remove the examples</button></p>}
+      {empty}{made}
       {setting('homeParts') ? <Sections /> : <Grid key="all" />}
       </div>
       {choosingCards.value && <CardChooser />}

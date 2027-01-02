@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
@@ -32,6 +33,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 900, deviceScaleFactor: 1 });
   await page.goto('http://localhost:4237/');
+  await page.waitForSelector('.hello, .app'); await oneBoard(page);
   await page.waitForSelector('.hello');
   await open('review');
   assert.equal((await texts('.rev-card')).length, 5, 'an empty week still shows every card');

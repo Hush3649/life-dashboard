@@ -176,3 +176,8 @@ main.sign-in { padding: 16px; }
 .side-size .set { padding: 6px 0; }
 .archived-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 @media (max-width: 720px) { .side-size, .side-only { display: none !important; } }
+/* The short sidebar. */
+.short .group-head { justify-content: flex-start; gap: 12px; min-height: 42px; padding: 0 10px; color: var(--ink); font-size: 1rem; font-weight: 550; border-radius: min(var(--radius), 12px); } .short .group-head:hover { background: var(--raised); } .short .group-head > span { flex: 1; text-align: left; } .short .group-head > .icon:first-child { opacity: .85; color: var(--muted); } .short .tab-group { margin-top: 2px; } .short .tab-group.on > .group-head > .icon:first-child { color: var(--accent-ink); opacity: 1; }
+.short .tab-group.on > div { padding: 0 0 8px 8px; } .side-small.short .group-head { min-height: 36px; font-size: .9375rem; } .side-large.short .group-head { min-height: 50px; font-size: 1.125rem; }
+.short .near { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .near h3 { padding: 0 10px 4px; color: var(--muted); font-size: .8125rem; font-weight: 600; } .short .edit-side { width: 100%; margin-top: 2px; padding: 0 10px; } .short .near + .edit-side { margin-top: 12px; }
+.short .pin .tab-go { padding: 0 8px; gap: 6px; } .side-small.short .pin .tab-go { font-size: .8125rem; } .short .pin .tile { width: 18px; height: 18px; background: none; color: var(--tint); }

@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
@@ -33,6 +34,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 900, deviceScaleFactor: shots ? 2 : 1 });
   await page.goto('http://localhost:4251/');
+  await page.waitForSelector('.hello, .app'); await oneBoard(page);
   await page.waitForSelector('.hello');
   await open('habits');
   assert((await texts('.empty')).some(t => t.includes('No habits yet')));

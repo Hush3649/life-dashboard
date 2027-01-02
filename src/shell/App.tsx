@@ -43,7 +43,7 @@ export const App = () => {
   return (
     <div class="app">
       <a class="skip" href="#main" onClick={e => { e.preventDefault(); document.querySelector('main')?.focus(); }}>Skip to the page</a>
-      <Sidebar />
+      <Sidebar all={() => setMore(true)} />
       <div class="top-bar">
         <QuickLinks />
         <button type="button" class={`sync ${syncState.value}`} title={SYNC_TEXT[syncState.value]} aria-label={SYNC_TEXT[syncState.value]} onClick={() => go('preferences', 'sync')}><i /></button>

@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,7 +123,7 @@ try {
   assert.equal((await texts('.stat'))[0].split('running')[0], monthly.split('running')[0]);
   await go('inbox');
   await has('main', 'Film Club free trial ends, then £9.99 monthly');
-  await go('home');
+  await go('home'); await oneBoard(page); await page.waitForSelector('.checkin');
   await has('.checkin h3', 'Did you pay Window cleaner, £12.00?');
   await click('Yes, paid');
   await go('subscriptions');

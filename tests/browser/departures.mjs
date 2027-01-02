@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 import { answer, forget, TravelError } from '../../supabase/functions/departures/board.ts';
 
 const shots = process.argv[2], PORT = 4252, BASE = 'https://buses.example.com/v1', KEY = 'council-key-1';
@@ -181,6 +182,7 @@ try {
 
   // Home, then a phone.
   await page.evaluate(() => { location.hash = 'home'; });
+  await oneBoard(page);
   await until('.dp-widget', /Haymarket.*Glasgow.*To town.*St Andrew Square/);
   if (shots) await (await page.$('.dp-widget')).screenshot({ path: `${shots}/home-card.png` });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true });

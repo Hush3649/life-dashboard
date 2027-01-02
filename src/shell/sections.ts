@@ -8,7 +8,7 @@ import { setName } from '../core/names';
 
 export const editingSidebar = signal(false);
 
-const KEYS = ['layout', 'sections', 'sectionsOff', 'sectionsArchived', 'pagesArchived', 'closedGroups', 'starred', 'startPage', 'sidebar', 'sidebarSize', 'sidebarWidth'] as const;
+const KEYS = ['sidebarShape', 'layout', 'sections', 'sectionsOff', 'sectionsArchived', 'pagesArchived', 'closedGroups', 'starred', 'startPage', 'sidebar', 'sidebarSize', 'sidebarWidth'] as const;
 /** Makes a change and offers the way back. */
 const change = (said: string, run: () => void) => {
   const was = KEYS.map(k => [k, setting(k)] as [keyof Settings, never]);
