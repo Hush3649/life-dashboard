@@ -43,6 +43,7 @@ try {
     await h.asElement().evaluate((e, v) => { Object.getOwnPropertyDescriptor(e.constructor.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, value);
     await wait(40);
   };
+  const fill2 = async (label, value) => { await page.$$eval('.split .field', (l, a, v) => { const e = l.find(f => f.querySelector('span')?.textContent === a).querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); }, label, value); await wait(80); };
   const iso = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const uk = n => iso(n).split('-').reverse().join('/');
 
@@ -89,6 +90,17 @@ try {
   await page.select('dialog select[aria-label=Category]', 'shopping');
   await click('Save', 'dialog');
   await has('.tx', 'Shopping');
+
+  // With no debts and no goals there is still a buffer to fill, and debts are offered.
+  await click('Save', '.fin-tabs');
+  await has('.split-row', 'Safety buffer');
+  await has('.split', 'You have no debts here');
+  await shot('no-debts');
+  await click('Overview', '.fin-tabs');
+  await has('.ov-fig', 'Spare until');
+  await click('Compare', '.fin-tabs');
+  await has('.cmp-say', 'everyday');
+  await shot('no-debts-compare');
 
   // Netflix is found, added, questioned and cancelled.
   await go('subscriptions');
@@ -174,7 +186,7 @@ try {
   await go('finance');
   await click('Show me examples');
   const look = async prefix => {
-    for (const t of ['Overview', 'Spending', 'Save', 'Ahead', 'Pay and debts']) {
+    for (const t of ['Overview', 'Compare', 'Spending', 'Save', 'Ahead', 'Pay and debts']) {
       await go('finance');
       await click(t, '.fin-tabs');
       await wait(150);
@@ -209,6 +221,39 @@ try {
   await has('.card.goal h2', 'One month of bills');
   await has('.card.goal', 'days to go');
   await click('Undo');
+  // Compare: an answer, a reason that opens the shop's payments, and another measure over time.
+  await go('finance');
+  await click('Compare', '.fin-tabs');
+  await has('.cmp-say', 'everyday');
+  await page.select('select[aria-label="What to follow"]', 'cat:eating_out');
+  await has('.chart + .muted, .cmp-say, .fin-card', 'average');
+  await click('A year ago');
+  await has('.fin-card', 'Nothing to compare with yet');
+  await click('Last one');
+  const shop = await page.$eval('.why li button span', e => e.firstChild.textContent);
+  await page.$eval('.why li button', b => b.click());
+  await wait(150);
+  await has('.tx', shop);
+  // Where the money goes: shares stay at 100, a choice can be taken up, and it shows in the forecast and on Overview.
+  await click('Save', '.fin-tabs');
+  const shares = () => page.$$eval('.split-slide output', l => l.reduce((n, e) => n + parseInt(e.textContent), 0));
+  await fill2('To put aside each pay day', '100');
+  await click('Debts first');
+  assert.equal(await shares(), 100);
+  await has('.split .stat', 'less interest');
+  await page.$eval('.split-slide input', e => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '35'); e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await wait(80);
+  assert.equal(await shares(), 100);
+  await click('Use this plan');
+  await has('.split .buttons', 'In use');
+  await shot('split');
+  await click('Overview', '.fin-tabs');
+  await has('.moves', '£35.00');
+  await shot('overview-plan');
+  await go('home');
+  await go('finance');
+  await click('Save', '.fin-tabs');
+  await click('Stop using it');
   // What if: a second line appears, and the end balance moves.
   await go('finance');
   await click('Ahead', '.fin-tabs');

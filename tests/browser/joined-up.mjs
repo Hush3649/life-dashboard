@@ -73,11 +73,12 @@ try {
   // Goals: the pot is offered, asks how much, and then fills the goal.
   await go('goals');
   await shot('goals');
+  await page.click('#rec-g1 .path-flip'); await wait(100);
   await click('Yes', '#rec-g1');
   await page.type('dialog input[inputmode=decimal]', '800');
   await shot('measure');
   await click('Save', 'dialog');
-  assert.match(await text('#rec-g1'), /40% £320.* of £800.* in Car/);
+  assert.match(await text('#rec-g1'), /40% .*£320.* of £800.* in Car/);
   await shot('goal-filled', '#rec-g1');
   await wait(1700);
   assert.match(await text('.level-card'), /1 task today, \+5 XP/);

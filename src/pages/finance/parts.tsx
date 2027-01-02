@@ -10,7 +10,7 @@ import { cat, allCategories } from './data';
 import { money, moneyInput, parseMoney, type Pence } from './money';
 
 /** Debts are shown on the pay tab. */
-export type TabId = 'overview' | 'expenses' | 'savings' | 'plan' | 'earnings';
+export type TabId = 'overview' | 'compare' | 'expenses' | 'savings' | 'plan' | 'earnings';
 export const tab = signal<TabId>('overview');
 /** Dialogs that more than one tab can open. */
 /** A shop to show every payment for, set from outside the Spending tab. */

@@ -57,7 +57,15 @@ export interface FinSettings {
   debtExtra: Pence;
   logoKey: string;
   logosOnline: boolean;
+  /** Where the money put aside each pay day goes, once the person has settled on it. */
+  split: Split | null;
+  /** What savings earn a year, in percent. */
+  savingsRate: number;
 }
+/** `parts` are whole percentages that add up to 100, by the row they belong to. It counts from the pay day `since`. */
+export interface Split { amount: Pence; parts: Record<string, number>; since: Day }
+/** One line of the plan carried out. `period` is the pay day it belongs to. What it recorded elsewhere goes when it is taken back. */
+export interface Move { period: Day; row: string; amount: Pence; day: Day; entry?: string; payment?: string; /** Kept for when the row has gone. */ name: string }
 
 export const accounts = collection<Account>('fin-account');
 export const txs = collection<Tx>('fin-transaction');
@@ -69,12 +77,13 @@ export const goalEntries = collection<GoalEntry>('fin-goal-entry');
 export const debts = collection<Debt>('fin-debt');
 export const debtPayments = collection<DebtPayment>('fin-debt-payment');
 export const planned = collection<Planned>('fin-planned');
+export const moves = collection<Move>('fin-move');
 export const scenarios = collection<Scenario>('fin-scenario');
 /** Suggestions the person has turned down. */
 export const dismissed = collection<{ key: string }>('fin-dismissed');
 const settings = collection<{ value: unknown }>('fin-setting');
 
-const DEFAULTS: FinSettings = { period: 'month', everyday: null, dayBudget: null, cushion: 0, debtOrder: 'rate', debtExtra: 0, logoKey: '', logosOnline: true };
+const DEFAULTS: FinSettings = { period: 'month', everyday: null, dayBudget: null, cushion: 0, debtOrder: 'rate', debtExtra: 0, logoKey: '', logosOnline: true, split: null, savingsRate: 0 };
 export const fin = <K extends keyof FinSettings>(key: K): FinSettings[K] => {
   settings.all;
   return (settings.get(`fin-setting:${key}`)?.data.value as FinSettings[K]) ?? DEFAULTS[key];
@@ -244,6 +253,8 @@ export const billsPots = () => accounts.all.filter(isBillsPot);
 export const inBillsPots = (): Pence => billsPots().reduce((n, a) => n + balanceOf(a), 0);
 export const fromBillsPot = (txId: string) => { const key = potPaid.value.get(txId); return key !== undefined && billsPots().some(a => shopKey(a.data.name) === key); };
 export const putBy = (): Pence => accounts.all.filter(a => a.data.type !== 'everyday' && !isBillsPot(a)).reduce((n, a) => n + balanceOf(a), 0);
+/** Put by, without the pots that pay bills: what went in less what came out. */
+export const putAside = (list: Entry[]): Pence => { const bills = new Set(billsPots().map(a => shopKey(a.data.name))); return -sum(list.filter(t => t.cat === 'savings' && !bills.has(t.key))); };
 export const setBalance = (id: string, balance: Pence, day = today.peek()) => accounts.patch(id, { balance, balanceDay: day });
 export const everydayAccounts = () => accounts.all.filter(a => a.data.type === 'everyday');
 export const mainAccount = () => [...everydayAccounts()].sort((a, b) => a.createdAt - b.createdAt)[0] ?? accounts.all[0];
@@ -260,9 +271,10 @@ export const goalSaved = (g: Rec<Goal>): Pence =>
 export const debtLeft = (d: Rec<Debt>): Pence => Math.max(0, d.data.balance - debtPayments.all.filter(p => p.data.debt === d.id && p.data.day > d.data.balanceDay).reduce((n, p) => n + p.data.amount, 0));
 /** Payments made on the day the balance was written down count as already in it, so new ones are kept a day later. */
 export const payDebt = (d: Rec<Debt>, amount: Pence, day: Day, due?: Day) => {
-  debtPayments.add({ debt: d.id, day: day <= d.data.balanceDay ? addDays(d.data.balanceDay, 1) : day, amount, ...(due && { due, before: d.data.paidTo }) });
+  const r = debtPayments.add({ debt: d.id, day: day <= d.data.balanceDay ? addDays(d.data.balanceDay, 1) : day, amount, ...(due && { due, before: d.data.paidTo }) });
   if (due) debts.patch(d.id, { paidTo: due });
   emit('activity', { type: debtLeft(d) === 0 ? 'debt.cleared' : 'debt.paid', label: d.data.name });
+  return r;
 };
 
 /** Takes a payment out again. When it had settled the latest due date, that one is due again. Returns the way back. */

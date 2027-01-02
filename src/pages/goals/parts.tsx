@@ -1,5 +1,6 @@
 /** Goal cards with their path, the timeline, and the editors. Used by the goals page and by each life area. */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { Icon } from '../../core/icons';
 import { patchMany, restore, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
@@ -11,8 +12,9 @@ import { liveArea, sortedAreas } from '../areas/data';
 import { TaggedNotes } from '../notes/TagUI';
 import { ClipChips, Clips } from '../../pins/Pins';
 import { HabitsFor } from '../habits/Ticks';
-import { addGoal, filled, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Measure, type Milestone, type Path } from './data';
+import { addGoal, addPath, allStops, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Measure, type Milestone, type Path } from './data';
 import { Route, TaskList, useCarry } from './route';
+import { Glance, nextFor, readyToFinish } from './Glance';
 import { MeasureField, MeasureLine } from './Measured';
 import { keepHabit, likely, ready as measureReady, startMeasure } from './measure';
 import './style.css';
@@ -134,45 +136,58 @@ const Paths = ({ g, show, edit }: { g: Rec<Goal>; show?: readonly string[]; edit
   );
 };
 
-const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show, offer }: { offer: (m: Measure | null) => void; show?: readonly string[]; g: Rec<Goal>; open: boolean; flip: () => void; edit: () => void; editStop: (id: string) => void; sortable: boolean; flash: boolean; inArea: boolean }) => {
-  const d = g.data, t = today.value, path = pathOf(g.id), at = progress(g), stops = allStops(g.id);
-  const area = liveArea(d.area);
-  const real = filled(d.measure), guess = likely(g);
-  const ready = !d.done && (real === null ? path.length > 0 : real >= 1) && path.every(m => m.data.done);
+/** Closed, a goal is one line. Everything else about it waits until it is opened. */
+const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show, offer }: { offer: (m: Measure | null) => void; show?: readonly string[]; g: Rec<Goal>; open: boolean; flip: () => void; edit: () => void; editStop: (id: string) => void; sortable: boolean; flash: boolean; /** Its area is already plain from where it is shown. */ inArea: boolean }) => {
+  const d = g.data, t = today.value, stops = allStops(g.id), area = liveArea(d.area), next = nextFor(g);
+  const guess = open ? likely(g) : null;
   const items: MenuItem[] = [
     { label: 'Edit', run: edit },
     { label: d.done ? 'Mark not done' : 'Mark done', run: () => setGoalDone(g.id, !d.done) },
     { label: 'Delete', danger: true, run: () => { goals.remove(g.id); toastDeleted('Goal', g.id); } },
   ];
   return (
-    <li id={`rec-${g.id}`} class={`big-goal ${d.done ? 'done' : ''} ${flash ? 'flash' : ''}`} data-sort-id={sortable ? g.id : undefined}>
+    <li id={`rec-${g.id}`} class={`big-goal ${d.done ? 'done' : ''} ${open ? 'open' : ''} ${flash ? 'flash' : ''}`} data-sort-id={sortable ? g.id : undefined}>
       <div class="goal-head" data-drop={g.id} onContextMenu={e => openMenu(e, items, d.title)}>
         {sortable && <span class="grip" data-grip aria-hidden="true"><Icon of="grip" size={14} /></span>}
-        <input type="checkbox" class="tick" aria-label={`Done: ${d.title}`} checked={d.done} onChange={e => setGoalDone(g.id, e.currentTarget.checked)} />
-        <div class="todo-main">
-          <button type="button" class="todo-text goal-title" onClick={edit}>{d.title}</button>
-          <div class="meta">
-            {area && !inArea && <button type="button" class="link-quiet" onClick={() => go('areas', area.id)}>{area.data.name}</button>}
-            {d.done ? <span>Finished {d.doneAt ? fmtFull(doneDay(d.doneAt)!) : ''}</span> : d.target && <span>{d.target < t ? 'Was due' : 'By'} {d.target.slice(0, 4) === t.slice(0, 4) ? fmtShort(d.target) : fmtFull(d.target)}</span>}
-            <span>{GOAL_XP} XP</span>
-            {d.why && <span class="clip">{d.why}</span>}
-            <ClipChips id={g.id} />
-          </div>
-        </div>
-        {!d.done && d.target && <DaysLeft to={d.target} from={d.start} />}
+        <button type="button" class="goal-open path-flip" aria-expanded={open} onClick={flip}>
+          <Glance at={progress(g)} title={d.title} line={open && d.measure ? '' : next.text} late={next.late} tag={inArea ? undefined : area?.data.name} to={d.done ? null : d.target} />
+          <Icon of={open ? 'down' : 'right'} size={14} />
+        </button>
         <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, items, d.title)}><Icon of="dots" size={16} /></button>
       </div>
-      {!d.done && <HabitsFor id={g.id} />}
-      <div class="goal-track">
-        {real !== null ? <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}><i><b style={{ width: pct(at) }} /></i></div> : path.length > 0 && <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m)) }} /></i>)}</div>}
-        <button type="button" class="path-flip" aria-expanded={open} onClick={flip}><span>{stops.length ? `${stops.filter(m => m.data.done).length} of ${stops.length} ${stops.length === 1 ? 'milestone' : 'milestones'}, ${pct(at)}` : at ? pct(at) : 'Plan the path'}</span><Icon of={open ? 'down' : 'right'} size={12} /></button>
-      </div>
-      {!d.done && <MeasureLine m={d.measure} />}
-      {guess && <p class="measured offer"><span>Fill this from {guess.name}?</span><button type="button" class="btn" onClick={() => offer(startMeasure(guess.key))}>Yes</button><button type="button" class="btn" onClick={() => goals.patch(g.id, { measure: null })}>No</button></p>}
-      {open && <Paths g={g} show={show} edit={editStop} />}
-      {ready && <p class="ready"><span>{path.length ? 'Every milestone is done.' : 'You have got there.'}</span><button type="button" class="btn primary" onClick={() => setGoalDone(g.id, true)}>Finish this goal, +{GOAL_XP} XP</button></p>}
+      {open && <div class="goal-inside">
+        <div class="goal-facts">
+          <label><input type="checkbox" class="tick" aria-label={`Done: ${d.title}`} checked={d.done} onChange={e => setGoalDone(g.id, e.currentTarget.checked)} />Done, +{GOAL_XP} XP</label>
+          {stops.length > 0 && <span>{stops.filter(m => m.data.done).length} of {stops.length} {stops.length === 1 ? 'milestone' : 'milestones'}</span>}
+          {!d.done && d.target && <span>{d.target < t ? 'Was due' : 'By'} {d.target.slice(0, 4) === t.slice(0, 4) ? fmtShort(d.target) : fmtFull(d.target)}</span>}
+          {area && !inArea && <button type="button" class="link-quiet" onClick={() => go('areas', area.id)}>{area.data.name}</button>}
+          <ClipChips id={g.id} />
+          <button type="button" class="link" onClick={edit}>Edit goal</button>
+        </div>
+        {d.why && <p class="goal-why">{d.why}</p>}
+        {!d.done && <HabitsFor id={g.id} />}
+        {!d.done && <MeasureLine m={d.measure} />}
+        {guess && <p class="measured offer"><span>Fill this from {guess.name}?</span><button type="button" class="btn" onClick={() => offer(startMeasure(guess.key))}>Yes</button><button type="button" class="btn" onClick={() => goals.patch(g.id, { measure: null })}>No</button></p>}
+        <Paths g={g} show={show} edit={editStop} />
+        {readyToFinish(g) && <p class="ready"><span>{stops.length ? 'Every milestone is done.' : 'You have got there.'}</span><button type="button" class="btn primary" onClick={() => setGoalDone(g.id, true)}>Finish this goal, +{GOAL_XP} XP</button></p>}
+      </div>}
     </li>
   );
+};
+
+/** The area whose goals are shown on the Goals page. It is kept while the app is open. */
+const ALL = 'all', NONE = 'none';
+const picked = signal(ALL);
+const Tabs = ({ now, list }: { now: string; list: { id: string; name: string; n: number }[] }) => {
+  const row = useRef<HTMLDivElement>(null);
+  const key = (e: KeyboardEvent) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], to = by && list[list.findIndex(x => x.id === now) + by];
+    if (!to) return;
+    e.preventDefault(); picked.value = to.id;
+    requestAnimationFrame(() => row.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus());
+  };
+  useEffect(() => { const box = row.current, el = box?.querySelector<HTMLElement>('[aria-selected=true]'); if (box && el) box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2; }, [now]);
+  return <div class="goal-tabs" role="tablist" aria-label="Goals by area" ref={row} onKeyDown={key}>{list.map(x => <button type="button" role="tab" key={x.id} aria-selected={x.id === now} tabIndex={x.id === now ? 0 : -1} onClick={() => { picked.value = x.id; }}>{x.name} <small>{x.n}</small></button>)}</div>;
 };
 
 /* ---------- Timeline ---------- */
@@ -232,13 +247,17 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
   const [offered, setOffered] = useState<Measure | null>(null);
   const [flash, setFlash] = useState('');
   const [shown, setShown] = useState<readonly string[]>();
-  const mine = (g: Rec<Goal>) => !area || g.data.area === area;
+  const groupOf = (g: Rec<Goal>) => liveArea(g.data.area)?.id ?? NONE;
+  const tabs = area ? [] : [{ id: ALL, name: 'All', n: openGoals().length }, ...[...sortedAreas().map(a => ({ id: a.id, name: a.data.name })), { id: NONE, name: 'No area' }].map(x => ({ ...x, n: openGoals().filter(g => groupOf(g) === x.id).length })).filter(x => x.n)];
+  const tab = tabs.some(x => x.id === picked.value) ? picked.value : ALL;
+  const mine = (g: Rec<Goal>) => (area ? g.data.area === area : tab === ALL || groupOf(g) === tab);
   const open = openGoals().filter(mine);
   const done = goals.all.filter(g => g.data.done && mine(g)).sort((a, b) => (b.data.doneAt ?? 0) - (a.data.doneAt ?? 0));
   /** Opens a goal, or the goal a milestone or path is part of, down to that milestone. */
   const show = (to: string) => {
     const place = placeOf(to), id = place?.goal?.id ?? to;
     setView('path');
+    if (place?.goal && picked.peek() !== ALL && groupOf(place.goal) !== picked.peek()) picked.value = ALL;
     setShown(place?.stops.map(m => m.id));
     setOpened(o => new Set(o).add(id));
     setFlash(id);
@@ -248,7 +267,7 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
   useEffect(() => { if (focus) show(focus); }, [focus]);
   const ref = useSortable((id, _l, i) => moveWithin(openGoals(), openGoals().filter(mine), id, i));
   const flip = (id: string) => setOpened(o => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
-  const card = (g: Rec<Goal>) => <GoalCard key={g.id} g={g} open={opened.has(g.id)} flip={() => flip(g.id)} edit={() => { setOffered(null); setEditing(g.id); }} offer={m => { if (!measureReady(m)) { setOffered(m); setEditing(g.id); } else goals.patch(g.id, { measure: m }); }} editStop={setStop} sortable={!g.data.done && open.length > 1} flash={flash === g.id} inArea={!!area} show={shown} />;
+  const card = (g: Rec<Goal>) => <GoalCard key={g.id} g={g} open={opened.has(g.id)} flip={() => flip(g.id)} edit={() => { setOffered(null); setEditing(g.id); }} offer={m => { if (!measureReady(m)) { setOffered(m); setEditing(g.id); } else goals.patch(g.id, { measure: m }); }} editStop={setStop} sortable={!g.data.done && open.length > 1} flash={flash === g.id} inArea={!!area || tab !== ALL} show={shown} />;
   const editRec = editing && editing !== 'new' ? goals.get(editing) : undefined;
   const stopRec = stop ? milestones.get(stop) : undefined;
   return (
@@ -260,11 +279,12 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
           <button type="button" class="btn primary" onClick={() => setEditing('new')}><Icon of="plus" size={12} />Goal</button>
         </div>
       </div>
+      {tabs.length > 2 && <Tabs now={tab} list={tabs} />}
       {view === 'time' && <Timeline list={[...open, ...done.slice(0, 20)]} pick={show} />}
       <ul class="goals" ref={ref} data-sort-list="goals" hidden={view !== 'path'}>{open.map(card)}</ul>
       {view === 'path' && !open.length && <Empty title={done.length ? 'Every goal is finished' : 'No big goals yet'}><p>Pick something you want, then break the way there into milestones.</p></Empty>}
       {view === 'path' && done.length > 0 && <details class="done-list" open={done.some(g => g.id === flash) || undefined}><summary>Finished ({done.length})</summary><ul class="goals">{done.map(card)}</ul></details>}
-      {(editing === 'new' || editRec) && <GoalEditor key={editing} rec={editRec} area={area} measure={offered} close={() => { setEditing(null); setOffered(null); }} />}
+      {(editing === 'new' || editRec) && <GoalEditor key={editing} rec={editRec} area={area ?? (tab === ALL || tab === NONE ? undefined : tab)} measure={offered} close={() => { setEditing(null); setOffered(null); }} />}
       {stopRec && <MilestoneEditor key={stopRec.id} rec={stopRec} close={() => setStop(null)} />}
     </section>
   );
