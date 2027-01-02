@@ -7,7 +7,8 @@ import { relative, today } from '../../core/dates';
 import { go } from '../../core/nav';
 import { openMenu, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { addQuick, TYPE_NAMES, quickNotes, notes, snippet, type Note } from './data';
-import { dayOf, isQuick, notesAboutRecs, setTags, slug, suggest, tagIcon, tagKind, tagName, tagsOf, type AnyNote } from './tags';
+import { areaNotes } from '../areas/data';
+import { dayOf, inArea, isQuick, partsOf, notesAboutRecs, setTags, slug, suggest, tagIcon, tagKind, tagName, tagsOf, type AnyNote } from './tags';
 import './tags.css';
 
 /** Opens what a tag points at, or every note with that word. */
@@ -53,18 +54,19 @@ export const TagBar = ({ tags, inline = [], set, self }: { tags: string[]; /** W
   );
 };
 
-export const noteTitle = (r: AnyNote) => (isQuick(r) ? r.data.text.split('\n')[0] || 'Empty note' : (r.data as Note).title || TYPE_NAMES[(r.data as Note).type]);
-const rest = (r: AnyNote) => (isQuick(r) ? [r.data.text.split('\n').slice(1).join(' '), snippet(r.data.parts)].filter(Boolean).join(' ') : snippet(r.data.parts));
+export const noteTitle = (r: AnyNote) => (isQuick(r) ? r.data.text.split('\n')[0] || 'Empty note' : inArea(r) ? r.data.title || r.data.text.split('\n')[0] || 'Empty note' : (r.data as Note).title || TYPE_NAMES[(r.data as Note).type]);
+const rest = (r: AnyNote) => (isQuick(r) ? [r.data.text.split('\n').slice(1).join(' '), snippet(r.data.parts)].filter(Boolean).join(' ') : inArea(r) ? (r.data.title ? r.data.text : r.data.text.split('\n').slice(1).join(' ')) : snippet(partsOf(r)));
 export const NoteLine = ({ r, hide, press }: { r: AnyNote; /** The tag already being looked at. */ hide?: string; press?: (tag: string) => void }) => {
+  const open = () => go(inArea(r) ? 'areas' : 'notes', r.id);
   const t = today.value, tags = tagsOf(r).filter(x => x !== hide && tagName(x));
   const menu = (): MenuItem[] => [
-    { label: 'Open', run: () => go('notes', r.id) },
+    { label: inArea(r) ? 'Open in its area' : 'Open', run: open },
     ...(hide && r.data.tags?.includes(hide) ? [{ label: `Remove the tag ${tagName(hide)}`, run: () => { const was = r.data.tags!; setTags(r.id, was.filter(x => x !== hide)); toast('Tag removed. The note is still there', { label: 'Undo', run: () => setTags(r.id, was) }); } }] : []),
-    { label: 'Delete', danger: true, run: () => { (isQuick(r) ? quickNotes : notes).remove(r.id); toastDeleted('Note', r.id); } },
+    { label: 'Delete', danger: true, run: () => { (isQuick(r) ? quickNotes : inArea(r) ? areaNotes : notes).remove(r.id); toastDeleted('Note', r.id); } },
   ];
   return (
     <li class="note-line" data-rec={r.id} onContextMenu={e => openMenu(e, menu(), noteTitle(r))}>
-      <button type="button" class="note-line-open" onClick={() => go('notes', r.id)}><span><b>{noteTitle(r)}</b><small>{relative(dayOf(r), t)}</small></span>{rest(r) && <p>{rest(r)}</p>}</button>
+      <button type="button" class="note-line-open" onClick={open}><span><b>{noteTitle(r)}</b><small>{relative(dayOf(r), t)}</small></span>{rest(r) && <p>{rest(r)}</p>}</button>
       {tags.length > 0 && <div class="tag-row">{tags.slice(0, 6).map(x => <Tag key={x} tag={x} press={press && (() => press(x))} />)}</div>}
     </li>
   );

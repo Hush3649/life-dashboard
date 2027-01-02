@@ -3,11 +3,12 @@ import { useState } from 'preact/hooks';
 import { relative, toDay, today, type Day } from '../../core/dates';
 import { addTodo, setDone, todos } from '../todo/data';
 import { PlaceTag } from '../goals/places';
+import { topFor } from '../../today/data';
 import { openSheet } from '../../pins/data';
 
-/** Done that day, due that day, and for today anything late or starred as well. */
+/** Besides the day's three: done that day, due that day, and for today anything late or starred as well. */
 export const tasksOn = (day: Day, t: Day) => todos.all
-  .filter(({ data: d }) => (d.done ? !!d.doneAt && toDay(new Date(d.doneAt)) === day : d.due === day || (day === t && ((!!d.due && d.due < t) || d.starred))))
+  .filter(({ data: d }) => d.top !== day && (d.done ? !!d.doneAt && toDay(new Date(d.doneAt)) === day : d.due === day || (day === t && ((!!d.due && d.due < t) || d.starred))))
   .sort((a, b) => +a.data.done - +b.data.done || +b.data.starred - +a.data.starred || (a.data.due ?? '9').localeCompare(b.data.due ?? '9') || a.data.order - b.data.order);
 
 export const DayTasks = ({ day }: { day: Day }) => {
@@ -24,7 +25,7 @@ export const DayTasks = ({ day }: { day: Day }) => {
         </li>
       ))}</ul>}
       {day >= t ? <input aria-label="Add a task for today" placeholder="Add a task for today" value={text} onInput={e => setText(e.currentTarget.value)} onBlur={add} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        : !list.length && <p class="muted">No tasks were due or done that day.</p>}
+        : !list.length && <p class="muted">{topFor(day).length ? 'Nothing else' : 'No tasks'} due or done that day.</p>}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { newId } from '../../core/store';
 import { FEELINGS, isBlank, isPicks, isSong, notes, partsFor, SECTIONS, type Check, type NoteType, type Part, type Parts, type Picks, type Value } from './data';
 import { embedUrl, isShortSpotify, parseSong, songName, songUrl, type Song } from './song';
 import type { Day } from '../../core/dates';
+import { TodayThree } from '../../today/TodayThree';
 import { DayTasks } from './DayTasks';
 import { addTodo } from '../todo/data';
 import { purge } from '../../core/store';
@@ -153,7 +154,7 @@ export const PartFields = ({ type, saved, waiting, change, day }: { type: NoteTy
   const more = type === 'quick' ? [] : SECTIONS.filter(s => !parts.some(p => p.id === s.id) && (s.type !== 'habits' || (!!day && habitsOn(day).length > 0)));
   return (
     <>
-      {parts.map(p => (p.type === 'tasks' ? day && <section class="note-part" key={p.id}><h3>{p.label === 'To do today' && day !== today.value ? 'Tasks that day' : p.label}</h3><DayTasks day={day} /></section> : p.type === 'habits' ? day && habitsOn(day).length > 0 && <section class="note-part" key={p.id}><h3>{p.label}</h3><HabitTicks day={day} /></section> : <PartField key={p.id} p={p} day={day} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />))}
+      {parts.map(p => (p.type === 'tasks' ? day && <section class="note-part with-three" key={p.id}><TodayThree key={day} day={day} quiet /><h3>{p.label === 'To do today' && day !== today.value ? 'Tasks that day' : p.label}</h3><DayTasks day={day} /></section> : p.type === 'habits' ? day && habitsOn(day).length > 0 && <section class="note-part" key={p.id}><h3>{p.label}</h3><HabitTicks day={day} /></section> : <PartField key={p.id} p={p} day={day} value={values[p.id]} set={v => change({ parts: { [p.id]: v } })} />))}
       {more.length > 0 && <section class="note-more"><h3>Add a section</h3><div class="choices">{more.map(s => <button type="button" class="chip new" key={s.id} onClick={() => setAlso([...also, s.id])}><Icon of="plus" size={11} />{s.label}</button>)}</div></section>}
     </>
   );

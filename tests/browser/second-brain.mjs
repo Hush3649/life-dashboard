@@ -71,6 +71,10 @@ try {
   await page.type('[aria-label="Add a task for today"]', 'Buy cat litter'); await page.keyboard.press('Enter'); await wait(100);
   await page.$eval('main', e => e.scrollTo(0, 0)); await shot('brain-tasks');
   await tab('todo'); assert((await texts('.todo-text')).includes('Buy cat litter'));
+  // The day's three sit above the other tasks, and a picked one moves up to them.
+  await tab('notes'); await click('Pick what matters most today'); await click('Pick Buy cat litter');
+  assert.deepEqual([await texts('.three-name'), await texts('.day-tasks li > button')], [['Buy cat litter'], []]); await shot('brain-three');
+  await click('Take Buy cat litter off the three');
   await tab('notes'); await click('Done: Buy cat litter').catch(() => page.click('[aria-label="Done: Buy cat litter"]')); await wait(80);
   assert.equal((await texts('.day-tasks .done')).length, 1);
 

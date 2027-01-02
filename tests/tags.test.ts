@@ -3,12 +3,13 @@ import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { register } from '../src/core/registry';
 import { remove, wipeDevice } from '../src/core/store';
 import { addQuick, feelingsIn, formatOf, isBlank, notes, partsFor, quickNotes, saveFormat, writeDaily, writeNote } from '../src/pages/notes/data';
-import { inlineTags, noteOf, notesAbout, renameTag, slug, suggest, tagCounts, tagName, tagsOf } from '../src/pages/notes/tags';
+import { allNotes, inlineTags, noteOf, notesAbout, renameTag, slug, suggest, tagCounts, tagName, tagsOf } from '../src/pages/notes/tags';
 import { addGoal, addMilestone } from '../src/pages/goals/data';
-import { areas } from '../src/pages/areas/data';
+import { areaNotes, areas, type Area } from '../src/pages/areas/data';
 import { isPinned, pinnedTo, SCREEN, setPin, setSpot, spotOf } from '../src/pins/data';
 import { hexOf, isDark, PAPERS } from '../src/pins/paper';
 import { tasksOn } from '../src/pages/notes/DayTasks';
+import { pickTop } from '../src/today/data';
 import { addTodo, setDone } from '../src/pages/todo/data';
 import { addDays, today } from '../src/core/dates';
 import notesPage from '../src/pages/notes';
@@ -83,6 +84,24 @@ test('a day has what was due and done on it, and today has late and starred ones
   setDone(done.id, true);
   expect(tasksOn(t, t).map(r => r.id)).toEqual([star.id, late.id, now.id, done.id]);
   expect(tasksOn(y, t).map(r => r.id)).toEqual([late.id]);
+});
+test('the three for the day are not listed twice', () => {
+  const t = today.peek(), a = addTodo('A', { due: t }), b = addTodo('B', { due: t });
+  pickTop(a.id, t);
+  expect(tasksOn(t, t).map(r => r.id)).toEqual([b.id]);
+});
+test('a note kept in an area is with the other notes, about that area', () => {
+  const a = areas.add({ name: 'Health' } as Area), n = areaNotes.add({ area: a.id, title: 'Plan', text: 'Less #sugar', pinned: false });
+  expect(allNotes().map(r => r.id)).toEqual([n.id]);
+  expect(tagsOf(areaNotes.get(n.id)!)).toEqual([a.id, '#sugar']);
+  expect(notesAbout(a.id)).toEqual([]); // The area lists it itself.
+  expect(notesAbout('#sugar')).toMatchObject([{ title: 'Plan', text: 'Less #sugar' }]);
+  const undo = renameTag('#sugar', 'sweets');
+  expect(areaNotes.get(n.id)!.data.text).toBe('Less #sweets');
+  undo();
+  expect(areaNotes.get(n.id)!.data.text).toBe('Less #sugar');
+  areas.remove(a.id);
+  expect(allNotes()).toEqual([]);
 });
 test('writing stays readable on any paper', () => {
   expect(Object.values(PAPERS).some(isDark)).toBe(false);

@@ -12,7 +12,7 @@ import {
   writeDaily, writeNote, writeQuick, type Note, type NoteType, type Part, type PartType, type QuickNote,
 } from './data';
 import { parseSong, songName, type Song } from './song';
-import { allNotes, dayOf, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
+import { allNotes, dayOf, inArea, inlineTags, renameTag, setTags, tagCounts, tagIcon, tagKind, tagName, tagsOf, wordsOf } from './tags';
 import { NoteLine, Tag, TagBar, TaggedNotes } from './TagUI';
 import { datesBetween } from '../../core/feed';
 import { dayMoney } from '../finance/today';
@@ -307,10 +307,10 @@ const Everything = ({ tag, setTag }: { tag: string | null; setTag: (t: string | 
     { label: 'Take it off every note', danger: true, run: () => {
       const was = all.filter(r => r.data.tags?.includes(t)).map(r => ({ id: r.id, data: { tags: r.data.tags! } }));
       patchMany(was.map(r => ({ id: r.id, data: { tags: r.data.tags.filter(x => x !== t) } }))); pick(null);
-      toast(`Taken off ${was.length} ${was.length === 1 ? 'note' : 'notes'}${t[0] === '#' ? '. Words written with # inside notes stay' : ''}`, { label: 'Undo', run: () => patchMany(was) });
+      toast(`Taken off ${was.length} ${was.length === 1 ? 'note' : 'notes'}${t[0] === '#' ? '. Words written with # inside notes stay' : all.some(r => inArea(r) && r.data.area === t) ? '. Notes kept in the area stay there' : ''}`, { label: 'Undo', run: () => patchMany(was) });
     } },
   ];
-  if (!all.length) return <Empty title="Nothing written yet"><p>Every daily note, diary entry and quick note comes together here.</p></Empty>;
+  if (!all.length) return <Empty title="Nothing written yet"><p>Every daily note, diary entry, quick note and note in a life area comes together here.</p></Empty>;
   return (
     <div class="note-main">
       <input type="search" aria-label="Find in every note" placeholder="Find in every note" value={q} onInput={e => { setQ(e.currentTarget.value); setMax(40); }} />
