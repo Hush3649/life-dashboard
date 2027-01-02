@@ -582,11 +582,14 @@ class Ear {
     while (!(head.Length > 3 && head[head.Length - 1] == '\n' && head[head.Length - 3] == '\n')) { if ((b = s.ReadByte()) < 0 || head.Length > 16000) return; head.Append((char)b); }
     var lines = head.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None); var first = lines[0].Split(' ');
     Func<string, string> get = n => { var l = lines.Skip(1).FirstOrDefault(v => v.StartsWith(n + ":", StringComparison.OrdinalIgnoreCase)); return l == null ? "" : l.Substring(n.Length + 1).Trim(); };
+    // Read to the end whoever is asking: closing on something unread would look like a broken line.
+    int length; if (!int.TryParse(get("Content-Length"), out length)) length = 0;
+    if (length < 0 || length > 4000000) return;
+    var body = new byte[length]; for (var n = 0; n < length;) { var got = s.Read(body, n, length - n); if (got <= 0) return; n += got; }
     // Only the dashboard's own address, asking for this computer by number: no other site, and no name that was pointed here.
     if (get("Origin") != site || !get("Host").StartsWith("127.0.0.1:", StringComparison.Ordinal)) { Reply(s, "403 Forbidden", "{}", false); return; }
     if (first[0] == "OPTIONS") { Reply(s, "204 No Content", "", true); return; }
-    int length; if (first[0] != "POST" || !int.TryParse(get("Content-Length"), out length) || length < 0 || length > 4000000) { Reply(s, "400 Bad Request", "{}", true); return; }
-    var body = new byte[length]; for (var n = 0; n < length;) { var got = s.Read(body, n, length - n); if (got <= 0) return; n += got; }
+    if (first[0] != "POST") { Reply(s, "400 Bad Request", "{}", true); return; }
     string answer, state = "200 OK";
     try { answer = (string)cat.Dispatcher.Invoke(new Func<string>(() => cat.Answer(first[1].Trim('/'), Encoding.UTF8.GetString(body)))); }
     catch (Exception e) { state = "500 Error"; answer = new JavaScriptSerializer().Serialize(new Dict { { "error", (e.InnerException ?? e).Message } }); }

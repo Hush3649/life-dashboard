@@ -21,9 +21,9 @@ export const helper = signal(0);
 const used = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
 interface Answer { v: number; out: boolean; fed?: number; over?: { x: number; y: number; title: string } }
-const call = async (what: string, body: object = {}): Promise<Answer> => {
+const call = async (what: string, body: object = {}, patience = 4000): Promise<Answer> => {
   const answer = await fetch(`http://127.0.0.1:${PORT}/${what}`, {
-    method: 'POST', body: JSON.stringify({ title: document.title, ...body }), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(4000),
+    method: 'POST', body: JSON.stringify({ title: document.title, ...body }), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(patience),
     // Chrome asks the person once whether this site may reach programs on the computer.
     targetAddressSpace: 'loopback',
   } as RequestInit);
@@ -32,8 +32,8 @@ const call = async (what: string, body: object = {}): Promise<Answer> => {
 };
 let order = 0, busy = 0;
 /** Asks the helper something and takes in how things stand. Only the latest answer counts. */
-const talkTo = async (what: string, body?: object) => {
-  const mine = ++order, a = await call(what, body);
+const talkTo = async (what: string, body?: object, patience?: number) => {
+  const mine = ++order, a = await call(what, body, patience);
   if (mine !== order) return;
   helper.value = a.v;
   if (a.fed && a.fed > setting('creatureFed')) setSetting('creatureFed', a.fed);
@@ -68,7 +68,8 @@ export const tell = (text: string) => quietly(() => talkTo('say', { text }));
 
 /** First time: from a press of a button, so that the browser may ask. */
 export const connect = async () => {
-  try { await talkTo('hello'); } catch { throw new Error(`No answer from the helper. Check that the blue window said ${callIt()} is ready, and that the browser was allowed to reach apps on this device.`); }
+  // Long enough to read and answer the browser's question
+  try { await talkTo('hello', {}, 90_000); } catch { throw new Error(`No answer from the helper. Check that the blue window said ${callIt()} is ready, and that the browser was allowed to reach apps on this device.`); }
   try { localStorage.setItem(KEY, '1'); } catch { /* He is found again by pressing the button. */ }
 };
 
