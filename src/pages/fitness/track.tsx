@@ -5,6 +5,7 @@ import { fmtFull, fmtWeekday, today } from '../../core/dates';
 import { Icon } from '../../core/icons';
 import { setSetting, setting } from '../../core/settings';
 import type { Rec } from '../../core/store';
+import { LiftsAgainst, RunAgainst } from './against';
 import { TrackChart } from './charts';
 import { fmtMins, fmtNum, fmtPace, fmtSecs, pace, profile, setText, SPORTS, trackOf, tracks, volume, workingSets, workouts, type Track, type Workout } from './data';
 import { topRate, ZONES } from './energy';
@@ -115,7 +116,7 @@ export const inZones = (t: number[], hr: number[], top: number): number[] => {
 const Bar = ({ part }: { part: number }) => <span class="fit-bar"><i style={{ width: `${Math.max(2, Math.min(100, part * 100))}%` }} /></span>;
 const Stat = ({ name, children }: { name: string; children: ComponentChildren }) => <p><small>{name}</small><b>{children}</b></p>;
 
-export const WorkoutView = ({ w, back, edit }: { w: Rec<Workout>; back: () => void; edit: () => void }) => {
+export const WorkoutView = ({ w, back, edit, see }: { w: Rec<Workout>; back: () => void; edit: () => void; see: (id: string) => void }) => {
   const d = w.data, track = trackOf(w), t = today.value;
   const [at, setAt] = useState<number | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -148,6 +149,8 @@ export const WorkoutView = ({ w, back, edit }: { w: Rec<Workout>; back: () => vo
         {sets > 0 && <Stat name="Sets">{sets}</Stat>}{volume(d) > 0 && <Stat name="Lifted">{fmtNum(volume(d))} kg</Stat>}
       </section>
       {d.notes && <section class="card"><h3>Notes</h3><p>{d.notes}</p></section>}
+      <RunAgainst w={w} open={see} />
+      <LiftsAgainst w={w} />
       {track && <section class="card fit-along">
         <h3>Along the way</h3>
         {along?.some(p => p !== null) && (wheels ? <TrackChart name="Speed" tone="pace" x={x} y={along.map(p => p && 3600 / p)} show={n => `${fmtNum(n, 1)} km/h`} axis={n => fmtNum(n)} {...{ at, setAt, xShow }} />

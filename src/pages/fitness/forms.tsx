@@ -277,7 +277,7 @@ export const GoalForm = ({ rec, close }: { rec?: Rec<Goal> } & Close) => {
 /* ---------- Plan ---------- */
 const AIMS: { value: Aim; label: string }[] = [{ value: 'muscle', label: 'Build muscle' }, { value: 'strength', label: 'Get stronger' }, { value: 'run', label: 'Run better' }, { value: 'mixed', label: 'Strength and running' }];
 const RACES: [string, string][] = [['', 'No set distance'], ['5', '5 km'], ['10', '10 km'], ['21.1', 'Half marathon'], ['42.2', 'Marathon'], ['own', 'Another distance']];
-export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset?: { aim: Aim; km?: number; end?: Day | null; name?: string }; made: () => void } & Close) => {
+export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset?: { aim: Aim; km?: number; end?: Day | null; name?: string; weekdays?: number[]; /** What the days were chosen around. */ beside?: string }; made: () => void } & Close) => {
   const t = today.value;
   const facts = learn(workouts.all, t);
   const habit = Math.max(2, Math.min(5, Math.round(facts.perWeek) || 3));
@@ -285,7 +285,7 @@ export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset
   const presetKm = (o?.raceKm ?? preset?.km) ? (RACES.some(r => r[0] === String(o?.raceKm ?? preset?.km)) ? String(o?.raceKm ?? preset?.km) : 'own') : '';
   const [d, setD] = useState(() => (o
     ? { name: o.name, aim: o.aim, start: o.start, end: o.fixedEnd ? o.end : '', weekdays: [...o.weekdays], time: o.time ?? '', race: presetKm, own: str(o.raceKm), equipment: o.equipment ?? ('gym' as Equipment), onCalendar: o.onCalendar, remind: o.remind }
-    : { name: preset?.name ?? '', aim: preset?.aim ?? ('mixed' as Aim), start: t, end: preset?.end ?? '', weekdays: suggestDays(facts, habit), time: facts.usualTime ?? '', race: presetKm, own: str(preset?.km), equipment: 'gym' as Equipment, onCalendar: true, remind: true }));
+    : { name: preset?.name ?? '', aim: preset?.aim ?? ('mixed' as Aim), start: t, end: preset?.end ?? '', weekdays: preset?.weekdays ?? suggestDays(facts, habit), time: facts.usualTime ?? '', race: presetKm, own: str(preset?.km), equipment: 'gym' as Equipment, onCalendar: true, remind: true }));
   const set = (x: Partial<typeof d>) => setD({ ...d, ...x });
   const running = d.aim === 'run' || d.aim === 'mixed';
   const raceKm = running ? (d.race === 'own' ? num(d.own) : num(d.race)) : null;
@@ -346,7 +346,7 @@ export const PlanForm = ({ rec, preset, close, made }: { rec?: Rec<Plan>; preset
         </div>
         <fieldset><legend>Which days?</legend>
           <div class="fit-dow">{DOW.map((n, i) => <button type="button" class="btn" key={n} aria-pressed={d.weekdays.includes(i)} onClick={() => set({ weekdays: d.weekdays.includes(i) ? d.weekdays.filter(x => x !== i) : [...d.weekdays, i].sort((a, b) => a - b) })}>{n}</button>)}</div>
-          <small>{rec ? 'Tap a day to add it or take it out.' : facts.perWeek ? `You have been training about ${fmtNum(facts.perWeek, 1)} times a week, so these start from your usual days.` : 'Pick the days you can usually manage.'}</small>
+          <small>{rec ? 'Tap a day to add it or take it out.' : preset?.beside ? `Chosen to miss the runs in ${preset.beside}, and the day before a long or hard one. It stops before the last week, so you start the event fresh.` : facts.perWeek ? `You have been training about ${fmtNum(facts.perWeek, 1)} times a week, so these start from your usual days.` : 'Pick the days you can usually manage.'}</small>
         </fieldset>
         <div class="row">
           {!began && <Field label="Start"><input type="date" required min={t} value={d.start} onInput={e => set({ start: e.currentTarget.value })} /></Field>}
