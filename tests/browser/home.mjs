@@ -250,7 +250,7 @@ try {
   // Quick links: a known logo, a program, names off and on.
   await click('Add a quick link'); await page.type('dialog input[inputmode=url]', 'open.spotify.com'); await click('Save', 'dialog');
   await click('Add a quick link'); await click('Program', 'dialog'); await page.select('dialog select', 'calculator:'); await shot('add-link'); await click('Save', 'dialog');
-  await page.waitForSelector('.quick-list .logo svg');
+  await page.waitForSelector('.quick-list .ql-logo svg');
   assert.deepEqual(await page.$$eval('.quick-list a', l => l.slice(-2).map(a => [a.textContent, a.getAttribute('href'), a.target])), [['open.spotify.com', 'https://open.spotify.com/', '_blank'], ['Calculator', 'calculator:', '']]);
   await shot('links');
   await menu('.quick-list a'); await click('Show logos only', '.menu'); assert(await page.$('.quick-links.bare')); await shot('links-bare');

@@ -17,9 +17,9 @@ const SiteIcon = ({ href, letter }: { href: string; letter: string }) => {
 export const Logo = ({ url, title, file }: { url: string; title: string; file?: string }) => {
   useEffect(load, []);
   const t = targetOf(url), letter = [...title.trim()][0]?.toUpperCase() ?? '?';
-  if (file) return <span class="logo own"><FileImage id={file} alt="" /></span>;
-  if (!logos.value) return <span class="logo" />;
+  if (file) return <span class="ql-logo own"><FileImage id={file} alt="" /></span>;
+  if (!logos.value) return <span class="ql-logo" />;
   const best = t && logos.value.map(l => [fits(l.used, t), l] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
-  if (best?.[0]) return <span class="logo" style={{ color: best[1].hex }} aria-hidden="true"><svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor"><path d={best[1].d} /></svg></span>;
-  return <span class="logo" aria-hidden="true">{t?.type === 'web' ? <SiteIcon key={t.href} href={t.href} letter={letter} /> : t?.type === 'laptop' ? <b>{letter}</b> : <Icon of="app-window" size={14} />}</span>;
+  if (best?.[0]) return <span class="ql-logo" style={{ color: best[1].hex }} aria-hidden="true"><svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor"><path d={best[1].d} /></svg></span>;
+  return <span class="ql-logo" aria-hidden="true">{t?.type === 'web' ? <SiteIcon key={t.href} href={t.href} letter={letter} /> : t?.type === 'laptop' ? <b>{letter}</b> : <Icon of="app-window" size={14} />}</span>;
 };

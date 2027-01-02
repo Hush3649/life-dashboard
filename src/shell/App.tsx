@@ -12,6 +12,8 @@ import { Menus } from './Menus';
 import { Search, searchOpen } from './Search';
 import { SignIn } from './SignIn';
 import { PinStrip } from '../pins/Pins';
+import { ImportantLine, PostIts } from '../pins/Float';
+import { TaggedNotes } from '../pages/notes/TagUI';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
 import { NameDialog, Roaming } from '../creature/Creature';
@@ -44,8 +46,10 @@ export const App = () => {
       <main tabIndex={-1} data-scroll>
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
         {page.banner && <page.banner />}
+        <ImportantLine page={page.id} />
         <PinStrip page={page.id} />
         <div class={`page ${asList(page.id) ? 'as-list' : ''}`} style={pageScale(page.id) === 1 ? undefined : { '--page-scale': pageScale(page.id) }} key={page.id}><Page /></div>
+        {page.id !== 'home' && page.id !== 'notes' && <div class="page-notes"><TaggedNotes key={page.id} id={`page:${page.id}`} heading={`Notes about ${page.title}`} quiet /></div>}
       </main>
       <BottomBar more={() => setMore(true)} />
       {more && <Dialog title="All pages" onClose={() => setMore(false)}><AllPages done={() => setMore(false)} /></Dialog>}
@@ -53,6 +57,7 @@ export const App = () => {
       {capturing.value !== null && <Capture />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      <PostIts />
       <Sheets />
       {naming.value && <NameDialog />}
       <PageSize />

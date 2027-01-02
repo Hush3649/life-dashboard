@@ -8,6 +8,7 @@ import { go } from '../../core/nav';
 import { DaysLeft } from '../../core/DaysLeft';
 import { Dialog, Empty, Field, openMenu, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { liveArea, sortedAreas } from '../areas/data';
+import { TaggedNotes } from '../notes/TagUI';
 import { ClipChips, Clips } from '../../pins/Pins';
 import { HabitsFor } from '../habits/Ticks';
 import { addGoal, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Milestone, type Path } from './data';
@@ -120,6 +121,7 @@ const Paths = ({ g, show, edit }: { g: Rec<Goal>; show?: readonly string[]; edit
       })}
       <div class="path-whole">
         <TaskList at={g.id} name={g.data.title} title="Tasks for the whole goal" />
+        <TaggedNotes id={g.id} quiet />
         <div class="stop-extras"><Clips id={g.id} /><button type="button" class="chip" onClick={() => setNaming('new')}><Icon of="route" size={14} />Another path</button></div>
       </div>
       {(naming === 'new' || rec) && <PathNamer key={naming} goal={g.id} rec={rec} close={() => setNaming(null)} />}

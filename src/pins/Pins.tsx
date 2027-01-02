@@ -13,32 +13,36 @@ import { useAutosave } from '../pages/notes/parts';
 import { addItems, items, itemsIn, setDone as tickItem, type List } from '../pages/lists/data';
 import { setDone, setSubtask, type Todo } from '../pages/todo/data';
 import { goals, part, placeName, placeOf, progress, setGoalDone, setMilestoneDone, tasksAt, type Milestone } from '../pages/goals/data';
-import { clipsOn, isPinned, openSheet, pinnedTo, reminders, setPin, setReminderDone, sheets, TINTS, type ClipType, type Reminder } from './data';
+import { snippet } from '../pages/notes/data';
+import { notesAboutRecs } from '../pages/notes/tags';
+import { clipsOn, IMPORTANT, isPinned, openSheet, pinnedTo, reminders, setPin, setReminderDone, SCREEN, sheets, TINTS, type ClipType, type Reminder } from './data';
 import './pins.css';
 
 const OURS = ['quick-note', 'list', 'reminder'];
 const ICON: Record<string, string> = { 'quick-note': 'sticky', list: 'list', reminder: 'bell', todo: 'todo', milestone: 'flag', goal: 'target' };
 export const CLIPS: { type: ClipType; label: string; icon: string }[] = [{ type: 'sticky', label: 'Sticky', icon: 'sticky' }, { type: 'checklist', label: 'Checklist', icon: 'list' }, { type: 'reminder', label: 'Reminder', icon: 'bell' }];
 const pageOf = (r: Rec) => kindInfo(r.kind)?.page ?? 'home';
-const open = (r: Rec) => (r.kind === 'reminder' || r.kind === 'todo' ? openSheet({ do: 'edit', id: r.id }) : (sheets.value = [], go(pageOf(r), r.id)));
+export const openPinned = (r: Rec) => (r.kind === 'reminder' || r.kind === 'todo' ? openSheet({ do: 'edit', id: r.id }) : (sheets.value = [], go(pageOf(r), r.id)));
 
 /* ---------- Menus ---------- */
 const pinItems = (id: string): MenuItem[] => {
   const page = route.peek().page, title = getPage(page)?.title ?? page;
+  const mark = (p: string, label: string, undo: string, icon: string): MenuItem => { const up = isPinned(p, id); return { label: up ? undo : label, icon, run: () => setPin(p, id, !up) }; };
   const on = (p: string, name: string): MenuItem => {
     const up = isPinned(p, id);
     return { label: up ? `Unpin from ${name}` : `Pin to ${name}`, icon: 'pin', run: () => { setPin(p, id, !up); toast(up ? `Unpinned from ${name}` : `Pinned to ${name}`, { label: 'Undo', run: () => setPin(p, id, up) }); } };
   };
-  return [...(page === 'home' ? [] : [on(page, `the top of ${title}`)]), on('home', 'Home')];
+  return [...(page === 'home' ? [] : [on(page, `the top of ${title}`)]), on('home', 'Home'), mark(SCREEN, 'Stick on the screen', 'Take off the screen', 'sticky'), mark(IMPORTANT, 'Mark as important', 'No longer important', 'star')];
 };
 menuExtras(id => {
   const r = getRec(id), info = r && kindInfo(r.kind);
   if (!r || r.deletedAt || r.purged || !info || info.hidden) return [];
   const mine = OURS.includes(r.kind) ? [] : CLIPS.map(c => ({ label: `Add ${c.label.toLowerCase()}`, icon: c.icon, run: () => openSheet({ do: 'new', type: c.type, on: id, pin: true }) }));
-  return [...mine, ...pinItems(id)];
+  const about = notesAboutRecs(id).length;
+  return [...mine, { label: about ? `Notes about this (${about})` : 'Write a note about this', icon: 'note', run: () => openSheet({ do: 'notes', id }) }, ...pinItems(id)];
 });
-const menuFor = (r: Rec): MenuItem[] => [
-  { label: 'Open', run: () => open(r) },
+export const menuFor = (r: Rec): MenuItem[] => [
+  { label: 'Open', run: () => openPinned(r) },
   ...(r.kind === 'quick-note' ? [{ label: 'Colour', children: TINTS.map(t => ({ label: t[0].toUpperCase() + t.slice(1), run: () => quickNotes.patch(r.id, { tint: t }) })) }] : []),
   ...(OURS.includes(r.kind) ? [{ label: 'Delete', danger: true, run: () => { remove(r.id); toastDeleted(kindInfo(r.kind)!.label, r.id); } }] : []),
 ];
@@ -65,25 +69,25 @@ const Tick = ({ text, done, set, press, children }: { text: string; done: boolea
   <div class={`pin-tick ${done ? 'done' : ''}`}><input type="checkbox" aria-label={`Done: ${text}`} checked={done} onChange={e => set(e.currentTarget.checked)} /><div><button type="button" onClick={press}>{text}</button><p class="meta">{children}</p></div></div>
 );
 const Bar = ({ at }: { at: number }) => <div class="progress" role="img" aria-label={`${Math.round(at * 100)}% done`}><i style={{ width: `${at * 100}%` }} /></div>;
-const Body = ({ r }: { r: Rec }) => {
+export const Body = ({ r }: { r: Rec }) => {
   const t = today.value;
   if (r.kind === 'quick-note') return <Sticky r={r} />;
   if (r.kind === 'list') return <Checklist r={r} />;
   if (r.kind === 'reminder') {
     const d = r.data as Reminder;
-    return <Tick text={d.text} done={d.done} set={v => setReminderDone(r.id, v)} press={() => open(r)}><span class={!d.done && d.day < t ? 'late' : d.day === t ? 'now' : ''}>{relative(d.day, t)}{d.time && ` at ${d.time}`}</span></Tick>;
+    return <Tick text={d.text} done={d.done} set={v => setReminderDone(r.id, v)} press={() => openPinned(r)}><span class={!d.done && d.day < t ? 'late' : d.day === t ? 'now' : ''}>{relative(d.day, t)}{d.time && ` at ${d.time}`}</span></Tick>;
   }
   if (r.kind === 'todo') {
     const d = r.data as Todo;
-    return <><Tick text={d.text} done={d.done} set={v => setDone(r.id, v)} press={() => open(r)}>{d.due && <span class={!d.done && d.due < t ? 'late' : d.due === t ? 'now' : ''}>{relative(d.due, t)}</span>}<ClipChips id={r.id} /></Tick>{d.subtasks.length > 0 && <Ticks list={d.subtasks} set={(s, v) => setSubtask(r.id, s, v)} />}</>;
+    return <><Tick text={d.text} done={d.done} set={v => setDone(r.id, v)} press={() => openPinned(r)}>{d.due && <span class={!d.done && d.due < t ? 'late' : d.due === t ? 'now' : ''}>{relative(d.due, t)}</span>}<ClipChips id={r.id} /></Tick>{d.subtasks.length > 0 && <Ticks list={d.subtasks} set={(s, v) => setSubtask(r.id, s, v)} />}</>;
   }
   if (r.kind === 'milestone') {
     const d = r.data as Milestone;
-    return <><Tick text={d.title} done={d.done} set={v => setMilestoneDone(r.id, v)} press={() => open(r)}>{d.due && <DaysLeft to={d.due} small />}</Tick><Bar at={part(r)} /><Ticks list={tasksAt(r.id).map(x => ({ id: x.id, text: x.data.text, done: x.data.done }))} set={setDone} /></>;
+    return <><Tick text={d.title} done={d.done} set={v => setMilestoneDone(r.id, v)} press={() => openPinned(r)}>{d.due && <DaysLeft to={d.due} small />}</Tick><Bar at={part(r)} /><Ticks list={tasksAt(r.id).map(x => ({ id: x.id, text: x.data.text, done: x.data.done }))} set={setDone} /></>;
   }
   const g = goals.get(r.id);
-  if (g) return <><Tick text={g.data.title} done={g.data.done} set={v => setGoalDone(r.id, v)} press={() => open(r)}>{g.data.target && <DaysLeft to={g.data.target} small />}</Tick><Bar at={progress(g)} /></>;
-  return <p class="pin-title"><button type="button" onClick={() => open(r)}><b>{titleOf(r)}</b></button></p>;
+  if (g) return <><Tick text={g.data.title} done={g.data.done} set={v => setGoalDone(r.id, v)} press={() => openPinned(r)}>{g.data.target && <DaysLeft to={g.data.target} small />}</Tick><Bar at={progress(g)} /></>;
+  return <p class="pin-title"><button type="button" onClick={() => openPinned(r)}><b>{titleOf(r)}</b></button>{r.kind === 'note' && <small class="pin-peek">{snippet(r.data.parts)}</small>}</p>;
 };
 /** What a clip belongs to, so a pinned sticky still says which task it is about. */
 const hostOf = (r: Rec): Rec | undefined => {
@@ -94,20 +98,20 @@ const Foot = ({ r, page }: { r: Rec; page?: string }) => {
   const host = hostOf(r), at = placeOf(r.data.at);
   return (
     <footer class="pin-foot"><Icon of={ICON[r.kind] ?? 'bookmark'} size={14} />
-      {host ? <button type="button" class="clip" onClick={() => open(host)}>{titleOf(host)}</button> : at ? <span class="clip">{placeName(at)}</span> : <span class="clip">{kindInfo(r.kind)?.label}</span>}
+      {host ? <button type="button" class="clip" onClick={() => openPinned(host)}>{titleOf(host)}</button> : at ? <span class="clip">{placeName(at)}</span> : <span class="clip">{kindInfo(r.kind)?.label}</span>}
       {page && <button type="button" class="icon-btn" aria-label={`Unpin ${titleOf(r)}`} title="Unpin" onClick={() => { setPin(page, r.id, false); toast('Unpinned', { label: 'Undo', run: () => setPin(page, r.id, true) }); }}><Icon of="close" size={14} /></button>}
       <button type="button" class="icon-btn" aria-label={`More for ${titleOf(r)}`} onClick={e => openMenu(e, menuFor(r), titleOf(r))}><Icon of="dots" size={16} /></button>
     </footer>
   );
 };
 /** Draws again when the record changes: reading the kind's list is what the redraw hangs on. */
-const useLive = (id: string): Rec | undefined => {
+export const useLive = (id: string): Rec | undefined => {
   const kind = getRec(id)?.kind;
   void (kind === 'quick-note' ? quickNotes.all : kind === 'reminder' ? reminders.all : kind === 'goal' ? goals.all : null);
   const r = getRec(id);
   return r && !r.deletedAt && !r.purged ? r : undefined;
 };
-const tintOf = (r: Rec) => `var(--${r.kind === 'quick-note' ? (TINTS as readonly string[]).includes(r.data.tint) ? r.data.tint : 'yellow' : r.kind === 'reminder' ? 'red' : r.kind === 'list' ? 'teal' : r.kind === 'todo' ? 'blue' : 'orange'})`;
+export const tintOf = (r: Rec) => `var(--${r.kind === 'quick-note' ? (TINTS as readonly string[]).includes(r.data.tint) ? r.data.tint : 'yellow' : r.kind === 'reminder' ? 'red' : r.kind === 'list' ? 'teal' : r.kind === 'todo' ? 'blue' : 'orange'})`;
 export const PinCard = ({ id, page, card }: { id: string; page?: string; card?: boolean }) => {
   const r = useLive(id);
   if (!r) return null;
