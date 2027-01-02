@@ -166,8 +166,9 @@ function Get-Words($name, [IntPtr]$h) { $s = New-Object Text.StringBuilder 300; 
 $script:Above = $null
 function Set-Level([switch]$Now) {
   $front = Invoke-Call 'GetForegroundWindow' @()
+  if (-not $front -or $front -eq [IntPtr]::Zero) { $front = $null } # between two windows
   $held = @($script:Cards.Values | Where-Object { $_.handle -eq $front }).Count # one of our own cards is being used: everything stays as it is
-  $desk = if ($held) { [bool]$script:Desk } else { [bool]($front -and (Get-Words 'GetClassName' $front) -in 'Progman', 'WorkerW') }
+  $desk = if ($held -or -not $front) { [bool]$script:Desk } else { [bool]($front -and (Get-Words 'GetClassName' $front) -in 'Progman', 'WorkerW') }
   $above = $State.above -or $script:Dragging -or $Panel.IsVisible -or $desk
   if ($State.above -and -not $Panel.IsVisible -and $front -and $front -ne $script:Handle -and -not $held) {
     # Out of the way of films and games: no window of ours over one that fills the screen.
@@ -300,7 +301,7 @@ function Show-Sum {
 function New-Brush($c) { $b = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($c)); $b.Freeze(); $b }
 function Add-Note([string]$text, $into = $ui.Rows) { $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.Foreground = $Faint; $t.TextWrapping = 'Wrap'; $t.Margin = '4,8,4,8'; $null = $into.Children.Add($t) }
 function Add-Heading([string]$text) { $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.Foreground = $Faint; $t.FontSize = 11.5; $t.FontWeight = 'SemiBold'; $t.Margin = '4,7,0,2'; $null = $ui.Rows.Children.Add($t) }
-function Add-Row($i, [string]$side, $into = $ui.Rows) {
+function Add-Row($i, [string]$side, $into = $ui.Rows, [switch]$Flush) {
   $row = New-Object Windows.Controls.DockPanel
   $done = $i.done -or (Test-Ticked $i)
   if ($i.tick) {
@@ -311,7 +312,7 @@ function Add-Row($i, [string]$side, $into = $ui.Rows) {
     [Windows.Controls.DockPanel]::SetDock($t, 'Left'); $null = $row.Children.Add($t)
   }
   if ($side) { $w = New-Object Windows.Controls.TextBlock; $w.Text = $side; $w.Foreground = $Faint; $w.FontSize = 12; $w.VerticalAlignment = 'Center'; $w.Margin = '8,0,4,0'; [Windows.Controls.DockPanel]::SetDock($w, 'Right'); $null = $row.Children.Add($w) }
-  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Padding = if ($i.tick) { '4,5' } else { '30,5,4,5' } # words line up, tick or not
+  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Padding = if ($i.tick) { '4,5' } elseif ($Flush) { '8,4' } else { '30,5,4,5' } # words line up, tick or not
   $x = New-Object Windows.Controls.TextBlock; $x.Text = $i.t; $x.TextWrapping = 'Wrap'; $x.Foreground = if ($done) { $Faint } else { $White }; if ($done) { $x.TextDecorations = [Windows.TextDecorations]::Strikethrough }
   $b.Content = $x; $b.Tag = $i.p; $b.ToolTip = 'Open in the dashboard'; [Windows.Automation.AutomationProperties]::SetName($b, "Open: $($i.t)")
   $b.Add_Click({ param($s) try { Open-Page $s.Tag } catch { Write-Problem $_ } })
@@ -486,8 +487,9 @@ function Show-Card($c, [string]$title) {
   $c.key = $key
   $c.ui.Name.Text = $title; $c.win.Title = "Life dashboard card: $title"; $c.ui.Under.Text = $under; $c.ui.Under.Visibility = if ($under) { 'Visible' } else { 'Collapsed' }
   $c.ui.Rows.Children.Clear()
+  $flat = -not @($lines | Where-Object { $_.i -and $_.i.tick }).Count # no boxes to line up with
   foreach ($l in $lines) {
-    if ($l.i) { Add-Row $l.i $l.side $c.ui.Rows; continue }
+    if ($l.i) { Add-Row $l.i $l.side $c.ui.Rows -Flush:$flat; continue }
     $row = New-Object Windows.Controls.DockPanel; $row.Margin = '8,3,4,3'; $words = $l.text
     if ($words -match '^(\d\d:\d\d) (.*)$') { $words = $Matches[2]; $w = New-Object Windows.Controls.TextBlock; $w.Text = $Matches[1]; $w.Foreground = $Faint; $w.FontSize = 12; $w.Width = 42; $w.Margin = '0,1,0,0'; $null = $row.Children.Add($w) }
     $x = New-Object Windows.Controls.TextBlock; $x.Text = $words; $x.TextWrapping = 'Wrap'; $x.Foreground = $White; $null = $row.Children.Add($x); $null = $c.ui.Rows.Children.Add($row)
@@ -498,7 +500,7 @@ function Show-Card($c, [string]$title) {
 function Show-Cards {
   $want = @(Get-Desk); $ids = @($want | ForEach-Object { $_.id })
   foreach ($id in @($script:Cards.Keys)) { if ($id -notin $ids) { Close-Card $id } }
-  foreach ($w in $want) {
+  foreach ($w in @($want | Sort-Object { -not (Get-Sent $_.id).at })) { # those with a place of their own first, so that the rest keep clear of them
     $sent = Get-Sent $w.id
     if (-not $script:Cards.ContainsKey($w.id)) { New-Card $w.id $sent }
     elseif ($sent -and $sent.at -and $State.cards[$w.id].drop -ne "$($sent.at)") { Move-Card $script:Cards[$w.id] $sent.at } # dropped there again
@@ -519,7 +521,7 @@ function New-Card([string]$id, $sent) {
   $win.Add_MouseEnter({ param($s) $c = $script:Cards[$s.Tag]; if ($c) { foreach ($n in 'Off', 'Go') { Move-To $c.ui[$n] ([Windows.UIElement]::OpacityProperty) 1 } } })
   $win.Add_MouseLeave({ param($s) $c = $script:Cards[$s.Tag]; if ($c) { foreach ($n in 'Off', 'Go') { Move-To $c.ui[$n] ([Windows.UIElement]::OpacityProperty) 0 } } })
   $win.Add_Closing({ param($s, $e) if ($script:Cards.ContainsKey($s.Tag)) { $e.Cancel = $true } })
-  $win.Add_Deactivated({ try { Save-Drafts; Set-Level -Now } catch { Write-Problem $_ } })
+  $win.Add_Deactivated({ try { Save-Drafts; $script:Left = $true } catch { Write-Problem $_ } })
   $c.ui.Head.Add_MouseLeftButtonDown({ param($s, $e) try { $c = $script:Cards[$s.Tag]; $e.Handled = $true; $c.win.DragMove(); Set-CardInside $c; Save-Card $c; Set-Level -Now } catch { Write-Problem $_ } })
   $c.ui.Corner.Add_DragDelta({ param($s, $e) $w = $script:Cards[$s.Tag].win; $w.Width = [Math]::Max(230, [Math]::Min(700, $w.Width + $e.HorizontalChange)); $w.Height = [Math]::Max(150, [Math]::Min(1000, $w.Height + $e.VerticalChange)) })
   $c.ui.Corner.Add_DragCompleted({ param($s) try { Save-Card $script:Cards[$s.Tag] } catch { Write-Problem $_ } })
@@ -737,11 +739,11 @@ function Start-Orb {
     Show-Cards
     Get-Glance; Add-ToTray 'tick' 'desk|v|2' $null # so that the dashboard knows it can send cards
     $script:Beat = New-Object Windows.Threading.DispatcherTimer; $Beat.Interval = [TimeSpan]::FromMilliseconds(700)
-    $script:Minute = ''; $script:Near = $false
+    $script:Minute = ''; $script:Near = $false; $script:Left = $false
     $Beat.Add_Tick({
       try {
         if (Test-Path -LiteralPath $StopFile) { $script:End = 'stop'; Save-Drafts; $Pump.InvokeShutdown(); return }
-        Set-Level
+        Set-Level -Now:$script:Left; $script:Left = $false # a card that was used goes back beneath
         $m = (Get-Date).ToString('HH:mm')
         if ($m -ne $script:Minute) { $script:Minute = $m; Set-Scene; Show-Sum; Show-Cards; if ($script:Tray.Count) { Send-Tray } } # a new day, or a connection that came back
         # Often while the dashboard is in front, and once more as it is left, so that what is changed there shows here at once.
