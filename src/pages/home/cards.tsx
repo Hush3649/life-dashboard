@@ -68,7 +68,7 @@ const PageCard = ({ p, long }: { p: PageDef; /** Chosen as a list, so it shows m
 const GroupCard = ({ id, name }: { id: string; name: string }) => {
   const list = useCardView() === 'list';
   return <section class={`card group-card ${list ? 'as-rows' : ''}`}><h2><CardName>{name}</CardName></h2>
-    <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home').map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
+    <div>{currentLayout().find(g => g.id === id)!.tabs.filter(t => t !== 'home' && getPage(t)).map(t => { const p = getPage(t)!, n = p.badge?.() ?? 0; return (
       <button type="button" class="app-tile" key={t} onClick={() => go(t)}><Tile page={t} icon={p.icon} size={list ? 18 : 24} /><span>{p.title}</span>{n > 0 && <b class="badge">{n > 99 ? '99+' : n}</b>}</button>); })}</div>
   </section>;
 };

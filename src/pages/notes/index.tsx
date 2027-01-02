@@ -3,7 +3,7 @@ import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
 import { newId, patchMany, type Rec } from '../../core/store';
 import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
-import { clearFocus, route } from '../../core/nav';
+import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
 import { attempt, Dialog, Empty, openMenu, PageHead, Segmented, toast, toastDeleted, useSortable, type MenuItem, renameItem } from '../../core/ui';
 import { addTodo } from '../todo/data';
