@@ -46,6 +46,7 @@ try {
   assert.match(await text('.trk'), /3 cups Today/);
   await add('lots'); assert.match(await text('.trk'), /needs to be a number/);
   assert.equal(await page.evaluate(() => K.entries.all.length), 2);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
   // The other kinds.
   for (const n of ['Mood', 'Took my vitamins', 'Good thing today']) await page.evaluate(x => [...document.querySelectorAll('.hab-ideas button')].find(b => b.textContent.includes(x)).click(), n), await wait(150);
   await page.evaluate(() => {
@@ -70,7 +71,7 @@ try {
   };
   const shut = async () => { await page.keyboard.press('Escape'); await wait(150); };
   const cases = [
-    ['how much did i spend last month', /^£[\d,.]+ spent last month \| \d+ payments/], ['spent on groceries this year', /groceries/], ['netflix', /at Netflix/], ['when is my next pay day', /^Next pay day: /],
+    ['how much did i spend last month', /^£[\d,.]+ spent last month \| \d+ payments/], ['spent on groceries last month', /groceries/], ['netflix', /at Netflix/], ['when is my next pay day', /^Next pay day: /],
     ['how much do i owe', /owed in total/], ['average sleep last 7 days', /^7h a night/], ['steps yesterday', /^8,000 steps/], ['how far did i run this year', /./], ['when is the mot', /MOT: in 20 days/],
     ['what is due this week', /thing/], ['coffee last 30 days', /^Coffee: [\d.]+ cups/], ['mood 4', /^Write down Mood: 4 of 5/], ['how much is safe to spend', /safe to spend/], ['subscriptions', /a month on subscriptions/],
   ];
