@@ -9,6 +9,7 @@ import { fmtStamp, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
 import { addFile, files } from '../../core/files';
 import { ANIMAL, COATS, sheetOf } from '../../creature/state';
+import { OnDesktop } from '../../creature/OnDesktop';
 import { editingSidebar } from '../../shell/sections';
 import { Televisions } from './Tv';
 import { attempt, confirmBox, Dialog, Field, FileImage, PageHead, Segmented, toast, Toggle } from '../../core/ui';
@@ -133,6 +134,7 @@ const Page = () => {
           <button type="button" key={c.id} aria-pressed={setting('creatureCoat') === c.id} onClick={() => setSetting('creatureCoat', c.id)}><i style={{ backgroundImage: `url(${sheetOf(c.id)})` }} />{c.name}</button>
         ))}</div></fieldset>
         <Toggle label="Give me room" hint="It sleeps at home and stays off your other pages. Right click it, or press and hold on a phone, to feed it or play." on={setting('creatureRoom')} set={v => setSetting('creatureRoom', v)} />
+        <OnDesktop />
       </section>
       <section class="card settings"><h2>Layout</h2>
         <Field label="Your name"><input value={setting('name')} placeholder="Used in the greeting" onChange={e => setSetting('name', e.currentTarget.value.trim())} /></Field>
