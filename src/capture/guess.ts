@@ -3,7 +3,7 @@ import { addDays, fromDay, type Day } from '../core/dates';
 import { asLink, hostOf } from '../pages/bookmarks/data';
 import { parsePrice } from '../pages/wishlist/data';
 
-export type Place = 'todo' | 'note' | 'bookmark' | 'wish';
+export type Place = 'todo' | 'note' | 'bookmark' | 'wish' | 'reminder' | 'event' | 'shopping';
 export interface Thought {
   /** The words without the link, on as many lines as they were written. */
   words: string;
@@ -50,13 +50,31 @@ export const dayIn = (words: string, today: Day): { day: Day; words: string } | 
   return { day, words: [first.slice(0, m.index).trim(), ...rest].join('\n') };
 };
 
+const TIME = /(?:^|\s+)(?:at\s+)?(?:(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?\s?(am|pm)|([01]?\d|2[0-3]):([0-5]\d))(?=$|[\s,.!?])/i;
+/** A time in the first line, as in "dentist at 3pm on Friday" or "call at 15:30", and the words without it. */
+export const timeIn = (words: string): { time: string; words: string } | null => {
+  const [first, ...rest] = words.split('\n'), m = first.match(TIME);
+  if (!m) return null;
+  const left = `${first.slice(0, m.index)}${first.slice(m.index! + m[0].length)}`.replace(/\s+/g, ' ').trim();
+  if (!left) return null;
+  const hour = m[1] ? (+m[1] % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0) : +m[4];
+  return { time: `${String(hour).padStart(2, '0')}:${m[2] ?? m[5] ?? '00'}`, words: [left, ...rest].join('\n') };
+};
+const REMIND = /^(?:please\s+)?remind me (?:to |about |that )?/i, SHOP = /^shopping(?: list)?\b\s*:?\s*/i;
+/** The words without what only said where they go. */
+export const plain = (words: string, place: Place) => tidy(place === 'reminder' ? words.replace(REMIND, '') : place === 'shopping' ? words.replace(SHOP, '') : words) || words;
+
 const WISH = /^(?:i\s+)?(?:want|would (?:like|love)|wish|wishlist|save up for)\b/i;
 const TASK = /^(?:to ?do|remember to|remind me to|need to|must|don['’]?t forget to|add|arrange|ask|book|buy|call|cancel|change|check|clean|collect|do|email|finish|fix|get|message|order|pay|phone|pick up|post|print|renew|reply|return|ring|send|sort|start|submit|take|text|tidy|update|wash|write)\b/i;
-/** Only a first suggestion: the four choices are always on show, and one tap changes it. */
+/** Only a first suggestion: every choice is always on show, and one tap changes it. */
 export const guess = (text: string, today: Day): Place => {
   const { words, link } = readThought(text);
+  if (REMIND.test(words)) return 'reminder';
+  if (SHOP.test(words) && words.replace(SHOP, '').trim()) return 'shopping';
   if (WISH.test(words) || (priceIn(words) !== null && !TASK.test(words))) return 'wish';
   if (link) return 'bookmark';
+  const clock = timeIn(words);
+  if (clock && !TASK.test(words) && dayIn(clock.words, today)) return 'event';
   return TASK.test(words) || dayIn(words, today) ? 'todo' : 'note';
 };
 
