@@ -31,7 +31,7 @@ node tests/browser/links.mjs                    # connections, and what they bri
 node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
 node tests/browser/player.mjs                   # laptop media; PWSH=<pwsh> also runs the real helper
 node tests/browser/capture.mjs                  # quick capture, typed and shared
-node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room
+node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room, being carried
 node tests/browser/review.mjs                   # the weekly review
 node tests/browser/habits.mjs                   # habits and keeping up
 node tests/browser/tv.mjs                       # the television page, and the code that lets it in
@@ -83,7 +83,9 @@ The helper also opens programs. It lists the shortcuts (`.lnk`, `.url`) in one f
 
 ## The cat
 
-`src/creature`: `acts.ts` lists what it does, `Creature.tsx` moves it, `state.ts` holds stages, poses and coats. Its pictures are drawn by `node tools/cat/draw.mjs src/art/cat`; a new coat is an entry in `COATS` there and in `state.ts`. Mark anything it must never cover with `data-keep-clear`.
+`src/creature`: `acts.ts` lists what it does, `moves.ts` how each pose moves (which drawings, how long, and what it passes through between two poses), `Creature.tsx` moves it about, `state.ts` holds stages, poses and coats. Its pictures are drawn by `node tools/cat/draw.mjs src/art/cat`; a new coat is an entry in `COATS` there and in `state.ts`, a new drawing one in `MORE` there and `FRAMES` in `moves.ts`, in the same order. Mark anything it must never cover with `data-keep-clear`.
+
+**On the Windows desktop.** A page cannot draw outside its window, so `public/desktop-cat.ps1` draws him there: a script for the Windows PowerShell 5.1 that comes with Windows, with its C# inside (C# 5, plain ASCII). While the mouse holds him outside the window, `desktop.ts` tells the helper, which shows him under the pointer. Dropped over the dashboard's window, he goes back in. The helper listens on 127.0.0.1:47315 and answers only the dashboard's own origin. It gets his pictures, movements and acts from the page, so changes to those need no new helper. After changing the script itself, raise `v` in it and `NEWEST` in `desktop.ts`: an installed helper does not update itself. He moves icons through the desktop's own `IFolderView2`, positions only, two at most, and puts back those nobody has touched since. `tests/desktop/run.mjs` tries all of this on a real Windows desktop, through `.github/workflows/desktop-cat.yml`.
 
 ## The look
 

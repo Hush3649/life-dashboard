@@ -12,9 +12,13 @@ put(b,x,y,flip){for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++){const c=b.get(flip?
 outline(c){const n=this.d.slice();for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++)if(!this.get(x,y)&&(this.get(x-1,y)||this.get(x+1,y)||this.get(x,y-1)||this.get(x,y+1)))n[y*this.w+x]=c;this.d=n;return this}
 map(f){this.d=this.d.map((c,i)=>f(c,i%this.w,i/this.w|0));return this}
 mirror(){for(let y=0;y<this.h;y++)for(let x=0;x<this.w/2;x++){const c=this.get(x,y);if(c)this.set(this.w-1-x,y,c)}return this}
-png(f,s=1){const W=this.w*s,H=this.h*s,raw=Buffer.alloc(H*(W*4+1));for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=this.get(x/s|0,y/s|0);if(!c)continue;const o=y*(W*4+1)+1+x*4,v=rgb(c);raw[o]=v[0];raw[o+1]=v[1];raw[o+2]=v[2];raw[o+3]=255}
-const ch=(t,d)=>{const b=Buffer.concat([Buffer.from(t),d]),l=Buffer.alloc(4),r=Buffer.alloc(4);l.writeUInt32BE(d.length);r.writeUInt32BE(zlib.crc32(b)>>>0);return Buffer.concat([l,b,r])};const h=Buffer.alloc(13);h.writeUInt32BE(W);h.writeUInt32BE(H,4);h[8]=8;h[9]=6;
-fs.writeFileSync(f,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',h),ch('IDAT',zlib.deflateSync(raw,{level:9})),ch('IEND',Buffer.alloc(0))]))}}
+png(f,s=1){const W=this.w*s,H=this.h*s,
+pal=[...new Set(this.d.filter(Boolean))],small=pal.length<256,at=new Map(pal.map((c,i)=>[c,i+1]));
+if(small){const raw=Buffer.alloc(H*(W+1));for(let y=0;y<H;y++)for(let x=0;x<W;x++)raw[y*(W+1)+1+x]=at.get(this.get(x/s|0,y/s|0))??0;return write(f,W,H,3,raw,Buffer.from([0,0,0,...pal.flatMap(rgb)]))}
+const raw=Buffer.alloc(H*(W*4+1));for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=this.get(x/s|0,y/s|0);if(!c)continue;const o=y*(W*4+1)+1+x*4,v=rgb(c);raw[o]=v[0];raw[o+1]=v[1];raw[o+2]=v[2];raw[o+3]=255}
+write(f,W,H,6,raw)}}
+const write=(f,W,H,type,raw,pal)=>{const ch=(t,d)=>{const b=Buffer.concat([Buffer.from(t),d]),l=Buffer.alloc(4),r=Buffer.alloc(4);l.writeUInt32BE(d.length);r.writeUInt32BE(zlib.crc32(b)>>>0);return Buffer.concat([l,b,r])};const h=Buffer.alloc(13);h.writeUInt32BE(W);h.writeUInt32BE(H,4);h[8]=8;h[9]=type;
+fs.writeFileSync(f,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',h),...(pal?[ch('PLTE',pal),ch('tRNS',Buffer.from([0]))]:[]),ch('IDAT',zlib.deflateSync(raw,{level:9})),ch('IEND',Buffer.alloc(0))]))}
 export const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 export const hex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
 export const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);return hex(a.map((v,i)=>v+(b[i]-v)*t))};

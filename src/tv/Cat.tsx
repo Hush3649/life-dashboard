@@ -4,7 +4,9 @@ import { setting } from '../core/settings';
 import { motionReduced } from '../core/theme';
 import propSheet from '../art/cat-props.png';
 import { GAMES, MEALS, nextAct, PROPS, scene, stillScene, STROKE, type Ask, type Prop, type Step } from '../creature/acts';
-import { creatureName, POSES, sheetOf, STAGES, type Pose } from '../creature/state';
+import { Picture } from '../creature/Creature';
+import type { Doing } from '../creature/moves';
+import { creatureName, STAGES } from '../creature/state';
 import '../creature/creature.css';
 
 /** What can be asked of him on the television. The box needs more room than there is here. */
@@ -61,10 +63,10 @@ const corner = (s: number) => {
 
 export const Cat = () => {
   const body = useRef<HTMLDivElement>(null), at = useRef<Foot>({ x: 90 * scaleOf(), y: floor(scaleOf()).y, on: null });
-  const [pose, setPose] = useState<Pose>('loaf'), [right, setRight] = useState(false), [prop, setProp] = useState<Prop | null>(null), [frame, setFrame] = useState(0), [says, setSays] = useState('');
+  const [pose, setPose] = useState<Doing>('loaf'), [right, setRight] = useState(false), [prop, setProp] = useState<Prop | null>(null), [frame, setFrame] = useState(0), [says, setSays] = useState('');
   const calm = motionReduced();
   useEffect(() => {
-    let turn = 0, timer = 0, legs = 0, hush = 0, going: Animation | null = null, moving = false;
+    let turn = 0, timer = 0, hush = 0, going: Animation | null = null, moving = false;
     const el = body.current!, css = (f: { x: number; y: number }) => `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`;
     const put = (f: Foot) => { at.current = f; el.style.transform = css(f); };
     const talk = (t: string) => { setSays(t); clearTimeout(hush); hush = window.setTimeout(() => setSays(''), 4500); };
@@ -73,28 +75,27 @@ export const Cat = () => {
     const live = async () => {
       const me = ++turn, s = scaleOf();
       const wait = (ms: number) => new Promise<boolean>(done => { clearTimeout(timer); timer = window.setTimeout(() => done(me === turn), ms); });
-      const play = async (steps: Step[]) => { for (const [p, ms, f] of steps) { setPose(p as Pose); setFrame(f ?? 0); if (!(await wait(ms))) return false; } return true; };
-      const go = async (to: Foot, frames: Pose[], each: number, ms: number, lift = 0) => {
+      const play = async (steps: Step[]) => { for (const [p, ms, f] of steps) { setPose(p as Doing); setFrame(f ?? 0); if (!(await wait(ms))) return false; } return true; };
+      const go = async (to: Foot, how: Doing, ms: number, lift = 0) => {
         const from = { ...at.current };
         if (calm) { put(to); return true; }
         if (Math.abs(to.x - from.x) > 2) setRight(to.x > from.x);
-        let n = 0;
-        clearInterval(legs); setPose(frames[0]); if (frames.length > 1) legs = window.setInterval(() => setPose(frames[++n % frames.length]), each);
+        setPose(how);
         const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - lift };
         going = el.animate(lift ? [{ transform: css(from), easing: 'ease-out' }, { transform: css(mid), easing: 'ease-in' }, { transform: css(to) }] : [{ transform: css(from) }, { transform: css(to) }], { duration: ms, easing: 'linear' });
         moving = true;
         put(to);
         const ok = await wait(ms);
-        if (me === turn) { moving = false; clearInterval(legs); setPose('idle'); }
+        if (me === turn) { moving = false; setPose(how === 'leap' ? 'crouch' : 'stand'); if (how === 'leap') return wait(160); }
         return ok;
       };
       const pace = (to: Foot, speed: number) => Math.max(250, (Math.abs(to.x - at.current.x) / (speed * s)) * 1000);
-      const walk = (to: Foot) => go(to, ['walk', 'walk2'], 170, pace(to, 40));
-      const run = (to: Foot) => go(to, ['leap', 'crouch'], 120, pace(to, 170));
+      const walk = (to: Foot) => go(to, 'walk', pace(to, 40));
+      const run = (to: Foot) => go(to, 'run', pace(to, 170));
       const leap = async (to: Foot) => {
         setRight(to.x > at.current.x);
-        if (!(await play([['look', 450], ['crouch', 260], ['crouch2', 260], ['crouch', 200]]))) return false;
-        return go(to, ['leap'], 0, 380 + Math.hypot(to.x - at.current.x, to.y - at.current.y) * .55 / s, 14 * s);
+        if (!(await play([['look', 600], ['crouch', 720]]))) return false;
+        return go(to, 'leap', 380 + Math.hypot(to.x - at.current.x, to.y - at.current.y) * .55 / s, 14 * s);
       };
       /** Somewhere else on what he is standing on now. */
       const along = (): Foot => {
@@ -112,13 +113,13 @@ export const Cat = () => {
         if (at.current.on !== document.querySelector('.tv-tree') && !(await leap(c.low))) return false;
         return leap(c.high);
       };
-      const nap = async (ms: number) => { setProp('zzz'); const ok = await play([['sleep', ms]]); setProp(null); return ok && play([['yawn', 900], ['stretch', 1600]]); };
+      const nap = async (ms: number) => { setProp('zzz'); const ok = await play([['sleep', ms]]); setProp(null); return ok && play([['yawn', 1400], ['stretch', 3200]]); };
       const oblige = async (a: Ask) => {
         setProp(null);
         if (a === NAP) { if (!(await climbTree())) return false; talk(any(a.after)); return await play([['yawn', 1000], ['loaf2', 1200]]) && nap(90_000); }
         const c = corner(s);
         if (c && !(await leap(c.ground))) return false;
-        if (a.chase && !calm) { setProp(a.prop ?? null); for (let i = 0; i < a.chase; i++) if (!(await run(along())) || !(await play([['crouch', 200], ['crouch2', 200]]))) return false; }
+        if (a.chase && !calm) { setProp(a.prop ?? null); for (let i = 0; i < a.chase; i++) if (!(await run(along())) || !(await play([['crouch', 400]]))) return false; }
         setProp(a.prop ?? null);
         for (const step of calm ? stillScene(a) : scene(a)) {
           if (step[0] === 'wash' || (step[0] === 'happy' && !calm)) setProp(null); // the plate is cleared away
@@ -153,7 +154,7 @@ export const Cat = () => {
     /** Stops where he is and starts again, for a moment that cannot wait. */
     stir = () => {
       if (moving) { const m = new DOMMatrix(getComputedStyle(el).transform); going?.cancel(); put({ x: m.e, y: m.f, on: null }); moving = false; }
-      clearInterval(legs); setProp(null);
+      setProp(null);
       void live();
     };
     void live();
@@ -169,14 +170,14 @@ export const Cat = () => {
       put(to); setPose('leap');
       clearTimeout(timer);
       timer = window.setTimeout(() => void live(), calm ? 0 : 450);
-      turn++; clearInterval(legs); setProp(null);
+      turn++; setProp(null);
     }, 400);
-    return () => { turn++; stir = () => {}; clearTimeout(timer); clearTimeout(hush); clearInterval(legs); clearInterval(beat); };
+    return () => { turn++; stir = () => {}; clearTimeout(timer); clearTimeout(hush); clearInterval(beat); };
   }, [calm]);
   const toy = prop ? PROPS.indexOf(prop as (typeof PROPS)[number]) : -1;
   return <div ref={body} class={`creature tv-cat ${right ? 'right' : ''} ${at.current.x > innerWidth * .75 ? 'far' : ''}`} data-pose={pose} aria-hidden="true">
     {says && <div class="creature-says">{creatureName() && <b>{creatureName()}</b>}{says}</div>}
     {prop && <i class={toy < 0 ? `creature-${prop}` : `creature-prop ${prop}`} style={toy < 0 ? undefined : { backgroundImage: `url(${propSheet})`, backgroundPosition: `calc(${-frame * 16}px * var(--s)) calc(${-toy * 16}px * var(--s))` }}>{prop === 'zzz' && <><b>z</b><b>z</b><b>z</b></>}</i>}
-    <i class="creature-body" style={{ backgroundImage: `url(${sheetOf(setting('creatureCoat'))})`, backgroundPosition: `calc(${-POSES.indexOf(pose) * 48}px * var(--s)) calc(${-STAGES.indexOf('Cat') * 48}px * var(--s))` }} />
+    <Picture pose={pose} row={STAGES.indexOf('Cat')} still={calm} coat={setting('creatureCoat')} />
   </div>;
 };

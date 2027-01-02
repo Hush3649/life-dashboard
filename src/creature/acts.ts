@@ -1,10 +1,10 @@
 /** What the cat does with its time: short scenes made of poses. Creature.tsx plays them. */
-import type { Pose } from './state';
+import type { Doing } from './moves';
 
 /** `frame` picks the column of the prop's picture: full, half eaten, gone. */
-export type Step = [pose: Pose | Boxed, ms: number, frame?: number];
+export type Step = [pose: Doing | Boxed, ms: number, frame?: number];
 /** The same poses, seen from inside the box. */
-export type Boxed = `box:${Pose}`;
+export type Boxed = `box:${Doing}`;
 /** Rows of art/cat-props.png. */
 export const PROPS = ['biscuits', 'tuna', 'chicken', 'treat', 'yarn', 'mouse', 'feather'] as const;
 export type Prop = (typeof PROPS)[number] | 'moth' | 'laser' | 'zzz' | 'box';
@@ -19,21 +19,25 @@ export const hiding = (peeks = 1 + Math.floor(Math.random() * 3)): Step[] => [
   ...loop(3, ['box:walk', 160], ['box:walk2', 160]), ['box:sleep', 1500],
 ];
 
-const ACTS: Act[] = [
-  { id: 'watch', weight: 3, steps: () => [['idle', 1400], ['idle2', 1200], ['blink', 180], ['look', 1600], ['idle', 900], ['blink', 180], ['idle2', 1400]] },
-  { id: 'wash', weight: 3, steps: () => [...loop(7, ['wash', 320], ['wash2', 320]), ['idle', 700], ...loop(4, ['wash', 320], ['wash2', 320]), ['happy', 900]] },
-  { id: 'stretch', weight: 2, steps: () => [['yawn', 1100], ['stretch', 1900], ['idle', 800]] },
-  { id: 'loaf', weight: 2, steps: () => [...loop(3, ['loaf', 3200], ['loaf2', 260]), ['loaf2', 2400], ['loaf', 1500]] },
-  { id: 'nap', weight: 2, prop: 'zzz', steps: () => [['yawn', 1000], ['loaf2', 1200], ['sleep', 15000], ['yawn', 900], ['stretch', 1700]] },
-  { id: 'roll', weight: 2, steps: () => [['stretch', 700], ...loop(8, ['roll', 380], ['roll2', 380]), ['happy', 900]] },
-  { id: 'yarn', weight: 2, prop: 'yarn', steps: () => [['look', 900], ...loop(4, ['bat2', 380], ['bat', 620]), ['crouch', 500], ...loop(3, ['bat2', 380], ['bat', 620]), ['happy', 900]] },
+/** Each pose moves by itself (moves.ts), so an act only says what comes after what, and for how long. */
+export const ACTS: Act[] = [
+  { id: 'watch', weight: 3, steps: () => [['idle', 4200], ['look', 2250], ['idle2', 1200], ['idle', 2600]] },
+  { id: 'wash', weight: 3, steps: () => [['wash', 2400], ['wash2', 2300], ['wash', 1700], ['wash2', 1900], ['happy', 900]] },
+  { id: 'scratch', weight: 1, steps: () => [['idle', 600], ['scratch', 1700], ['idle', 300], ['scratch', 900], ['idle2', 900]] },
+  { id: 'stretch', weight: 2, steps: () => [['yawn', 1400], ['stretch', 3200], ['stand', 900]] },
+  { id: 'loaf', weight: 2, steps: () => [['loaf', 9000], ['loaf2', 2400], ['loaf', 3000]] },
+  { id: 'knead', weight: 2, steps: () => [['knead', 5300], ['loaf2', 3500], ['loaf', 2600]] },
+  { id: 'nap', weight: 2, prop: 'zzz', steps: () => [['yawn', 1400], ['knead', 2000], ['loaf2', 1400], ['sleep', 15000], ['yawn', 1400], ['stretch', 3200]] },
+  { id: 'flop', weight: 1, prop: 'zzz', steps: () => [['loaf2', 900], ['flop', 11000], ['roll', 1500], ['loaf', 1200], ['stretch', 3200]] },
+  { id: 'roll', weight: 2, steps: () => [['loaf', 500], ['roll', 4200], ['flop', 2600], ['happy', 900]] },
+  { id: 'yarn', weight: 2, prop: 'yarn', steps: () => [['look', 900], ['bat', 2000], ['crouch', 900], ['leap', 420], ['bat2', 1900], ['happy', 900]] },
   { id: 'box', weight: 2, prop: 'box', steps: () => hiding() },
-  { id: 'hunt', weight: 2, prop: 'moth', steps: () => [['look', 1000], ...loop(5, ['crouch', 260], ['crouch2', 260]), ['leap', 420], ['bat', 300], ['bat2', 300], ['look', 900], ...loop(3, ['crouch', 260], ['crouch2', 260]), ['leap', 420], ['idle', 900], ['wash', 400], ['wash2', 400]] },
+  { id: 'hunt', weight: 2, prop: 'moth', steps: () => [['look', 1600], ['crouch', 1500], ['leap', 420], ['bat', 900], ['look', 900], ['crouch', 1100], ['leap', 420], ['idle', 900], ['wash', 900]] },
 ];
 /** Things the person can ask for from its menu. `chase` is how many dashes come first. */
 export interface Ask { id: string; label: string; prop?: Prop; chase?: number; steps: Step[]; after: string[] }
-const meal = (bites: number): Step[] => [['look', 600, 0], ...loop(bites, ['eat', 260, 0], ['eat2', 260, 0]), ...loop(bites, ['eat', 260, 1], ['eat2', 260, 1]), ['idle', 700, 2]];
-const lick: Step[] = [...loop(3, ['wash', 300], ['wash2', 300]), ['happy', 1100]];
+const meal = (bites: number): Step[] => [['look', 600, 0], ['eat', 300 * bites, 0], ['eat2', 220 * bites, 0], ['eat', 300 * bites, 1], ['eat2', 220 * bites, 1], ['idle', 700, 2]];
+const lick: Step[] = [['wash', 1500], ['wash2', 1500], ['happy', 1100]];
 export const MEALS: Ask[] = [
   { id: 'biscuits', label: 'Biscuits', prop: 'biscuits', steps: meal(6), after: ['Crunchy. Thank you.', 'The good biscuits.'] },
   { id: 'tuna', label: 'Tuna', prop: 'tuna', steps: meal(7), after: ['Tuna is a love language.', 'I saved you the bones.'] },
@@ -42,12 +46,12 @@ export const MEALS: Ask[] = [
 ];
 export const GAMES: Ask[] = [
   { id: 'box', label: 'Hide in the box', prop: 'box', steps: hiding(3), after: ['You never saw me coming.', 'Best box in the house.'] },
-  { id: 'yarn', label: 'Ball of yarn', prop: 'yarn', steps: [['look', 600], ...loop(6, ['bat2', 300], ['bat', 420]), ['crouch', 300], ['crouch2', 300], ['leap', 420], ...loop(4, ['bat2', 300], ['bat', 420]), ['happy', 900]], after: ['I had it under control.', 'The yarn started it.'] },
-  { id: 'feather', label: 'Feather on a string', prop: 'feather', steps: [['look', 600], ...loop(3, ['bat', 340], ['bat2', 340], ['bat', 340], ['crouch', 260], ['crouch2', 260], ['leap', 420], ['look', 500]), ['happy', 900]], after: ['Nearly had it.', 'Again, again.'] },
-  { id: 'laser', label: 'Laser dot', prop: 'laser', chase: 4, steps: [...loop(3, ['crouch', 220], ['crouch2', 220]), ['leap', 420], ['bat2', 300], ['look', 900]], after: ['Where did it go?', 'I will catch it one day.'] },
-  { id: 'mouse', label: 'Toy mouse', prop: 'mouse', steps: [['look', 500], ...loop(4, ['crouch', 260], ['crouch2', 260]), ['leap', 420], ...loop(3, ['bat2', 280], ['bat', 380]), ...loop(5, ['roll', 300], ['roll2', 300]), ['happy', 900]], after: ['Caught it. You are welcome.', 'A fine hunt.'] },
+  { id: 'yarn', label: 'Ball of yarn', prop: 'yarn', steps: [['look', 600], ['bat', 2200], ['bat2', 1500], ['crouch', 800], ['leap', 420], ['bat', 1800], ['roll', 1500], ['happy', 900]], after: ['I had it under control.', 'The yarn started it.'] },
+  { id: 'feather', label: 'Feather on a string', prop: 'feather', steps: [['look', 600], ...loop(3, ['bat', 1000], ['crouch', 620], ['leap', 420], ['look', 500]), ['happy', 900]], after: ['Nearly had it.', 'Again, again.'] },
+  { id: 'laser', label: 'Laser dot', prop: 'laser', chase: 4, steps: [['crouch', 1300], ['leap', 420], ['bat2', 760], ['look', 900]], after: ['Where did it go?', 'I will catch it one day.'] },
+  { id: 'mouse', label: 'Toy mouse', prop: 'mouse', steps: [['look', 500], ['crouch', 1900], ['leap', 420], ['bat2', 1900], ['roll', 3000], ['happy', 900]], after: ['Caught it. You are welcome.', 'A fine hunt.'] },
 ];
-export const STROKE: Ask = { id: 'stroke', label: 'Stroke', steps: [['happy', 1600], ...loop(5, ['roll', 380], ['roll2', 380]), ['happy', 1200]], after: ['Purr.', 'A bit to the left. Perfect.'] };
+export const STROKE: Ask = { id: 'stroke', label: 'Stroke', steps: [['happy', 1600], ['knead', 2000], ['roll', 3200], ['flop', 1800], ['happy', 1200]], after: ['Purr.', 'A bit to the left. Perfect.'] };
 /** Everything that happens for an ask. A meal ends with a wash. */
 export const scene = (a: Ask): Step[] => (MEALS.includes(a) ? [...a.steps, ...lick] : a.steps);
 /** The same with movement turned down: one still picture, then thanks. */

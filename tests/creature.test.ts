@@ -2,6 +2,10 @@ import { expect, test } from 'vitest';
 // @ts-expect-error Node's types are not installed; the tests run in Node.
 import { existsSync, readFileSync } from 'node:fs';
 import { GAMES, MEALS, nextAct, scene } from '../src/creature/acts';
+import { BETWEEN, FRAMES, MOVES } from '../src/creature/moves';
+// @ts-expect-error A drawing script in plain JavaScript.
+import { MORE, POSES as DRAWN } from '../tools/cat/draw.mjs';
+import { ACTS } from '../src/creature/acts';
 import { appetite, cheerFor, COATS, leanOf, POSES, STAGES, stageFor } from '../src/creature/state';
 import { relativeIn } from '../src/core/dates';
 
@@ -24,8 +28,15 @@ test('every coat has a sheet with a cell for each pose and stage', () => {
     const file = new URL(`../src/art/cat/${c.id}.png`, import.meta.url);
     expect(existsSync(file)).toBe(true);
     const png = readFileSync(file);
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([POSES.length * 48, STAGES.length * 48]);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([FRAMES.length * 48, STAGES.length * 48]);
   }
+});
+test('every movement is made of drawings that exist, in the order they are drawn', () => {
+  expect(FRAMES).toEqual([...DRAWN, ...MORE]);
+  expect(DRAWN).toEqual([...POSES]);
+  for (const m of Object.values(MOVES)) for (const [f, ms] of m.show) { expect(FRAMES).toContain(f); expect(ms).toBeGreaterThan(0); }
+  for (const f of Object.values(BETWEEN).flat()) expect(FRAMES).toContain(f);
+  for (const a of [...ACTS, ...GAMES, ...MEALS]) for (const [p] of typeof a.steps === 'function' ? a.steps() : a.steps) expect(p.startsWith('box:') || p in MOVES).toBe(true);
 });
 test('it never does the same thing twice running', () => {
   for (let i = 0; i < 100; i++) {

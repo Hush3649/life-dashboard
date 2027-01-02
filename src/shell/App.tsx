@@ -16,7 +16,8 @@ import { ImportantLine, PostIts } from '../pins/Float';
 import { TaggedNotes } from '../pages/notes/TagUI';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
-import { NameDialog, Roaming } from '../creature/Creature';
+import { watchDesktop } from '../creature/desktop';
+import { InHand, NameDialog, Roaming } from '../creature/Creature';
 import { EditSidebar } from './EditSidebar';
 import { editingSidebar, pageBack } from './sections';
 import { isPageArchived } from '../core/settings';
@@ -35,6 +36,7 @@ export const App = () => {
   }, [page.id]);
   useEffect(() => { setMore(false); }, [route.value]);
   useEffect(() => { document.title = `${page.title} · Life`; }, [page.title]);
+  useEffect(watchDesktop, []);
   if (gate.value === 'sign-in') return <><SignIn /><Overlays /></>;
   const Page = page.component;
   return (
@@ -63,6 +65,7 @@ export const App = () => {
       {capturing.value !== null && <Capture />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      <InHand />
       <PostIts />
       <Sheets />
       {editingSidebar.value && <EditSidebar />}
