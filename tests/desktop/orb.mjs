@@ -38,6 +38,8 @@ const until = async (what, f, ms = 12000) => { for (const end = Date.now() + ms;
 const press = async ([x, y]) => { await do_('move', x, y); await wait(120); await do_('press'); await wait(60); await do_('release'); await wait(200); };
 const button = async name => press((await until(`button ${name}`, () => now()?.at[name] && now())).at[name]);
 const openPanel = async () => { const s = now(); if (s.open) return; await do_('move', ...s.orb); await wait(100); await do_('menu'); await until('the panel opens', () => now()?.open && Object.keys(now().at).length > 5); await wait(700); };
+// The bare desktop, in front: windows away, any message of the spare machine's own closed, and a click on the wallpaper
+const bare = async () => { await do_('bare'); await wait(700); await press([300, 640]); };
 const type = async t => { await do_('keys', t); await wait(300); };
 
 // The key is made the way the set-up makes it
@@ -49,9 +51,9 @@ let orb = start();
 const browser = await puppeteer.launch({ headless: false, executablePath: process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', defaultViewport: null, args: ['--no-first-run', '--window-position=40,40', '--window-size=700,520'] });
 try {
   const [page] = await browser.pages(); await page.setContent('<title>Home \u00b7 Life</title><body style="background:#223">The dashboard'); 
-  await do_('bare'); await wait(800);
+  await do_('bare'); await wait(600); await do_('keys', '{ENTER}'); await wait(400); await bare();
   await until('the orb is there', () => now() || (orb.exitCode !== null && Promise.reject(new Error('it stopped'))), 40000);
-  let s = await until('it has read the summary', () => /left for today/.test(now()?.sum) && now()); assert.equal(s.sum, '4 left for today'); assert.equal(s.above, true, 'in sight on the bare desktop');
+  let s = await until('it has read the summary', () => /left for today/.test(now()?.sum) && now()); assert.equal(s.sum, '4 left for today'); await until('in sight on the bare desktop', () => now().above === true);
   for (const l of ['night', 'dawn', 'day', 'dusk']) { writeFileSync(join(box, 'light.txt'), l); await wait(1600); await photo(`01-${l}`); }
   writeFileSync(join(box, 'light.txt'), 'night');
   // Dragged, and still there next time
@@ -77,7 +79,7 @@ try {
   // A click brings the dashboard that is already open to the front, and it goes beneath that
   const count = (await browser.pages()).length; await press(now().orb); await until('the dashboard is in front', async () => (await page.evaluate(() => document.visibilityState)) === 'visible', 8000); await wait(1500); await photo('12-beneath');
   assert.equal((await browser.pages()).length, count, 'no second tab'); assert.equal(now().above, false, 'beneath the window');
-  await do_('bare'); await until('in sight again on the desktop', () => now().above === true); await wait(600);
+  await bare(); await until('in sight again on the desktop', () => now().above === true); await wait(600);
   await openPanel(); await button('Options'); await button('Keep above my windows'); await type('{ESC}'); await press(now().orb); await wait(1800); assert.equal(now().above, true); await photo('13-above');
   assert.equal(problems(), '');
   // Disconnected on the dashboard: it takes itself off
