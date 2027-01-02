@@ -124,7 +124,7 @@ const Notes = ({ area, focus }: { area: string; focus: string | null }) => {
     <section class="goal-board">
       <div class="board-head"><h2>Notes</h2><button type="button" class="btn primary" onClick={() => setEditing('new')}><Icon of="plus" size={12} />Note</button></div>
       <ul class="area-notes">{list.map(n => (
-        <li key={n.id} onContextMenu={e => openMenu(e, menu(n), n.data.title || 'Note')}><button type="button" onClick={() => setEditing(n.id)}>
+        <li key={n.id} data-rec={n.id} onContextMenu={e => openMenu(e, menu(n), n.data.title || 'Note')}><button type="button" onClick={() => setEditing(n.id)}>
           <b>{n.data.pinned && <Icon of="starred" size={12} />}{n.data.title || 'Untitled'}</b><p>{n.data.text}</p><small>{fmtStamp(n.updatedAt)}</small>
         </button></li>
       ))}</ul>

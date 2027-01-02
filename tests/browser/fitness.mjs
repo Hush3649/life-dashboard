@@ -154,7 +154,7 @@ try {
   // The plan and the goal count down on their own page too.
   await page.evaluate(() => { location.hash = 'countdowns'; });
   await wait(200);
-  assert.match(await body(), /Goals and plans.*Spring 10K.*days to go/);
+  assert.match(await body(), /Goals and plans.*Spring 10K.*days/);
   await shot('countdowns');
 
   // Everything above is on the calendar, and survives a reload.

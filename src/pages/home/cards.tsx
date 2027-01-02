@@ -1,10 +1,10 @@
 /** What can be a card on the home page, and which ones are there now. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { allPages, getPage, GROUPS, groupName, titleOf, type CardView, type PageDef } from '../../core/registry';
+import { allPages, getPage, groupName, titleOf, type CardView, type PageDef } from '../../core/registry';
 import { byDay, datesBetween, type FeedItem } from '../../core/feed';
 import { addDays, relative, relativeIn, today } from '../../core/dates';
-import { currentLayout, setSetting, setting, type HomeSpot } from '../../core/settings';
+import { currentLayout, isPageArchived, setSetting, setting, type HomeSpot } from '../../core/settings';
 import { allRecords, revision } from '../../core/store';
 import { go, route } from '../../core/nav';
 import { photoOf } from '../../core/looks';
@@ -87,7 +87,7 @@ const plainInfo = (id: string): CardInfo | undefined => {
   const cut = id.indexOf(':'), type = id.slice(0, cut), key = id.slice(cut + 1);
   if (type === 'page') {
     const p = getPage(key);
-    if (!p || key === 'home') return undefined;
+    if (!p || key === 'home' || isPageArchived(key)) return undefined;
     const W = p.widget;
     // The plain card hides itself when the page's own card has something to show.
     const own = p.views ?? [], plainList = !own.some(v => v.id === 'list') && !!(p.dates || shownKinds(p).length);
@@ -95,7 +95,7 @@ const plainInfo = (id: string): CardInfo | undefined => {
       draw: (mine, view) => (plainList && view === 'list' ? <PageCard p={p} long /> : <>{W && <W />}{(mine || !W) && <PageCard p={p} />}</>) };
   }
   if (type === 'group') {
-    const g = GROUPS.find(x => x.id === key);
+    const g = currentLayout().find(x => x.id === key);
     return g && { id, title: `${groupName(g.id)} section`, icon: 'layout-grid', views: ways([LIST]), draw: () => <GroupCard id={g.id} name={groupName(g.id)} /> };
   }
   const own = type === 'own' && builtIn.find(c => c.id === key);

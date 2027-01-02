@@ -1,8 +1,11 @@
 /** Each setting is its own record, so changing the accent on one device never undoes a tab order set on another. */
 import { getRec, put, recordsOf } from './store';
-import { allPages, GROUPS } from './registry';
+import { computed } from '@preact/signals';
+import { allPages, connectSettings, everyPage, GROUPS } from './registry';
 
+/** One section of the sidebar. A tab is a page's id, or `rec:<record id>` for a shortcut to one thing. */
 export interface LayoutGroup { id: string; tabs: string[] }
+export interface Section { id: string; name: string }
 export interface Settings {
   mode: 'light' | 'dark' | 'system';
   accent: string;
@@ -17,6 +20,16 @@ export interface Settings {
   layout: LayoutGroup[];
   closedGroups: string[];
   sidebar: 'full' | 'slim';
+  /** How tall the sidebar's rows are. */
+  sidebarSize: 'small' | 'medium' | 'large';
+  /** In pixels, on a computer. */
+  sidebarWidth: number;
+  /** Sections made by hand, with the name each started with. */
+  sections: Section[];
+  /** Sections that came with the app and were taken away. */
+  sectionsOff: string[];
+  sectionsArchived: string[];
+  pagesArchived: string[];
   name: string;
   calendarHidden: string[];
   countdownView: 'grid' | 'list';
@@ -79,7 +92,7 @@ export interface HomeSpot {
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 14, reduceMotion: false, highContrast: false,
   startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
-  sidebar: 'full', name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
+  sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
   homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], linkNames: true,
@@ -93,20 +106,39 @@ export const setting = <K extends keyof Settings>(key: K): Settings[K] => {
 };
 export const setSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => { put(KIND, `setting:${key}`, { value }); };
 
-/** The saved tab order, with pages added since then put in their own group and removed ones left out. */
-export const normaliseLayout = (savedLayout: LayoutGroup[], pages: { id: string; group: string }[]): LayoutGroup[] => {
+export const isShortcut = (tab: string) => tab.startsWith('rec:');
+/**
+ * The saved order of sections and tabs, with pages and sections added since then put in their own place and removed ones left out.
+ * `own` are sections made by hand, `off` are built-in ones that were taken away. System is always there, and last.
+ */
+export const normaliseLayout = (savedLayout: LayoutGroup[], pages: { id: string; group: string }[], own: Section[] = [], off: string[] = []): LayoutGroup[] => {
+  const base = [...GROUPS.filter(g => g.id !== 'system' && !off.includes(g.id)).map(g => g.id as string), ...own.map(s => s.id)];
+  const order = [...new Set(savedLayout.map(s => s.id))].filter(id => base.includes(id));
+  base.forEach((id, i) => { if (!order.includes(id)) order.splice(i ? order.indexOf(base[i - 1]) + 1 : 0, 0, id); });
   const known = new Set(pages.map(p => p.id));
   const placed = new Set<string>();
-  const groups = GROUPS.map(g => ({
-    id: g.id as string,
-    tabs: (savedLayout.find(s => s.id === g.id)?.tabs ?? []).filter(t => known.has(t) && !placed.has(t) && placed.add(t)),
+  const groups = [...order, 'system'].map(id => ({
+    id,
+    tabs: (savedLayout.find(s => s.id === id)?.tabs ?? []).filter(t => (known.has(t) || isShortcut(t)) && !placed.has(t) && placed.add(t)),
   }));
-  for (const p of pages) if (!placed.has(p.id)) groups.find(g => g.id === p.group)!.tabs.push(p.id);
+  for (const p of pages) if (!placed.has(p.id)) (groups.find(g => g.id === p.group) ?? groups[0]).tabs.push(p.id);
   return groups;
 };
-export const currentLayout = () => normaliseLayout(setting('layout'), allPages());
+/** Everything, archived sections and pages included. Change the order with this one. */
+export const fullLayout = () => normaliseLayout(setting('layout'), everyPage(), setting('sections'), setting('sectionsOff'));
+/** These are needed to find the way back, so they can never be put away. */
+export const ALWAYS = ['home', 'preferences', 'archive', 'deleted'];
+const hiddenPages = computed(() => {
+  const away = setting('sectionsArchived');
+  return new Set([...setting('pagesArchived'), ...(away.length ? fullLayout().filter(g => away.includes(g.id)).flatMap(g => g.tabs) : [])].filter(t => !ALWAYS.includes(t)));
+});
+export const isPageArchived = (id: string) => hiddenPages.value.has(id);
+connectSettings({ sections: () => setting('sections'), hidden: isPageArchived });
+/** What is on show. */
+export const currentLayout = () => fullLayout().filter(g => !setting('sectionsArchived').includes(g.id)).map(g => ({ ...g, tabs: g.tabs.filter(t => !isPageArchived(t)) }));
+/** `index` is a place among all of the section's tabs, archived ones included. */
 export const moveTab = (id: string, group: string, index: number) => {
-  const next = currentLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== id) }));
+  const next = fullLayout().map(g => ({ ...g, tabs: g.tabs.filter(t => t !== id) }));
   next.find(g => g.id === group)?.tabs.splice(index, 0, id);
   setSetting('layout', next);
 };

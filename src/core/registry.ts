@@ -6,6 +6,7 @@
 import type { ComponentType } from 'preact';
 import type { Day } from './dates';
 import type { Rec } from './store';
+import { signal } from '@preact/signals';
 import { named } from './names';
 
 /** Something with a date. Shown on the calendar, and in the inbox when `remind` is set. */
@@ -56,6 +57,8 @@ export interface KindInfo {
   /** More text that search should match. */
   text?: (data: any) => string;
   hidden?: boolean;
+  /** Its rows can be archived. The usual kinds are listed in src/archive/menu.ts already. */
+  archive?: boolean;
 }
 /** Another way of showing a home page card. The card reads the chosen one with `useCardView()` from ui.tsx. */
 export interface CardView { id: string; label: string }
@@ -117,8 +120,13 @@ export const GROUPS = [
   { id: 'mind', name: 'Notes and ideas' },
   { id: 'system', name: 'System' },
 ] as const;
+/** Sections of the sidebar made by hand are kept in settings, with the name they started with. */
+let ownSections: () => { id: string; name: string }[] = () => [];
+/** Which pages are in the archive. settings.ts knows, and says so here. */
+let isHidden: (id: string) => boolean = () => false;
+export const connectSettings = (o: { sections: typeof ownSections; hidden: typeof isHidden }) => { ownSections = o.sections; isHidden = o.hidden; };
 export type GroupId = (typeof GROUPS)[number]['id'];
-const groupFirst = (id: string) => GROUPS.find(g => g.id === id)?.name ?? '';
+const groupFirst = (id: string) => GROUPS.find(g => g.id === id)?.name ?? ownSections().find(s => s.id === id)?.name ?? '';
 export const groupName = (id: string) => named(`group:${id}`) ?? groupFirst(id);
 
 /** What each page was called before anyone renamed it. */
@@ -126,6 +134,7 @@ const firsts = new Map<string, string>();
 /** The name a page or section came with. */
 export const firstName = (what: string) => firsts.get(what) ?? groupFirst(what.replace('group:', ''));
 const pages = new Map<string, PageDef>();
+const pageCount = signal(0);
 const kinds = new Map<string, KindInfo & { page: string }>();
 
 export const definePage = (p: PageDef) => p;
@@ -133,6 +142,7 @@ export const register = (p: PageDef) => {
   if (pages.has(p.id)) throw new Error(`Two pages are both called "${p.id}"`);
   const first = p.title;
   pages.set(p.id, p);
+  pageCount.value = pages.size;
   firsts.set(`page:${p.id}`, first);
   Object.defineProperty(p, 'title', { get: () => named(`page:${p.id}`) ?? first, enumerable: true });
   for (const [k, info] of Object.entries(p.kinds ?? {})) {
@@ -141,7 +151,10 @@ export const register = (p: PageDef) => {
     kinds.set(k, { ...info, page: p.id });
   }
 };
-export const allPages = () => [...pages.values()].sort((a, b) => (a.position ?? 50) - (b.position ?? 50) || firstName(`page:${a.id}`).localeCompare(firstName(`page:${b.id}`)));
+/** Every page there is, archived ones too. */
+export const everyPage = () => pageCount.value ? [...pages.values()].sort((a, b) => (a.position ?? 50) - (b.position ?? 50) || firstName(`page:${a.id}`).localeCompare(firstName(`page:${b.id}`))) : [];
+/** The pages in use. An archived page is left out, so its dates, reminders, questions and cards go quiet too. */
+export const allPages = () => everyPage().filter(p => !isHidden(p.id));
 export const getPage = (id: string) => pages.get(id);
 export const kindInfo = (kind: string) => kinds.get(kind);
 export const titleOf = (r: Rec) => kinds.get(r.kind)?.title(r.data)?.trim() || 'Untitled';

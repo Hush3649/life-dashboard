@@ -17,6 +17,10 @@ import { TaggedNotes } from '../pages/notes/TagUI';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
 import { NameDialog, Roaming } from '../creature/Creature';
+import { EditSidebar } from './EditSidebar';
+import { editingSidebar, pageBack } from './sections';
+import { isPageArchived } from '../core/settings';
+import '../archive/menu';
 import { Capture } from '../capture/Capture';
 import { asList, pageScale, PageSize } from '../pages/home/Sizes';
 import { capturing, openCapture } from '../capture/state';
@@ -29,6 +33,7 @@ export const App = () => {
   useEffect(() => {
     document.querySelector('main')?.scrollTo(0, 0);
   }, [page.id]);
+  useEffect(() => { setMore(false); }, [route.value]);
   useEffect(() => { document.title = `${page.title} · Life`; }, [page.title]);
   if (gate.value === 'sign-in') return <><SignIn /><Overlays /></>;
   const Page = page.component;
@@ -45,6 +50,7 @@ export const App = () => {
       </div>
       <main tabIndex={-1} data-scroll>
         {storageProblem.value && <p class="notice">{storageProblem.value}</p>}
+        {isPageArchived(page.id) && <p class="notice archived-note"><span>{page.title} is in the archive, so it is out of the sidebar and quiet.</span><button type="button" class="btn" onClick={() => pageBack(page.id)}>Bring it back</button></p>}
         {page.banner && <page.banner />}
         <ImportantLine page={page.id} />
         <PinStrip page={page.id} />
@@ -59,6 +65,7 @@ export const App = () => {
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
       <PostIts />
       <Sheets />
+      {editingSidebar.value && <EditSidebar />}
       {naming.value && <NameDialog />}
       <PageSize />
       <Menus />
