@@ -34,9 +34,20 @@ select pg_temp.want((select deleted_at from records where id = 'tx:1') = 5, 'wha
 
 insert into records values ('00000000-0000-0000-0000-00000000000a', 'sleep:1', 'fit-sleep', '{"source":"manual","quality":4,"minutes":null,"sets":[{"kg":null}]}', 1, 1, null, false, 0);
 select pg_temp.w('[{"id":"sleep:1","kind":"fit-sleep","data":{"source":"garmin","minutes":430}}]');
-select pg_temp.want(pg_temp.d('sleep:1') = '{"source":"manual","quality":4,"minutes":430,"sets":[{"kg":null}]}', 'my own sleep entry has its gap filled');
+select pg_temp.want(pg_temp.d('sleep:1') = '{"source":"garmin","quality":4,"minutes":430,"sets":[{"kg":null}]}', 'the watch fills in the hours beside how it felt');
 select pg_temp.w('[{"id":"sleep:1","kind":"fit-sleep","data":{"source":"garmin","minutes":400}}]');
-select pg_temp.want(pg_temp.d('sleep:1') ->> 'minutes' = '430', 'and is not overwritten');
+select pg_temp.want(pg_temp.d('sleep:1') ->> 'minutes' = '400', 'and keeps them right');
+update records set data = data || '{"source":"manual","minutes":450,"bed":"23:00","notes":"Mine"}' where id = 'sleep:1';
+select pg_temp.w('[{"id":"sleep:1","kind":"fit-sleep","data":{"source":"garmin","minutes":null}}]');
+select pg_temp.want(pg_temp.d('sleep:1') ->> 'minutes' = '450', 'a watch with no hours leaves typed ones');
+select pg_temp.w('[{"id":"sleep:1","kind":"fit-sleep","data":{"source":"garmin","minutes":410,"bed":"23:20"}}]');
+select pg_temp.want(pg_temp.d('sleep:1') @> '{"source":"garmin","minutes":410,"bed":"23:20","quality":4,"notes":"Mine"}', 'typed hours give way to the watch, and nothing else does');
+update records set data = data || '{"source":"manual","minutes":300,"fixed":true}' where id = 'sleep:1';
+select pg_temp.w('[{"id":"sleep:1","kind":"fit-sleep","data":{"source":"garmin","minutes":410}}]');
+select pg_temp.want(pg_temp.d('sleep:1') ->> 'minutes' = '300', 'hours corrected by hand stay');
+insert into records values ('00000000-0000-0000-0000-00000000000a', 'weight:1', 'fit-weight', '{"source":"manual","kg":80}', 1, 1, null, false, 0);
+select pg_temp.w('[{"id":"weight:1","kind":"fit-weight","data":{"source":"garmin","kg":90}}]');
+select pg_temp.want(pg_temp.d('weight:1') ->> 'kg' = '80', 'a typed weight is not overwritten');
 
 select pg_temp.w('[{"id":"g:1","kind":"google-event","data":{"title":"A"}}]');
 select pg_temp.w('[{"id":"g:1","gone":true},{"id":"never","gone":true}]');

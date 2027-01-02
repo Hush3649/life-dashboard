@@ -15,3 +15,4 @@
 .rc-steps li:not(:last-child) button::before { content: ''; position: absolute; left: 16px; top: 20px; bottom: -14px; width: 2px; background: var(--line); }
 .rc-steps .done b { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .rc-steps .done span { color: var(--muted); } .rc-steps li.done:not(:last-child) button::before { background: var(--accent); } .rc-cooked { margin-top: 14px; }
 @media (max-width: 860px) { .rc-cols { grid-template-columns: minmax(0, 1fr); } }
+.rc-bare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .rc-bare span { flex: 1 1 240px; }

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
+import { Offers } from '../../offers/Offers';
+import { renewalOffers } from '../../offers/data';
 import { useJump } from '../../core/focus';
 import { fmtFull, isDay, today, type Day } from '../../core/dates';
 import { files, readFile } from '../../core/files';
@@ -114,6 +116,8 @@ const Page = () => {
   const { flash } = useJump(id => (renewals.get(id) ? id : null));
   useEffect(sweepScans, []);
   const all = allRenewals(t);
+  // They stay for the whole visit, so adding the first does not take the others away.
+  const [empty] = useState(!all.length);
   const settle = (s: State) => {
     const before = s.r.data.settled;
     renewals.patch(s.r.id, { settled: s.inHand ? null : s.r.data.expires });
@@ -156,6 +160,12 @@ const Page = () => {
     <>
       <PageHead title="Renewals"><button type="button" class="btn primary" onClick={() => setEdit({ start: blankRenewal(missing[0] ?? 'other') })}><Icon of="plus" size={14} />New reminder</button></PageHead>
       {TITLES.map(([title, is]) => { const list = all.filter(is); return list.length > 0 && <section class="rn-group" key={title}><h2>{title}</h2><ul>{list.map(card)}</ul></section>; })}
+      {empty && <Offers title="Found in your subscriptions and bills" list={renewalOffers(t)} add={o => {
+        const start = { ...blankRenewal(o.data.sort), ...o.data };
+        if (!o.data.expires) return setEdit({ start });
+        const r = renewals.add(start);
+        toast(`${o.name} added`, { label: 'Undo', run: () => renewals.remove(r.id) });
+      }} />}
       {!all.length && <Empty title="Never miss a renewal"><p>Pick one and say when it runs out. You are reminded in good time.</p>{ideas(missing)}</Empty>}
       {all.length > 0 && missing.length > 0 && <section class="rn-more"><h3>Add another</h3>{ideas(missing)}</section>}
       {edit && <Editor key={edit.rec?.id ?? 'new'} rec={edit.rec} start={edit.start} close={() => setEdit(null)} />}

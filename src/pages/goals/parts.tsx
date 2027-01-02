@@ -11,22 +11,24 @@ import { liveArea, sortedAreas } from '../areas/data';
 import { TaggedNotes } from '../notes/TagUI';
 import { ClipChips, Clips } from '../../pins/Pins';
 import { HabitsFor } from '../habits/Ticks';
-import { addGoal, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Milestone, type Path } from './data';
+import { addGoal, filled, addPath, allStops, doneDay, GOAL_XP, goals, milestones, moveWithin, newStep, openGoals, part, pathOf, paths, pathsOf, placeOf, progress, setGoalDone, setMilestoneDone, settled, tasksAt, type Goal, type Measure, type Milestone, type Path } from './data';
 import { Route, TaskList, useCarry } from './route';
+import { MeasureField, MeasureLine } from './Measured';
+import { keepHabit, likely, ready as measureReady, startMeasure } from './measure';
 import './style.css';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /* ---------- Editors ---------- */
-export const GoalEditor = ({ rec, area, close }: { rec?: Rec<Goal>; area?: string; close: () => void }) => {
-  const [d, setD] = useState({ title: rec?.data.title ?? '', why: rec?.data.why ?? '', area: liveArea(rec?.data.area ?? null)?.id ?? area ?? null, start: rec?.data.start ?? today.peek(), target: rec?.data.target ?? null });
+export const GoalEditor = ({ rec, area, close, measure }: { rec?: Rec<Goal>; area?: string; close: () => void; /** One that was offered, ready to check. */ measure?: Measure | null }) => {
+  const [d, setD] = useState({ title: rec?.data.title ?? '', why: rec?.data.why ?? '', area: liveArea(rec?.data.area ?? null)?.id ?? area ?? null, start: rec?.data.start ?? today.peek(), target: rec?.data.target ?? null, measure: measure ?? rec?.data.measure });
   const set = (x: Partial<typeof d>) => setD({ ...d, ...x });
   const backwards = !!d.target && d.target < d.start;
   const save = (e: Event) => {
     e.preventDefault();
-    if (!d.title.trim() || backwards) return;
+    if (!d.title.trim() || backwards || !measureReady(d.measure)) return;
     if (rec) goals.patch(rec.id, { ...d, title: d.title.trim() });
-    else addGoal(d.title, d);
+    keepHabit(d.measure, rec?.id ?? addGoal(d.title, d).id);
     close();
   };
   return (
@@ -40,6 +42,7 @@ export const GoalEditor = ({ rec, area, close }: { rec?: Rec<Goal>; area?: strin
         </div>
         {backwards && <p class="error">The target date is before the start.</p>}
         {sortedAreas().length > 0 && <Field label="Area of life"><select value={d.area ?? ''} onChange={e => set({ area: e.currentTarget.value || null })}><option value="">None</option>{sortedAreas().map(a => <option key={a.id} value={a.id}>{a.data.name}</option>)}</select></Field>}
+        <MeasureField value={d.measure} set={measure => set({ measure })} />
         <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>
       </form>
     </Dialog>
@@ -53,9 +56,10 @@ const MilestoneEditor = ({ rec, close }: { rec: Rec<Milestone>; close: () => voi
   const withStep = () => (step.trim() ? [...d.steps, newStep(step)] : d.steps);
   const save = (e: Event) => {
     e.preventDefault();
-    if (!d.title.trim()) return;
+    if (!d.title.trim() || !measureReady(d.measure)) return;
     const steps = withStep().filter(s => s.text.trim());
-    milestones.patch(rec.id, { title: d.title.trim(), due: d.due, notes: d.notes, steps });
+    milestones.patch(rec.id, { title: d.title.trim(), due: d.due, notes: d.notes, steps, ...(d.measure === undefined ? {} : { measure: d.measure }) });
+    keepHabit(d.measure, rec.data.goal);
     const changed = JSON.stringify(steps) !== JSON.stringify(rec.data.steps);
     if (changed && steps.length) setMilestoneDone(rec.id, settled(milestones.get(rec.id)!));
     close();
@@ -65,6 +69,7 @@ const MilestoneEditor = ({ rec, close }: { rec: Rec<Milestone>; close: () => voi
       <form onSubmit={save}>
         <Field label="Milestone"><input required value={d.title} onInput={e => set({ title: e.currentTarget.value })} /></Field>
         <Field label="Due (optional)"><input type="date" value={d.due ?? ''} onInput={e => set({ due: e.currentTarget.value || null })} /></Field>
+        <MeasureField value={d.measure} set={measure => set({ measure })} />
         <fieldset><legend>Steps</legend>
           {d.steps.map(s => {
             const edit = (x: Partial<typeof s>) => set({ steps: d.steps.map(o => (o.id === s.id ? { ...o, ...x } : o)) });
@@ -129,10 +134,11 @@ const Paths = ({ g, show, edit }: { g: Rec<Goal>; show?: readonly string[]; edit
   );
 };
 
-const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show }: { show?: readonly string[]; g: Rec<Goal>; open: boolean; flip: () => void; edit: () => void; editStop: (id: string) => void; sortable: boolean; flash: boolean; inArea: boolean }) => {
+const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show, offer }: { offer: (m: Measure | null) => void; show?: readonly string[]; g: Rec<Goal>; open: boolean; flip: () => void; edit: () => void; editStop: (id: string) => void; sortable: boolean; flash: boolean; inArea: boolean }) => {
   const d = g.data, t = today.value, path = pathOf(g.id), at = progress(g), stops = allStops(g.id);
   const area = liveArea(d.area);
-  const ready = !d.done && path.length > 0 && path.every(m => m.data.done);
+  const real = filled(d.measure), guess = likely(g);
+  const ready = !d.done && (real === null ? path.length > 0 : real >= 1) && path.every(m => m.data.done);
   const items: MenuItem[] = [
     { label: 'Edit', run: edit },
     { label: d.done ? 'Mark not done' : 'Mark done', run: () => setGoalDone(g.id, !d.done) },
@@ -158,11 +164,13 @@ const GoalCard = ({ g, open, flip, edit, editStop, sortable, flash, inArea, show
       </div>
       {!d.done && <HabitsFor id={g.id} />}
       <div class="goal-track">
-        {path.length > 0 && <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m)) }} /></i>)}</div>}
+        {real !== null ? <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}><i><b style={{ width: pct(at) }} /></i></div> : path.length > 0 && <div class="goal-parts" role="img" aria-label={`${pct(at)} of the way`}>{path.map(m => <i key={m.id}><b style={{ width: pct(d.done ? 1 : part(m)) }} /></i>)}</div>}
         <button type="button" class="path-flip" aria-expanded={open} onClick={flip}><span>{stops.length ? `${stops.filter(m => m.data.done).length} of ${stops.length} ${stops.length === 1 ? 'milestone' : 'milestones'}, ${pct(at)}` : at ? pct(at) : 'Plan the path'}</span><Icon of={open ? 'down' : 'right'} size={12} /></button>
       </div>
+      {!d.done && <MeasureLine m={d.measure} />}
+      {guess && <p class="measured offer"><span>Fill this from {guess.name}?</span><button type="button" class="btn" onClick={() => offer(startMeasure(guess.key))}>Yes</button><button type="button" class="btn" onClick={() => goals.patch(g.id, { measure: null })}>No</button></p>}
       {open && <Paths g={g} show={show} edit={editStop} />}
-      {ready && <p class="ready"><span>Every milestone is done.</span><button type="button" class="btn primary" onClick={() => setGoalDone(g.id, true)}>Finish this goal, +{GOAL_XP} XP</button></p>}
+      {ready && <p class="ready"><span>{path.length ? 'Every milestone is done.' : 'You have got there.'}</span><button type="button" class="btn primary" onClick={() => setGoalDone(g.id, true)}>Finish this goal, +{GOAL_XP} XP</button></p>}
     </li>
   );
 };
@@ -221,6 +229,7 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [stop, setStop] = useState<string | null>(null);
+  const [offered, setOffered] = useState<Measure | null>(null);
   const [flash, setFlash] = useState('');
   const [shown, setShown] = useState<readonly string[]>();
   const mine = (g: Rec<Goal>) => !area || g.data.area === area;
@@ -239,7 +248,7 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
   useEffect(() => { if (focus) show(focus); }, [focus]);
   const ref = useSortable((id, _l, i) => moveWithin(openGoals(), openGoals().filter(mine), id, i));
   const flip = (id: string) => setOpened(o => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
-  const card = (g: Rec<Goal>) => <GoalCard key={g.id} g={g} open={opened.has(g.id)} flip={() => flip(g.id)} edit={() => setEditing(g.id)} editStop={setStop} sortable={!g.data.done && open.length > 1} flash={flash === g.id} inArea={!!area} show={shown} />;
+  const card = (g: Rec<Goal>) => <GoalCard key={g.id} g={g} open={opened.has(g.id)} flip={() => flip(g.id)} edit={() => { setOffered(null); setEditing(g.id); }} offer={m => { if (!measureReady(m)) { setOffered(m); setEditing(g.id); } else goals.patch(g.id, { measure: m }); }} editStop={setStop} sortable={!g.data.done && open.length > 1} flash={flash === g.id} inArea={!!area} show={shown} />;
   const editRec = editing && editing !== 'new' ? goals.get(editing) : undefined;
   const stopRec = stop ? milestones.get(stop) : undefined;
   return (
@@ -255,7 +264,7 @@ export const GoalBoard = ({ area, focus, heading }: { area?: string; focus?: str
       <ul class="goals" ref={ref} data-sort-list="goals" hidden={view !== 'path'}>{open.map(card)}</ul>
       {view === 'path' && !open.length && <Empty title={done.length ? 'Every goal is finished' : 'No big goals yet'}><p>Pick something you want, then break the way there into milestones.</p></Empty>}
       {view === 'path' && done.length > 0 && <details class="done-list" open={done.some(g => g.id === flash) || undefined}><summary>Finished ({done.length})</summary><ul class="goals">{done.map(card)}</ul></details>}
-      {(editing === 'new' || editRec) && <GoalEditor key={editing} rec={editRec} area={area} close={() => setEditing(null)} />}
+      {(editing === 'new' || editRec) && <GoalEditor key={editing} rec={editRec} area={area} measure={offered} close={() => { setEditing(null); setOffered(null); }} />}
       {stopRec && <MilestoneEditor key={stopRec.id} rec={stopRec} close={() => setStop(null)} />}
     </section>
   );

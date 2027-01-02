@@ -440,7 +440,8 @@ const checkins = (): CheckIn[] => {
   const ask = liveSessions().filter(s => !s.data.skipped && !sessionDone(s) && (s.data.day === yesterday || (s.data.day === t && hour >= 18))).sort((a, b) => a.data.day.localeCompare(b.data.day))[0];
   return [
     ...(night?.quality ? [] : [{ id: 'sleep', question: 'How did you sleep?', weight: 30, input: { type: 'rating' as const, low: 'Awful', high: 'Great' }, save: (a: string | number) => logSleep(t, { quality: +a }) }]),
-    ...(night?.minutes ? [] : [{ id: 'sleep-hours', question: 'How many hours did you sleep?', weight: 8, input: { type: 'number' as const, unit: 'hours', placeholder: '7.5' }, save: (a: string | number) => logSleep(t, { minutes: Math.round(+a * 60) }) }]),
+    // A linked watch gets the morning to send them first.
+    ...(night?.minutes || (linkOn('garmin') && hour < 12) ? [] : [{ id: 'sleep-hours', question: 'How many hours did you sleep?', weight: 8, input: { type: 'number' as const, unit: 'hours', placeholder: '7.5' }, save: (a: string | number) => logSleep(t, { minutes: Math.round(+a * 60) }) }]),
     ...(ask ? [{
       id: `session:${ask.id}`, question: `Did you do ${ask.data.title} ${ask.data.day === t ? 'today' : 'yesterday'}?`, weight: 25,
       input: { type: 'choice' as const, options: [{ label: 'Yes', value: 'yes' }, { label: ask.data.day === t ? 'Move to tomorrow' : 'Move to today', value: 'move' }, { label: 'Skip it', value: 'skip' }] },
