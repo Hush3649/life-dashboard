@@ -4,7 +4,14 @@ import { byOrder, nextOrder, type Ordered } from '../../core/order';
 import { addFile } from '../../core/files';
 import { emit } from '../../core/bus';
 
-export interface Area extends Ordered { name: string; icon: string; vision: string }
+export interface Area extends Ordered {
+  name: string;
+  /** Also decides its building on the island. */
+  icon: string;
+  vision: string;
+  /** Pages chosen to belong to it. Left out, its icon suggests them: see due.ts. */
+  pages?: string[];
+}
 export interface AreaNote { area: string; title: string; text: string; pinned: boolean }
 /** Its id is `area-file:<file id>`, so the file can still be found once this record has been emptied. */
 export interface AreaFile { area: string; file: string; name: string; type: string; size: number }

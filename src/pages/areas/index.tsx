@@ -20,25 +20,14 @@ import { ClipChips } from '../../pins/Pins';
 import { HabitsFor } from '../habits/Ticks';
 import { openSheet } from '../../pins/data';
 import { addArea, areaFiles, areaNotes, areas, areaToAsk, attach, fmtSize, liveArea, pulses, pulsesOf, rate, sortedAreas, sweepAreas, type Area, type AreaFile, type AreaNote } from './data';
-import { AREA_ICONS, areaIcon, STARTERS } from './icons';
+import { areaIcon, STARTERS } from './icons';
+import { AreaEditor } from './Editor';
+import { isPressing, openArea, statusOf, waitingIn } from './due';
+import { PageLinks } from './Panel';
 import './style.css';
 
 const icon = 'compass';
 
-const AreaEditor = ({ rec, close }: { rec?: Rec<Area>; close: () => void }) => {
-  const [d, setD] = useState({ name: rec?.data.name ?? '', icon: rec?.data.icon ?? 'star', vision: rec?.data.vision ?? '' });
-  const set = (x: Partial<typeof d>) => setD({ ...d, ...x });
-  return (
-    <Dialog title={rec ? 'Edit area' : 'New area'} onClose={close}>
-      <form onSubmit={e => { e.preventDefault(); if (!d.name.trim()) return; if (rec) areas.patch(rec.id, { ...d, name: d.name.trim() }); else addArea(d.name, d.icon, d.vision); close(); }}>
-        <Field label="Name"><input autofocus required placeholder="Career, education, anything" value={d.name} onInput={e => set({ name: e.currentTarget.value })} /></Field>
-        <fieldset><legend>Icon</legend><div class="icon-pick">{Object.entries(AREA_ICONS).map(([id, i]) => <button type="button" key={id} aria-label={i.label} title={i.label} aria-pressed={d.icon === id} onClick={() => set({ icon: id })}><Icon of={i.art} size={24} /></button>)}</div></fieldset>
-        <Field label="What does good look like? (optional)"><textarea rows={3} value={d.vision} onInput={e => set({ vision: e.currentTarget.value })} /></Field>
-        <footer><button type="button" class="btn" onClick={close}>Cancel</button><button class="btn primary">Save</button></footer>
-      </form>
-    </Dialog>
-  );
-};
 const removeArea = async (a: Rec<Area>) => {
   if (!(await confirmBox({ title: `Delete ${a.data.name}?`, body: 'Its notes and files go with it, and come back if you restore it within 30 days. Its goals stay on the goals page.', yes: 'Delete area', danger: true }))) return false;
   areas.remove(a.id);
@@ -219,6 +208,7 @@ const AreaView = ({ a, start, back }: { a: Rec<Area>; start: { tab: Tab; id: str
         <div class="actions"><button type="button" class="btn" onClick={() => setEditing(true)}>Edit</button><button type="button" class="icon-btn" aria-label={`More for ${a.data.name}`} onClick={e => openMenu(e, [{ label: 'Delete area', danger: true, run: () => void removeArea(a).then(gone => { if (gone) back(); }) }], a.data.name)}><Icon of="dots" size={16} /></button></div>
       </header>
       {a.data.vision && <p class="vision">{a.data.vision}</p>}
+      <div class="area-belongs"><button type="button" class={`btn ${isPressing(waitingIn(a.id)) ? 'pressing' : ''}`} onClick={() => { openArea.value = a.id; }}>{statusOf(waitingIn(a.id))}</button><PageLinks id={a.id} /></div>
       <HabitsFor id={a.id} />
       <div class="area-stats">
         <div class="card"><h2>How does it feel now?</h2><Rating a={a} />{pulsesOf(a.id).length > 0 && <button type="button" class="link" onClick={() => setRatings(true)}>Earlier ratings</button>}</div>
@@ -248,6 +238,7 @@ const AreaCard = ({ a, i, n, open }: { a: Rec<Area>; i: number; n: number; open:
   return (
     <li class="area" data-rec={a.id} onContextMenu={menu}>
       <div class="area-head"><button type="button" class="area-name" onClick={open}><Icon of={areaIcon(a.data.icon)} size={24} /><span>{a.data.name}</span></button><button type="button" class="icon-btn" aria-label={`More for ${a.data.name}`} onClick={menu}><Icon of="dots" size={16} /></button></div>
+      <div class="area-belongs"><button type="button" class={`btn ${isPressing(waitingIn(a.id)) ? 'pressing' : ''}`} onClick={() => { openArea.value = a.id; }}>{statusOf(waitingIn(a.id))}</button><PageLinks id={a.id} bare /></div>
       <Rating a={a} />
       <ul class="area-goals">{live.slice(0, 3).map(g => <li key={g.id}><span>{g.data.title}{g.data.target && <small><DaysLeft to={g.data.target} small /></small>}</span><div class="goal-parts" role="img" aria-label={`${Math.round(progress(g) * 100)}% of the way`}><i><b style={{ width: `${progress(g) * 100}%` }} /></i></div></li>)}</ul>
       <p class="area-foot"><small>{next ? <>Next: {next.data.title}, <span class={next.data.due! < t ? 'late' : ''}>{when(next.data.due!, t)}</span></> : live.length ? `${live.length} open ${live.length === 1 ? 'goal' : 'goals'}` : mine.length ? 'Every goal finished' : 'No goals yet'}</small></p>

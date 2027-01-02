@@ -14,6 +14,7 @@ import { SignIn } from './SignIn';
 import { PinStrip } from '../pins/Pins';
 import { ImportantLine, PostIts } from '../pins/Float';
 import { TaggedNotes } from '../pages/notes/TagUI';
+import { AreaLine, AreaPanel } from '../pages/areas/Panel';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
 import { watchDesktop } from '../creature/desktop';
@@ -56,6 +57,7 @@ export const App = () => {
         {page.banner && <page.banner />}
         <ImportantLine page={page.id} />
         <PinStrip page={page.id} />
+        <AreaLine page={page.id} />
         <div class={`page ${asList(page.id) ? 'as-list' : ''}`} style={pageScale(page.id) === 1 ? undefined : { '--page-scale': pageScale(page.id) }} key={page.id}><Page /></div>
         {page.id !== 'home' && page.id !== 'notes' && <div class="page-notes"><TaggedNotes key={page.id} id={`page:${page.id}`} heading={`Notes about ${page.title}`} quiet /></div>}
       </main>
@@ -67,6 +69,7 @@ export const App = () => {
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
       <InHand />
       <PostIts />
+      <AreaPanel />
       <Sheets />
       {editingSidebar.value && <EditSidebar />}
       {naming.value && <NameDialog />}
