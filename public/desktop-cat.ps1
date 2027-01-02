@@ -61,7 +61,7 @@ interface IIcons {
   void Items(uint flags, ref Guid id, out IntPtr items); void GetSelectionMarkedItem(out int i); void GetFocusedItem(out int i);
   [PreserveSig] int GetItemPosition(IntPtr id, out Pt at); [PreserveSig] int GetSpacing(ref Pt size); void GetDefaultSpacing(out Pt size);
   [PreserveSig] int GetAutoArrange(); void SelectItem(int i, uint flags);
-  [PreserveSig] int SelectAndPositionItems(uint count, IntPtr[] ids, Pt[] at, uint flags);
+  [PreserveSig] int SelectAndPositionItems(uint count, [In, MarshalAs(UnmanagedType.LPArray)] IntPtr[] ids, [In, MarshalAs(UnmanagedType.LPArray)] Pt[] at, uint flags);
   void B1(); void B2(); void B3(); void B4(); void B5(); void B6(); void B7(); void B8(); void B9(); void B10(); void B11(); void B12(); void B13(); void B14(); void B15(); void B16(); void B17(); void B18(); void B19();
   [PreserveSig] int GetViewModeAndIconSize(out int mode, out int size);
 }
