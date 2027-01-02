@@ -33,7 +33,9 @@ try {
   await page.goto(root);
   await page.waitForSelector('.hello');
   await page.keyboard.down('Alt'); await page.keyboard.press('KeyN'); await page.keyboard.up('Alt');
-  await page.waitForSelector('.capture');
+  // The box takes the cursor a moment after it opens, sooner than a person can type but not than this can.
+  const ready = () => page.waitForFunction(() => document.activeElement?.matches('.capture textarea'));
+  await ready();
   assert(await page.$eval('.capture-places button:nth-child(3)', b => b.disabled), 'a bookmark needs a link');
   await page.keyboard.type('Ring the garage tomorrow');
   assert.equal(await chosen(), 'Task');
@@ -46,7 +48,21 @@ try {
   await wait(100);
   assert.deepEqual(await texts('.todo-text'), ['Ring the garage']);
 
-  await click('Quick capture');
+  // A reminder and an event take their day and time from the words.
+  await click('Quick capture'); await ready();
+  await page.keyboard.type('Dentist at 3pm on Friday');
+  assert.equal(await chosen(), 'Event');
+  assert.equal(await page.$eval('.capture input[type=time]', e => e.value), '15:00');
+  await shot('capture-event');
+  await page.keyboard.press('Enter'); await wait(100);
+  await click('Quick capture'); await ready();
+  await page.keyboard.type('Remind me to ring mum tomorrow at 10am');
+  assert.equal(await chosen(), 'Reminder');
+  await page.keyboard.press('Enter'); await wait(100);
+  await tab('todo'); await click('Everything');
+  assert((await texts('.todo.other')).some(t => t.startsWith('ring mumTomorrow at 10:00')), 'the reminder is kept');
+
+  await click('Quick capture'); await ready();
   await page.keyboard.type('Desk lamp £45');
   assert.equal(await chosen(), 'Wishlist');
   await click('Note');

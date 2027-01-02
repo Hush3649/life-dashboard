@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
@@ -10,6 +11,10 @@ import { attempt, confirmBox, Dialog, Empty, Field, openMenu, PageHead, toast, t
 import { ClipChips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
 import { PlaceTag } from '../goals/places';
+import { liveArea, sortedAreas } from '../areas/data';
+import { areaAt, isPressing, openArea, statusOf, waitingIn } from '../areas/due';
+import { areaIcon } from '../areas/icons';
+import { elsewhere, type Elsewhere } from './everything';
 import { TaskEditor } from './Editor';
 import { TasksCard } from '../../today/TasksCard';
 import { dropTop, MOST, pickTop, topFor, typeTop } from '../../today/data';
@@ -34,6 +39,11 @@ const ListEditor = ({ rec, close, made }: { rec?: Rec<TodoList>; close: () => vo
 
 const copyText = (text: string) => void attempt(async () => { await navigator.clipboard.writeText(text); toast('Copied'); });
 const removeTodo = (r: Rec<Todo>) => { todos.remove(r.id); toastDeleted('Task', r.id); };
+const putIn = (r: Rec<Todo>, at: string | null) => {
+  const was = r.data.at ?? null;
+  todos.patch(r.id, { at });
+  toast(at ? `Given to ${liveArea(at)?.data.name}` : 'Taken out of its area', { label: 'Undo', run: () => todos.patch(r.id, { at: was }) });
+};
 const rowMenu = (r: Rec<Todo>, edit: () => void): MenuItem[] => {
   const all = openTodos();
   const to = (i: number) => patchMany(reorder(all, r.id, i));
@@ -49,12 +59,13 @@ const rowMenu = (r: Rec<Todo>, edit: () => void): MenuItem[] => {
       ],
     },
     ...(r.data.done ? [] : [r.data.top === today.value ? { label: "Take off today's three", run: () => dropTop(r.id) } : { label: "Add to today's three", off: topFor(today.value).length >= MOST, run: () => { pickTop(r.id, today.value); } }]),
+    ...(sortedAreas().length ? [{ label: 'Give to an area', children: [...sortedAreas().map(a => ({ label: a.data.name, icon: areaIcon(a.data.icon), off: r.data.at === a.id, run: () => putIn(r, a.id) })), ...(r.data.at ? [{ label: 'No area', line: true, run: () => putIn(r, null) }] : [])] }] : []),
     { label: 'Put on a goal or area', run: () => openSheet({ do: 'move', id: r.id }) },
     { label: 'Delete', danger: true, run: () => removeTodo(r) },
   ];
 };
 
-const Row = ({ r, sortable, edit, flash }: { r: Rec<Todo>; sortable: boolean; edit: () => void; flash: boolean }) => {
+const Row = ({ r, sortable, edit, flash, under }: { /** The area whose heading it is under, which then goes without saying. */ under?: string; r: Rec<Todo>; sortable: boolean; edit: () => void; flash: boolean }) => {
   const d = r.data;
   const t = today.value;
   const left = d.subtasks.filter(s => !s.done).length;
@@ -67,7 +78,7 @@ const Row = ({ r, sortable, edit, flash }: { r: Rec<Todo>; sortable: boolean; ed
         <div class="meta">
             {d.due && <span class={!d.done && d.due < t ? 'late' : d.due === t ? 'now' : ''}>{relative(d.due, t)}</span>}
             {d.subtasks.length > 0 && <span>{d.subtasks.length - left} of {d.subtasks.length} steps</span>}
-            <PlaceTag id={d.at} />
+            {d.at !== under && <PlaceTag id={d.at} />}
             {d.notes && <span class="clip">{d.notes}</span>}
             <ClipChips id={r.id} />
         </div>
@@ -79,12 +90,25 @@ const Row = ({ r, sortable, edit, flash }: { r: Rec<Todo>; sortable: boolean; ed
   );
 };
 
-type Sort = 'mine' | 'due' | 'stuck';
+/** Something kept on another page, shown as a row of its own. */
+const Other = ({ x }: { x: Elsewhere }) => {
+  const t = today.value;
+  return (
+    <li class="todo other" data-rec={x.id}>
+      <input type="checkbox" class="tick" aria-label={`Done: ${x.text}`} checked={false} onChange={e => { e.currentTarget.checked = false; x.tick(); }} />
+      <div class="todo-main"><button type="button" class="todo-text" onClick={x.open}>{x.text}</button>
+        <div class="meta">{x.day && <span class={x.day < t ? 'late' : x.day === t ? 'now' : ''}>{relative(x.day, t)}{x.time && ` at ${x.time}`}</span>}<span class="other-from">{x.from}</span></div></div>
+    </li>
+  );
+};
+
+type Sort = 'area' | 'mine' | 'due' | 'stuck';
 const Page = () => {
   const [view, setView] = useState<string>('all');
-  const [sort, setSort] = useState<Sort>('mine');
+  const [sort, setSort] = useState<Sort>('area');
   const [text, setText] = useState('');
   const [due, setDue] = useState('');
+  const [area, setArea] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [listEdit, setListEdit] = useState<Rec<TodoList> | 'new' | null>(null);
   const [flash, setFlash] = useState('');
@@ -92,13 +116,13 @@ const Page = () => {
   const shownLists = [...lists.all].sort(byOrder);
   const known = new Set(shownLists.map(l => l.id));
   const listOf = (r: Rec<Todo>) => (r.data.list && known.has(r.data.list) ? r.data.list : null);
-  const inView = (r: Rec<Todo>) => view === 'all' || (view === 'starred' ? r.data.starred : view === 'main' ? listOf(r) === null : listOf(r) === view);
+  const inView = (r: Rec<Todo>) => view === 'all' || view === 'everything' || (view === 'starred' ? r.data.starred : view === 'main' ? listOf(r) === null : listOf(r) === view);
   const open = openTodos().filter(inView);
-  const shown = sort === 'mine' ? open : [...open].sort(sort === 'due' ? (a, b) => (a.data.due ?? '9').localeCompare(b.data.due ?? '9') : (a, b) => a.data.movedAt - b.data.movedAt);
+  const shown = sort === 'mine' || sort === 'area' ? open : [...open].sort(sort === 'due' ? (a, b) => (a.data.due ?? '9').localeCompare(b.data.due ?? '9') : (a, b) => a.data.movedAt - b.data.movedAt);
   const done = todos.all.filter(r => r.data.done && inView(r)).sort((a, b) => (b.data.doneAt ?? 0) - (a.data.doneAt ?? 0));
   const stuck = mostStuck(open, t);
 
-  useEffect(() => { if (view !== 'all' && view !== 'starred' && view !== 'main' && !known.has(view)) setView('all'); });
+  useEffect(() => { if (view !== 'all' && view !== 'everything' && view !== 'starred' && view !== 'main' && !known.has(view)) setView('all'); });
   const focus = route.value.focus;
   const jump = (id: string) => {
     setFlash(id);
@@ -113,9 +137,16 @@ const Page = () => {
     jump(focus);
   }, [focus]);
 
-  const ref = useSortable((id, _l, i) => {
+  const all = sortedAreas(), grouped = sort === 'area' && all.length > 0;
+  const others = view === 'everything' ? elsewhere() : [];
+  const groups: { id: string; tasks: Rec<Todo>[]; others: Elsewhere[] }[] = !grouped ? [] : [...all.map(a => a.id), ''].map(id => ({ id, tasks: open.filter(r => (areaAt(r.data.at) ?? '') === id), others: others.filter(x => (x.area ?? '') === id) }));
+  const place = all.some(a => a.id === area) ? area : '';
+
+  const ref = useSortable((id, l, i) => {
+    const to = l === 'todo' ? null : l.slice(5), moved = todos.get(id);
+    if (to !== null && moved && (areaAt(moved.data.at) ?? '') !== to) putIn(moved, to || null);
     // Positions are worked out in the full list, so tasks hidden by the filter stay where they are.
-    const all = openTodos(), rest = openTodos().filter(inView).filter(r => r.id !== id);
+    const all = openTodos(), rest = all.filter(inView).filter(r => r.id !== id && (to === null || (areaAt(r.data.at) ?? '') === to));
     const next = rest[i], prev = rest[i - 1];
     const others = all.filter(r => r.id !== id);
     patchMany(reorder(all, id, next ? others.indexOf(next) : prev ? others.indexOf(prev) + 1 : 0));
@@ -123,7 +154,7 @@ const Page = () => {
   const add = (e: Event) => {
     e.preventDefault();
     if (!text.trim()) return;
-    addTodo(text, { due: due || null, list: known.has(view) ? view : null, starred: view === 'starred' });
+    addTodo(text, { due: due || null, list: known.has(view) ? view : null, starred: view === 'starred', at: place || null });
     setText('');
     setDue('');
   };
@@ -131,7 +162,7 @@ const Page = () => {
     const before = open.map(r => ({ id: r.id, data: { order: r.data.order } }));
     const slots = before.map(b => b.data.order);
     patchMany(shuffled(open).map((r, i) => ({ id: r.id, data: { order: slots[i] } })));
-    setSort('mine');
+    if (!grouped) setSort('mine');
     toast('Shuffled', { label: 'Undo', run: () => patchMany(before) });
   };
   const exportAs = (kind: 'csv' | 'txt') => attempt(async () => {
@@ -165,22 +196,39 @@ const Page = () => {
       <form class="add-bar" onSubmit={add}>
         <input aria-label="New task" placeholder="What needs doing?" value={text} onInput={e => setText(e.currentTarget.value)} />
         <input type="date" aria-label="Due date" value={due} onInput={e => setDue(e.currentTarget.value)} />
+        {all.length > 0 && <select aria-label="Life area" value={place} onChange={e => setArea(e.currentTarget.value)}><option value="">No area</option>{all.map(a => <option key={a.id} value={a.id}>{a.data.name}</option>)}</select>}
         <button class="btn primary">Add</button>
       </form>
       <div class="filters">
         <div class="chips">
-          <Chip id="all" name="All" /><Chip id="starred" name="Starred" />{shownLists.length > 0 && <Chip id="main" name="Tasks" />}
+          <Chip id="all" name="All tasks" /><Chip id="everything" name="Everything" /><Chip id="starred" name="Starred" />{shownLists.length > 0 && <Chip id="main" name="Tasks" />}
           {shownLists.map(l => <Chip key={l.id} id={l.id} name={l.data.name} l={l} />)}
           <button type="button" class="chip new" onClick={() => setListEdit('new')}><Icon of="plus" size={10} />List</button>
           {current && <button type="button" class="chip new" aria-label={`Options for ${current.data.name}`} onClick={e => openMenu(e, [{ label: 'Rename', run: () => setListEdit(current) }, { label: 'Delete', danger: true, run: () => void removeList(current) }], current.data.name)}><Icon of="dots" size={12} /></button>}
         </div>
-        <select aria-label="Sort by" value={sort} onChange={e => setSort(e.currentTarget.value as Sort)}><option value="mine">My order</option><option value="due">Due date</option><option value="stuck">Stuck longest</option></select>
+        <select aria-label="Sort by" value={sort === 'area' && !grouped ? 'mine' : sort} onChange={e => setSort(e.currentTarget.value as Sort)}>{all.length > 0 && <option value="area">Life area</option>}<option value="mine">My order</option><option value="due">Due date</option><option value="stuck">Stuck longest</option></select>
       </div>
       {stuck && <button type="button" class="stuck" onClick={() => jump(stuck.id)}><Icon of="clock" /><span><b>{stuck.data.text}</b> has been stuck the longest: {stuckDays(stuck, t)} days.</span></button>}
-      <ul class="todos" ref={ref} data-sort-list="todo">
-        {shown.map(r => <Row key={r.id} r={r} sortable={sort === 'mine'} edit={() => setEditing(r.id)} flash={flash === r.id} />)}
-      </ul>
-      {!shown.length && <Empty title={done.length ? 'All done here' : 'Nothing to do yet'}><p>Add a task above. Right click it, or hold it on your phone, for more choices.</p></Empty>}
+      {view === 'everything' && <p class="muted">Your tasks, with the next milestone of each goal, reminders, home jobs due within two weeks, and lines not ticked in your notes from the last month.</p>}
+      <div class="todo-groups" ref={ref}>
+        {grouped ? groups.map(g => {
+          const a = liveArea(g.id), n = g.tasks.length + g.others.length, w = a && waitingIn(a.id);
+          // An empty area still shows, as somewhere to drop a task, unless a filter is on.
+          if (!n && (!a || (view !== 'all' && view !== 'everything') || !shown.length)) return null;
+          return (
+            <section key={g.id} class={`todo-group ${n ? '' : 'bare'}`} aria-label={a?.data.name ?? 'No area'}>
+              <h2>{a && w ? <button type="button" onClick={() => { openArea.value = a.id; }}><Icon of={areaIcon(a.data.icon)} size={18} />{a.data.name}<small class={isPressing(w) ? 'now' : ''}>{statusOf(w)}</small></button> : <>No area<small>Drag one onto an area, or right click it</small></>}</h2>
+              <ul class="todos" data-sort-list={`area:${g.id}`}>{g.tasks.map(r => <Row key={r.id} r={r} under={g.id} sortable edit={() => setEditing(r.id)} flash={flash === r.id} />)}</ul>
+              {g.others.length > 0 && <ul class="todos">{g.others.map(x => <Other key={x.key} x={x} />)}</ul>}
+            </section>
+          );
+        }) : <ul class="todos" data-sort-list="todo">
+          {sort === 'due' && others.length > 0
+            ? [...shown.map(r => ({ day: r.data.due, r, x: null as Elsewhere | null })), ...others.map(x => ({ day: x.day, r: null, x }))].sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9')).map(i => i.r ? <Row key={i.r.id} r={i.r} sortable={false} edit={() => setEditing(i.r!.id)} flash={flash === i.r.id} /> : <Other key={i.x!.key} x={i.x!} />)
+            : <Fragment>{shown.map(r => <Row key={r.id} r={r} sortable={sort === 'mine' || sort === 'area'} edit={() => setEditing(r.id)} flash={flash === r.id} />)}{others.map(x => <Other key={x.key} x={x} />)}</Fragment>}
+        </ul>}
+      </div>
+      {!shown.length && !others.length && <Empty title={done.length ? 'All done here' : 'Nothing to do yet'}><p>Add a task above. Right click it, or hold it on your phone, for more choices.</p></Empty>}
       {done.length > 0 && (
         <details class="done-list" open={done.some(r => r.id === flash) || undefined}><summary>Done ({done.length})</summary>
           <ul class="todos">{done.slice(0, 200).map(r => <Row key={r.id} r={r} sortable={false} edit={() => setEditing(r.id)} flash={flash === r.id} />)}</ul>
