@@ -44,3 +44,10 @@ export const ask = async (service: Service, what: string, more: object = {}): Pr
 };
 export const leave = (url?: string) => { if (!url) throw new Error('It is busy for a moment. Try again shortly.'); location.assign(url); };
 export const signInAgain = async (service: Service) => leave((await ask(service, 'signin')).url);
+
+/** Shows or hides one Google calendar. */
+export const showCalendar = async (id: string, on: boolean) => {
+  const r = await ask('google', 'calendars', { ids: (status('google')?.info.calendars ?? []).filter(c => (c.id === id ? on : c.on)).map(c => c.id) });
+  if (r.busy) throw new Error('It is busy for a moment. Try again shortly.');
+  await syncNow();
+};

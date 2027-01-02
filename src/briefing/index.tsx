@@ -88,7 +88,7 @@ const Briefing = () => {
             <p class="brief-next">{[outlook(f, at, place.zone), day && `high ${deg(day.high)}, low ${deg(day.low)}`].filter(Boolean).join('. ').replace('. h', '. H')}</p></>
             : <p class="brief-none">{online ? 'No forecast right now.' : 'This copy does not fetch the weather.'}</p>}
         </Block>
-        <section class="brief-block brief-tasks"><Tile page="todo" icon="todo" /><div><TodayThree />
+        <section class="brief-block brief-tasks"><Tile page="todo" icon="todo" /><div><TodayThree quiet />
           {dues.length > 0 && <ul>{dues.slice(0, 5).map(r => <li key={r.id} data-rec={r.id}><input type="checkbox" class="tick" aria-label={`Done: ${r.data.text}`} checked={false} onChange={() => setDone(r.id, true)} /><button type="button" onClick={() => go('todo', r.id)}><span>{r.data.text}</span><small>{r.data.due === t ? 'due today' : `was due ${relativeIn(r.data.due!, t)}`}</small></button></li>)}</ul>}
           {rest > 0 && <button type="button" class="link" onClick={() => go('todo')}>{dues.length ? 'And ' : ''}{many(rest, 'other open task')}</button>}</div></section>
         <Block icon="calendar" tint="red" name="Events">

@@ -12,6 +12,7 @@ import { ClipChips, Clips } from '../../pins/Pins';
 import { openSheet } from '../../pins/data';
 import { addTodo, setDone, setSubtask, todos, type Todo } from '../todo/data';
 import { addMilestone, insideOf, milestones, moveTask, part, placeName, placeOf, setMilestoneDone, setStep, settled, stepsToTasks, stopsOn, tasksAt, type Goal, type Milestone } from './data';
+import { MeasureLine } from './Measured';
 import './route.css';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -245,6 +246,7 @@ const StopPanel = ({ g, m, list, show, edit }: { g: Rec<Goal>; m: Rec<Milestone>
         <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={menu}><Icon of="dots" size={16} /></button>
       </header>
       {!d.done && settled(m) && <p class="ready"><span>Everything in here is done.</span><button type="button" class="btn primary" onClick={() => setMilestoneDone(m.id, true)}>Finish this milestone</button></p>}
+      {!d.done && <MeasureLine m={d.measure} />}
       {d.notes && <p class="stop-notes">{d.notes}</p>}
       {d.steps.length > 0 && (
         <section class="path-tasks"><h4>Steps<button type="button" class="link" onClick={() => { const was = d.steps; stepsToTasks(m.id); toast(was.length === 1 ? 'Now a task' : `${was.length} steps are now tasks`); }}>Turn into tasks</button></h4>

@@ -69,7 +69,8 @@ try {
   await wait(100);
   assert.match(await text('.brief-form'), /4 days of this shift, then 3 days without it/);
   await shot('shifts');
-  await click('Add');
+  await page.click('.brief-form .btn.primary');
+  await wait(150);
   assert.match(await text('.brief'), /Day shift 09:00 to 17:00/);
   await click('Edit shifts');
   await click('Edit Day shift');

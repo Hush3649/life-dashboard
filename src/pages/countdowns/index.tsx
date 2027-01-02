@@ -4,6 +4,8 @@ import './style.css';
 import { DaysLeft, timeGone } from '../../core/DaysLeft';
 import { allPages, definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
+import { Offers } from '../../offers/Offers';
+import { countdownOffers } from '../../offers/data';
 import { useJump } from '../../core/focus';
 import { addDays, daysBetween, describeRepeat, fmtFull, fmtLong, now, relativeIn, toDay, today, type Day } from '../../core/dates';
 import { go } from '../../core/nav';
@@ -96,7 +98,7 @@ const Page = () => {
   const [edit, setEdit] = useState<Edit | null>(null);
   const at = now.value;
   const list = upcoming(at);
-  const past = history(at);
+  const past = history(at), [empty] = useState(!countdowns.all.length);
   const { flash } = useJump(id => {
     if (!countdowns.get(id)) return null;
     if (upcoming(Date.now()).some(x => x.r.id === id)) setPast(false); else setPast(true);
@@ -135,6 +137,10 @@ const Page = () => {
           ))}
         </ul>
       )}
+      {view !== 'history' && empty && <Offers title="Found in your calendar" list={countdownOffers(today.value)} add={o => {
+        const r = countdowns.add({ ...blankCountdown(today.value), ...o.data });
+        toast(`Counting down to ${o.name}`, { label: 'Undo', run: () => countdowns.remove(r.id) });
+      }} />}
       {view === 'grid' && ends.length > 0 && (
         <section class="cd-goals"><h2>Goals and plans</h2>
           <ul class="cd-grid">{ends.map(e => (

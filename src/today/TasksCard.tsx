@@ -3,7 +3,7 @@ import './style.css';
 import { relative, today } from '../core/dates';
 import type { Rec } from '../core/store';
 import { go } from '../core/nav';
-import { CardName, Tile } from '../core/ui';
+import { CardName } from '../core/ui';
 import { openSheet } from '../pins/data';
 import { setDone, type Todo } from '../pages/todo/data';
 import { taskParts, topFor } from './data';
@@ -24,8 +24,8 @@ export const TasksCard = () => {
   const p = taskParts(today.value), none = !p.due.length && !p.starred.length && !p.undated.length && !topFor(today.value).length;
   return (
     <section class="card tasks-card">
-      <h2><button type="button" onClick={() => go('todo')}><Tile page="todo" icon="todo" /><CardName>To do</CardName></button></h2>
-      {none && !p.later ? <p class="muted">Nothing to do. Add a task and it shows here.</p> : <TodayThree />}
+      <h2><button type="button" onClick={() => go('todo')}><CardName>To do</CardName></button></h2>
+      {none && !p.later ? <p class="muted">Nothing to do. Add a task and it shows here.</p> : <TodayThree quiet />}
       <Part name="Due this week" list={p.due} /><Part name="Starred" list={p.starred} /><Part name="No date yet" list={p.undated} />
     </section>
   );
