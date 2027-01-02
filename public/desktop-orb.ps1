@@ -30,6 +30,7 @@ $Shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Life dashboard 
 $RunArguments = "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Installed`" -Background"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+function Trace($w) { try { [IO.File]::AppendAllText("$env:TEMP\orb-trace.txt", "$([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) $PID $w`r`n") } catch { } }
 function Write-Problem($what) { try { "$(Get-Date -Format s) $($what | Out-String)$($what.ScriptStackTrace)" | Add-Content -LiteralPath $Problems -Encoding UTF8 } catch { } }
 function Send-Server($name, $body) {
   $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $body -Depth 8 -Compress))
@@ -261,6 +262,7 @@ function Get-Glance {
 }
 # Disconnected on the dashboard. Anything not sent yet is left where it can be found.
 function Leave-ForGood {
+  Trace "LEAVE $((Get-PSCallStack | ForEach-Object { $_.Command + ':' + $_.ScriptLineNumber }) -join ' < ')"
   if ($script:Tray.Count) { ($script:Tray | ForEach-Object { "$($_.day) $($_.time) $($_.what): $($_.text)" }) | Add-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Life dashboard unsent notes.txt') -Encoding UTF8 }
   $script:End = 'remove'; $Pump.InvokeShutdown()
 }
@@ -473,7 +475,7 @@ function Set-PanelPlace([switch]$Stay) {
 function Start-Orb {
   if (-not (Enter-Only 0)) { return }
   if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }
-  $script:End = 'stop'
+  $script:End = 'stop'; Trace 'orb begins'
   try {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing, System.Net.Http, UIAutomationClient, UIAutomationTypes
     $script:Secret = Read-Locked $KeyFile
@@ -560,6 +562,7 @@ function Start-Orb {
     Set-Content -LiteralPath $AwakeFile '' -Encoding Ascii
     [Windows.Threading.Dispatcher]::Run()
   } catch { Write-Problem $_ } finally { $Only.ReleaseMutex() }
+  Trace "orb ends: $($script:End)"
   if ($script:End -eq 'remove') { Uninstall }
 }
 # Only for the test: where everything is on the screen, and a chosen time of day.
@@ -580,6 +583,7 @@ function Write-Trial {
 
 # ---------------------------------------------------------------- Coming and going
 function Uninstall {
+  Trace "UNINSTALL end=$($script:End) $((Get-PSCallStack | ForEach-Object { $_.Command + ':' + $_.ScriptLineNumber }) -join ' < ')"
   foreach ($path in $Shortcut, $KeyFile, $StateFile, $TrayFile, $Problems, $StopFile, $AwakeFile, $Installed) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
   if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder -Force }
 }
@@ -588,13 +592,14 @@ $Only = New-Object Threading.Mutex $false, 'LifeDashboardOrb'
 function Enter-Only([int]$wait) { try { $Only.WaitOne($wait) } catch [Threading.AbandonedMutexException] { $true } }
 function Stop-Background {
   Set-Content -LiteralPath $StopFile '' -Encoding Ascii
-  $free = Enter-Only 15000
+  Trace 'asking to stop'; $free = Enter-Only 15000; Trace "free=$free"
   if ($free) { $Only.ReleaseMutex() }
   if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }
   $free
 }
 function Start-Background { Start-Process (Join-Path $PSHOME 'powershell.exe') -ArgumentList $RunArguments -WindowStyle Hidden }
 function Set-Up {
+  Trace "set-up invite=$Invite"
   Write-Host ''
   Write-Host '  Life dashboard: the orb on your desktop' -ForegroundColor Yellow
   Write-Host ''

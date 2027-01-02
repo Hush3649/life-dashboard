@@ -12,9 +12,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node tests/desktop/orb.mjs pictures
-        shell: cmd
-        env: { PRINT_PICTURES: 1 }
-      - if: always()
-        run: node tests/desktop/orb-setup.mjs
+      - run: node tests/desktop/zz.mjs
         shell: cmd
