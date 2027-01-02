@@ -47,7 +47,7 @@ try {
   await until('he is out', async () => (await ask('hello')).out); await wait(500); await photo('03-held-outside');
   await glide(outside, { x: 120, y: 420 }); await do_('release'); await wait(2500); await photo('04-dropped');
   assert.equal(await page.$eval('.creature', e => getComputedStyle(e).visibility), 'hidden', 'not in two places at once');
-  await do_('bare'); await wait(1200);
+  await do_('tidy'); await do_('bare'); await wait(1200);
   let now = await ask('hello');
   console.log('icons', JSON.stringify({ icons: now.icons.map(i => [i[0].split('\\').pop(), i[1], i[2]]), cell: now.cell, arranged: now.arranged, problem: now.problem, area: now.area, S: now.S }));
   assert(now.icons.length > 5, 'sees the icons');

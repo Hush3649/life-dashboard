@@ -13,7 +13,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'keys' { [Windows.Forms.SendKeys]::SendWait($w[1]) }
       'bare' { $shell.MinimizeAll() }
       'tidy' { # the spare machine's own message about its paging file comes up over everything
-        $h = [T.Hand]::FindWindow('#32770', 'System Properties'); if ($h -ne [IntPtr]::Zero) { $null = [T.Hand]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300 }
+        foreach ($n in 1..6) { foreach ($t in 'System Properties', 'Performance Options') { # closing the first brings up the second
+          $h = [T.Hand]::FindWindow('#32770', $t); if ($h -ne [IntPtr]::Zero) { $null = [T.Hand]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
+        } }
       }
       'photo' {
         $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height
