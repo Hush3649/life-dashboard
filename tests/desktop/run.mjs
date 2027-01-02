@@ -33,6 +33,7 @@ try {
   assert.equal(await ask('hello', {}, {}), 403); assert.equal(await ask('hello', {}, { Origin: 'https://example.com' }), 403);
   const [page] = await browser.pages();
   page.on('pageerror', e => console.log('page:', String(e)));
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); // servers have animations off
   await page.goto(SITE); await page.waitForSelector('.creature');
   await page.evaluate(async () => { const s = await import('/src/core/store.ts'); s.put('xp', 'xp:test', { points: 9000, xp: 9000, amount: 9000, date: '2026-12-01' }); const g = await import('/src/core/settings.ts'); g.setSetting('creatureName', 'Biscuit'); (await import('/src/core/nav.ts')).go('preferences', 'cat'); await (await import('/src/creature/desktop.ts')).connect(); });
   await wait(1500); await photo('01-settings');
@@ -79,9 +80,9 @@ try {
   await until('he is in', async () => (await page.$eval('.creature', e => getComputedStyle(e).visibility)) === 'visible', 8000); await wait(300); await photo('18-back-in');
   assert.equal((await ask('hello')).out, false);
   // Left alone for a while
-  await ask('out'); await do_('bare'); const poses = new Set();
-  for (const end = Date.now() + 45000; Date.now() < end; await wait(150)) { const a = await ask('hello'); poses.add(a.pose); assert(a.x > a.area[0] && a.x < a.area[2] && a.y > a.area[1], `stays on the screen: ${a.x} ${a.y}`); }
-  await photo('19-later'); console.log('poses', [...poses].join(' ')); assert(poses.size > 5);
+  await page.evaluate(async () => (await import('/src/creature/desktop.ts')).sendOut()); await do_('bare'); const poses = new Set(), spots = new Set();
+  for (const end = Date.now() + 75000; Date.now() < end; await wait(150)) { const a = await ask('hello'); poses.add(a.pose); spots.add(Math.round(a.x / 40)); assert(a.x > a.area[0] && a.x < a.area[2] && a.y > a.area[1], `stays on the screen: ${a.x} ${a.y}`); }
+  await photo('19-later'); console.log('poses', [...poses].join(' '), '| places', spots.size); assert(poses.size > 6 && spots.size > 2, 'lives his own life');
   writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (cat.exitCode !== null) r(); cat.on('exit', r); });
   assert.equal(problems(), '');
   console.log('Desktop cat test passed');
