@@ -39,7 +39,7 @@ const press = async ([x, y]) => { await do_('move', x, y); await wait(120); awai
 const button = async name => { await wait(800); return press((await until(`button ${name}`, () => now()?.at[name] && now())).at[name]); }; // where things are is written down every 0.7 seconds
 const openPanel = async () => { const s = now(); if (s.open) return; await do_('move', ...s.orb); await wait(100); await do_('menu'); await until('the panel opens', () => now()?.open && Object.keys(now().at).length > 5); await wait(700); };
 // The bare desktop, in front: windows away, any message of the spare machine's own closed, and a click on the wallpaper
-const bare = async () => { await do_('bare'); await wait(700); await press([300, 640]); };
+const bare = async () => { await do_('bare'); await wait(700); await press([250, 110]); };
 const type = async t => { await do_('keys', t); await wait(300); };
 
 // The key is made the way the set-up makes it
