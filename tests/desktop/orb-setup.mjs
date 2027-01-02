@@ -15,7 +15,7 @@ await until(() => looks > 0, 'the running copy asks the server it was set up wit
 assert.match(await run([], '\n\n'), /Ready/);
 assert.match(await run([], 'R\n\n'), /Removed/); assert(!existsSync(link) && !existsSync(folder), 'nothing left');
 // Disconnected on the dashboard at the very moment it is being updated: either way it goes quietly, and leaves nothing.
-for (const ms of [400, 700, 1000]) {
+for (const ms of [350, 450, 550, 700, 1000]) {
   let free; looks = 0; gone = false; hold = new Promise((done) => { free = done; });
   assert.match(await run(['-Invite', 'good'], '\n'), /Ready/); await until(() => looks > 0, 'it asks');
   const update = run([], '\n\n'); await wait(ms); gone = true; free();

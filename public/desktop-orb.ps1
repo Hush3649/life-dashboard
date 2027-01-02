@@ -275,7 +275,8 @@ function Get-Glance {
 }
 # Disconnected on the dashboard. Anything not sent yet is left where it can be found.
 function Leave-ForGood {
-  if ($script:Tray.Count) { ($script:Tray | ForEach-Object { "$($_.day) $($_.time) $($_.what): $($_.text)" }) | Add-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Life dashboard unsent notes.txt') -Encoding UTF8 }
+  $words = @($script:Tray | Where-Object { $_.what -ne 'tick' })
+  if ($words.Count) { ($words | ForEach-Object { "$($_.day) $($_.time) $($_.what): $($_.text)" }) | Add-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Life dashboard unsent notes.txt') -Encoding UTF8 }
   $script:End = 'remove'; $Pump.InvokeShutdown()
 }
 
@@ -362,7 +363,8 @@ function Show-Options {
   Add-Option 'Remove from this computer' ([string][char]0xE74D) {
     try {
       $script:Busy = $true
-      $sure = [Windows.MessageBox]::Show($(if ($script:Tray.Count) { "Remove the orb from this computer? $($script:Tray.Count) things you wrote have not been sent yet. They will be saved in your Documents folder." } else { 'Remove the orb from this computer? Everything you wrote with it stays in your dashboard.' }), 'Desktop orb', 'OKCancel')
+      $words = @($script:Tray | Where-Object { $_.what -ne 'tick' }).Count
+      $sure = [Windows.MessageBox]::Show($(if ($words) { "Remove the orb from this computer? $words things you wrote have not been sent yet. They will be saved in your Documents folder." } else { 'Remove the orb from this computer? Everything you wrote with it stays in your dashboard.' }), 'Desktop orb', 'OKCancel')
       if ($sure -eq 'OK') { Leave-ForGood }
     } catch { Write-Problem $_ } finally { $script:Busy = $false }
   }
@@ -559,7 +561,7 @@ function Move-Card($c, $at) { $c.win.Left = $at[0]; $c.win.Top = $at[1]; Set-Car
 function Set-FreePlace($c) {
   $a = Get-Area ($Orb.Left + 75) ($Orb.Top + 75); $w = $c.win.Width; $h = $c.win.Height; $size = 150 * $State.size
   $taken = @(@{ x = $Orb.Left; y = $Orb.Top; w = $size; h = $size }) + @($script:Cards.Values | Where-Object { $_.id -ne $c.id } | ForEach-Object { @{ x = $_.win.Left; y = $_.win.Top; w = $_.win.Width; h = $_.win.Height } })
-  $c.win.Left = $a.r - $w; $c.win.Top = $a.t
+  $n = 36 * ($script:Cards.Count - 1); $c.win.Left = $a.r - $w - $n; $c.win.Top = $a.t + $n # with no room left, one a little below the other
   for ($x = $a.r - $w; $x -ge $a.l; $x -= $w) { for ($y = $a.t; $y + $h -le $a.b; $y += 10) {
     if (-not @($taken | Where-Object { $x -lt $_.x + $_.w -and $_.x -lt $x + $w -and $y -lt $_.y + $_.h -and $_.y -lt $y + $h }).Count) { $c.win.Left = $x; $c.win.Top = $y; return }
   } }
@@ -784,7 +786,8 @@ function Write-Trial {
 # ---------------------------------------------------------------- Coming and going
 function Uninstall {
   foreach ($path in $Shortcut, $KeyFile, $StateFile, $TrayFile, $AddedFile, $DraftFile, $Problems, $StopFile, $AwakeFile, $Installed) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
-  if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder -Force }
+  # Only when it is empty. Remove-Item would stop to ask about a file that a set-up puts there at this very moment, in a window nobody sees.
+  try { [IO.Directory]::Delete($Folder) } catch { }
 }
 # Only one copy runs at a time. A new one asks the old one to stop, and waits for it.
 $Only = New-Object Threading.Mutex $false, 'LifeDashboardOrb'
