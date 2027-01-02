@@ -9,8 +9,8 @@ const picked = signal('');
 export const tabNow = () => { const all = homeTabs(); return all.some(t => t.id === picked.value) ? picked.value : all[0].id; };
 export const openTab = (id: string) => { picked.value = id; };
 
-/** Today holds what gets looked at or ticked off in passing, in this order. On a phone the first two fill the screen. */
-export const TODAY = ['own:next', 'page:shopping', 'own:sort', 'pin:finance:today', 'today', 'own:run'];
+/** Today holds what gets looked at or ticked off in passing, in this order. The look back is there only in the evening. On a phone the two after it fill the screen. */
+export const TODAY = ['own:evening', 'own:next', 'page:shopping', 'own:sort', 'pin:finance:today', 'today', 'own:run'];
 /** Cards that read better wide on a tab of their own. */
 export const TAB_SIZE: Record<string, number> = { 'page:fitness': 2 };
 /** What looks ahead. Everything that fits nowhere else is under More. */
