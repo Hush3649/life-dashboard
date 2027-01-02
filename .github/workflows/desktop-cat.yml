@@ -1,0 +1,18 @@
+name: Desktop cat on Windows
+on:
+  push: { branches-ignore: [main], paths: [public/desktop-cat.ps1, 'tests/desktop/**', .github/workflows/desktop-cat.yml] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  cat:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node tests/desktop/run.mjs pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: pictures, retention-days: 3 }

@@ -1,6 +1,7 @@
 .creature { --s: 1.5; position: absolute; width: calc(48px * var(--s)); margin-left: calc(-24px * var(--s)); transition: left 0s linear, bottom 0s linear; z-index: 3; pointer-events: none; }
 .creature[hidden] { display: none; }
-.creature-body { display: block; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(1104px * var(--s)) calc(384px * var(--s)); background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.creature-body { display: block; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(3984px * var(--s)) calc(384px * var(--s)); background-position: calc(var(--at, 0) * -48px * var(--s)) calc(var(--row, 0) * -48px * var(--s)); background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.creature-hold { display: block; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; cursor: grab; } .creature.away .creature-hold { pointer-events: none; }
 .creature-says { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: min(240px, 60vw); padding: 10px 14px; background: var(--bar); backdrop-filter: blur(20px) saturate(1.6); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shine), var(--shadow); font-size: .875rem; line-height: 1.4; pointer-events: none; }
 .creature.far .creature-says { left: auto; right: 0; }
 .creature-says b { display: block; color: var(--accent-ink); font-weight: 500; } .creature-says span { display: flex; flex-wrap: wrap; gap: 0 14px; } .creature-says button { pointer-events: auto; }
@@ -26,8 +27,15 @@
 .coats { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .coats button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 8px 10px; text-align: center; font-size: .875rem; line-height: 1.3; border: 1px solid var(--line); border-radius: var(--radius); }
 .coats button:hover { background: var(--raised); } .coats button[aria-pressed=true] { border-color: var(--accent-ink); color: var(--accent-ink); }
-.coats i { width: 96px; height: 96px; background-size: 2208px 768px; background-position: 0 -288px; image-rendering: pixelated; }
+.coats i { width: 96px; height: 96px; background-size: 7968px 768px; background-position: 0 -288px; image-rendering: pixelated; }
 /* The box stands a hop away, and stays put while the cat jumps in or out. */
-.creature-box { position: absolute; z-index: 1; bottom: 0; left: calc(-38px * var(--s)); width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(1104px * var(--s)) calc(384px * var(--s)); image-rendering: pixelated; pointer-events: none; }
+.creature-box { position: absolute; z-index: 1; bottom: 0; left: calc(-38px * var(--s)); width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(3984px * var(--s)) calc(384px * var(--s)); image-rendering: pixelated; pointer-events: none; }
 .creature.right .creature-box { left: calc(38px * var(--s)); } .creature.hop-out .creature-box { left: 0; }
 .hop-in .creature-body, .hop-out .creature-body { translate: calc(-38px * var(--s)) 0; transition: translate .4s linear; } .creature.right:is(.hop-in, .hop-out) .creature-body { translate: calc(38px * var(--s)) 0; }
+/* A jump goes up and over. The height is what curves; the distance is even. */
+.creature.up { transition-timing-function: linear, cubic-bezier(.2, 1.25, .5, 1.06); } .creature.down { transition-timing-function: linear, cubic-bezier(.45, -.35, .85, .5); }
+/* In the hand, or rather by the scruff */
+.creature.held { position: fixed; z-index: 90; margin: 0; translate: calc(-25px * var(--s)) calc(-9px * var(--s)); cursor: grabbing; }
+.creature.away { visibility: hidden; }
+.desk-cat { display: grid; gap: 8px; } .desk-cat h3 { margin: 8px 0 0; } .desk-cat .btn { justify-self: start; margin-top: 8px; }
+.desk-line { display: block; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }

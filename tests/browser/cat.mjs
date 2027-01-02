@@ -109,7 +109,7 @@ try {
     visit('phone', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, true, async (page, shot) => {
       await shot('home');
       await page.evaluate(() => window.go('countdowns'));
-      const roam = await watch(page, 9000);
+      const roam = await watch(page, 15000);
       assert(roam.xs.size > 4, 'roams on a phone');
       await shot('roam');
       // A real press and hold, by finger

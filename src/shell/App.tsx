@@ -16,7 +16,8 @@ import { ImportantLine, PostIts } from '../pins/Float';
 import { TaggedNotes } from '../pages/notes/TagUI';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
-import { NameDialog, Roaming } from '../creature/Creature';
+import { watchDesktop } from '../creature/desktop';
+import { InHand, NameDialog, Roaming } from '../creature/Creature';
 import { Capture } from '../capture/Capture';
 import { capturing, openCapture } from '../capture/state';
 
@@ -29,6 +30,7 @@ export const App = () => {
     document.querySelector('main')?.scrollTo(0, 0);
   }, [page.id]);
   useEffect(() => { document.title = `${page.title} · Life`; }, [page.title]);
+  useEffect(watchDesktop, []);
   if (gate.value === 'sign-in') return <><SignIn /><Overlays /></>;
   const Page = page.component;
   return (
@@ -56,6 +58,7 @@ export const App = () => {
       {capturing.value !== null && <Capture />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      <InHand />
       <PostIts />
       <Sheets />
       {naming.value && <NameDialog />}
