@@ -19,3 +19,9 @@
 @media (min-width: 1817px), (min-width: 1400px) and (min-height: 1000px) { .banner { --z: 3; } }
 @media (max-width: 1044px) { .banner.street .banner-pane { width: 796px; } }
 @media (max-width: 720px) { .banner { margin: -12px -14px 0; } }
+/* Short, so that the cards below are on the same screen. The picture fades out at the bottom, and what follows starts there. */
+.banner.short { --z: 1.5; margin-bottom: -14px; } .banner.short.street { margin-bottom: 0; } .banner.short.street .banner-places button { translate: -50% -12px; } .banner.short.street .banner-scene { left: calc(50% - 430px * var(--z)); }
+.banner.short.map .banner-places button { max-width: calc(94px * var(--z)); padding: 2px 8px 3px; font-size: .8125rem; }
+@media (min-width: 721px) and (max-height: 880px) { .banner.short { --z: 1.25; } }
+@media (min-width: 1400px) and (min-height: 1000px) { .banner.short { --z: 2; } }
+@media (max-width: 720px) { .banner.short { --z: 1; } .banner.short.street .banner-scene { left: calc(-76px * var(--z)); } }

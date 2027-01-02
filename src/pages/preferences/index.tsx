@@ -124,6 +124,7 @@ const Page = () => {
         <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }]} /></div>
         <label class="set"><span>Text size</span><span class="slide"><input type="range" min={85} max={140} step={5} value={setting('textSize')} onChange={e => setSetting('textSize', +e.currentTarget.value)} /><output>{setting('textSize')}%</output></span></label>
         <label class="set"><span>Corner roundness</span><span class="slide"><input type="range" min={0} max={20} step={2} value={setting('corners')} onChange={e => setSetting('corners', +e.currentTarget.value)} /><output>{setting('corners')}</output></span></label>
+        <div class="set"><span>Lists</span><Segmented label="Lists" value={setting('rows')} set={v => setSetting('rows', v)} options={[{ value: 'compact', label: 'Compact' }, { value: 'roomy', label: 'Roomy' }]} /></div>
         <Toggle label="Reduce motion" on={setting('reduceMotion')} set={v => setSetting('reduceMotion', v)} />
         <Toggle label="High contrast" on={setting('highContrast')} set={v => setSetting('highContrast', v)} />
         <button type="button" class="link" onClick={() => { for (const k of ['mode', 'night', 'banner', 'accent', 'font', 'textSize', 'corners', 'reduceMotion', 'highContrast'] as const) setSetting(k, DEFAULTS[k]); }}>Put the appearance back to default</button>
@@ -139,8 +140,8 @@ const Page = () => {
       <section class="card settings"><h2>Layout</h2>
         <Field label="Your name"><input value={setting('name')} placeholder="Used in the greeting" onChange={e => setSetting('name', e.currentTarget.value.trim())} /></Field>
         <Field label="Page to open on start"><select value={setting('startPage')} onChange={e => setSetting('startPage', e.currentTarget.value)}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
-        <fieldset><legend>Phone bar</legend><div class="row">{pins.map((id, i) => (
-          <select key={i} aria-label={`Phone bar, place ${i + 1}`} value={id} onChange={e => { const v = e.currentTarget.value, next = [...pins]; const j = next.indexOf(v); if (j >= 0) next[j] = id; next[i] = v; setSetting('pins', next); }}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
+        <fieldset><legend>Pages within reach</legend><p class="muted small">All four are at the top of the sidebar. The bar on a phone has the first three, then Find and All pages.</p><div class="row">{pins.map((id, i) => (
+          <select key={i} aria-label={`Within reach, place ${i + 1}`} value={id} onChange={e => { const v = e.currentTarget.value, next = [...pins]; const j = next.indexOf(v); if (j >= 0) next[j] = id; next[i] = v; setSetting('pins', next); }}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
         ))}</div></fieldset>
         <div class="set"><span>Sidebar<small>Sections, order and size</small></span><button type="button" class="btn" onClick={() => { editingSidebar.value = true; }}>Edit the sidebar</button></div>
       </section>

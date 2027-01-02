@@ -6,6 +6,7 @@ import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { CardName, confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
+import { SortSection } from '../../capture/Pile';
 import { addTodo } from '../todo/data';
 import { homePins } from '../../pins/Pins';
 import { addReminder, openSheet, reminders, setReminderDone, type Reminder } from '../../pins/data';
@@ -54,9 +55,11 @@ const Row = ({ e }: { e: Entry }) => {
     if (e.type === 'note') return go('notes', e.key);
     (e.item.open ?? (() => go(e.item.page.id, e.item.recordId)))();
   };
+  const toTask = () => { addTodo(title); notes.remove(e.key); toast('Moved to your to-do list'); };
   const menu: MenuItem[] = [
     e.type === 'reminder' ? { label: 'Open', icon: 'arrow-up-right', run: open } : { label: 'Edit', icon: 'pencil', run: open },
     { label: e.read ? 'Mark unread' : 'Mark read', icon: 'check', run: () => setRead([e], !e.read) },
+    ...(e.type === 'note' ? [{ label: 'Turn into a task', icon: 'todo', run: toTask }] : []),
     { label: 'Snooze', icon: 'clock', children: [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }] },
     { label: 'Delete', icon: 'trash', danger: true, line: true, run: () => drop([e], e.type === 'note' ? 'Note' : 'Reminder') },
   ];
@@ -70,7 +73,8 @@ const Row = ({ e }: { e: Entry }) => {
       <div class="mail-actions">
         <button type="button" class="icon-btn" aria-label={e.read ? `Mark unread: ${title}` : `Mark read: ${title}`} title={e.read ? 'Mark unread' : 'Mark read'} onClick={() => setRead([e], !e.read)}><Icon of={e.read ? 'inbox' : 'check'} size={16} /></button>
         <button type="button" class="icon-btn" aria-label={`Snooze: ${title}`} title="Snooze" onClick={x => openMenu(x, [{ label: '1 day', run: () => snooze(e, 1) }, { label: '3 days', run: () => snooze(e, 3) }, { label: '1 week', run: () => snooze(e, 7) }], 'Snooze for')}><Icon of="clock" size={16} /></button>
-        {e.type === 'note' && <button type="button" class="icon-btn" aria-label={`Turn into a task: ${title}`} title="Turn into a task" onClick={() => { addTodo(title); notes.remove(e.key); toast('Moved to your to-do list'); }}><Icon of="todo" size={16} /></button>}
+        {e.type === 'note' && <button type="button" class="icon-btn" aria-label={`Turn into a task: ${title}`} title="Turn into a task" onClick={toTask}><Icon of="todo" size={16} /></button>}
+        <button type="button" class="icon-btn mail-more" aria-label={`More for ${title}`} onClick={x => openMenu(x, menu, title)}><Icon of="dots" size={16} /></button>
         <button type="button" class="icon-btn" aria-label={`Delete: ${title}`} title="Delete" onClick={() => drop([e], e.type === 'note' ? 'Note' : 'Reminder')}><Icon of="trash" size={16} /></button>
       </div>
     </li>
@@ -80,7 +84,10 @@ const Page = () => {
   const [text, setText] = useState('');
   const [show, setShow] = useState<'all' | 'unread'>('all');
   const all = entries();
+  // What was unread on arrival stays put when it is read, so the list does not jump under a finger.
+  const [kept] = useState(() => new Set(all.filter(e => !e.read).map(e => e.key)));
   const shown = show === 'unread' ? all.filter(e => !e.read) : all;
+  const fresh = shown.filter(e => !e.read || kept.has(e.key)), old = shown.filter(e => !fresh.includes(e));
   const focus = route.value.focus;
   useEffect(() => {
     if (!focus) return;
@@ -99,8 +106,11 @@ const Page = () => {
       <form class="add-bar" onSubmit={e => { e.preventDefault(); if (text.trim()) { addNote(text); setText(''); } }}>
         <input aria-label="Quick note" placeholder="Jot something down" value={text} onInput={e => setText(e.currentTarget.value)} /><button class="btn primary">Save note</button>
       </form>
+      <SortSection title="Thoughts to sort" />
       <Segmented label="Show" value={show} set={setShow} options={[{ value: 'all', label: `All ${all.length}` }, { value: 'unread', label: `Unread ${all.filter(e => !e.read).length}` }]} />
-      <ul class="mails">{shown.map(e => <Row key={e.key} e={e} />)}</ul>
+      {[fresh, old].map((l, i) => l.length > 0 && <section class="mail-group" key={i} aria-label={i ? 'Read' : 'Not read yet'}>
+        <h2>{i ? 'Read' : 'Not read yet'}<span>{l.length}</span></h2><ul class="mails">{l.map(e => <Row key={e.key} e={e} />)}</ul>
+      </section>)}
       {!shown.length && <Empty title="You are all caught up"><p>Reminders from every page land here, next to your quick notes.</p></Empty>}
     </>
   );

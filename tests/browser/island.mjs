@@ -59,7 +59,7 @@ try {
   // A task given to a place shows there, and ticking it puts the light out.
   await page.click('[data-place=career]');
   await page.waitForSelector('.area-panel');
-  await page.type('.area-panel .add-bar input', 'Book the training'); await page.keyboard.press('Enter'); await wait(150);
+  await page.type('.area-panel .add-bar input', 'Book the training'); await page.keyboard.press('Enter'); await page.waitForSelector('.area-panel .line button span');
   assert.deepEqual(await texts('.area-panel .line button span'), ['Book the training']);
   await page.keyboard.press('Escape'); await wait(150);
   assert.equal((await places()).Career, '1 to do');

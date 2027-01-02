@@ -6,6 +6,7 @@
 import type { ComponentType } from 'preact';
 import type { Day } from './dates';
 import type { Rec } from './store';
+import type { Ask, Reply } from './ask';
 import { signal } from '@preact/signals';
 import { named } from './names';
 
@@ -107,6 +108,8 @@ export interface PageDef {
   badge?: () => number;
   /** "Add ..." choices in search, given what was typed. */
   quickAdd?: { label: string; run: (text: string) => void }[];
+  /** Answers to a question typed into search, such as "how much did I spend on food last month". None when it is not about this page. */
+  answers?: (q: Ask) => Reply[];
   /** Lets the calendar add something on a day. */
   addOnDay?: { label: string; run: (title: string, day: Day) => void };
 }
@@ -116,8 +119,8 @@ export const GROUPS = [
   { id: 'grow', name: 'Goals' },
   { id: 'money', name: 'Money' },
   { id: 'body', name: 'Health' },
-  { id: 'home', name: 'Home' },
-  { id: 'mind', name: 'Notes and ideas' },
+  { id: 'home', name: 'House' },
+  { id: 'mind', name: 'Notes' },
   { id: 'system', name: 'System' },
 ] as const;
 /** Sections of the sidebar made by hand are kept in settings, with the name they started with. */

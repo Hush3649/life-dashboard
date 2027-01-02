@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { daysBetween, fmtFull, fmtMonth, fmtShort, today } from '../../core/dates';
 import { openMenu, Segmented, toast } from '../../core/ui';
 import { Icon } from '../../core/icons';
+import type { Part } from '../../core/Parts';
 import { advice, goalFromCut, goalFromHabit, grow, hasHabitGoal, ideas, places, startGoal, type Advice, type Cut, type Habit, type Level } from './advice';
 import { challenges, saved, whole } from './challenge';
 import { dismiss, goals, incomes, payPlan, putBy } from './data';
@@ -63,37 +64,25 @@ const ChallengeCard = () => {
   );
 };
 
-export const Advise = () => {
+/** The sections under the goals: how much more there could be, where from, and what for. */
+export const useAdvice = (): Part[] => {
   const t = today.value, a = advice(t, level.value);
   const [all, setAll] = useState(false);
-  if (!a) return (
-    <><Card title="How much could you save?"><p class="muted">{incomes.all.length ? 'This needs at least four weeks of payments, so it can learn what is usual for you.' : 'Add your pay first, so there is something to plan with.'}</p>
-      <p>{incomes.all.length ? <button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> : <button type="button" class="btn primary" onClick={() => { tab.value = 'earnings'; }}>Set my pay</button>}</p></Card><ChallengeCard /></>
-  );
+  const challenge: Part[] = challenges(t).length ? [{ id: 'challenge', title: '1p savings challenge', el: <ChallengeCard /> }] : [];
+  if (!a) return [{ id: 'more', title: 'How much could you save?', el: <Card title="How much could you save?"><p class="muted">{incomes.all.length ? 'This needs at least four weeks of payments, so it can learn what is usual for you.' : 'Add your pay first, so there is something to plan with.'}</p>
+      <p>{incomes.all.length ? <button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> : <button type="button" class="btn primary" onClick={() => { tab.value = 'earnings'; }}>Set my pay</button>}</p></Card> }, ...challenge];
   const start = putBy(), now = grow(t, start, 0), then = grow(t, start, a.each), extra = payPlan() && nextExtra(payPlan()!, t);
   const spots = places(a.spend), list = ideas(t, a);
-  return (
-    <>
-      <section class="card fin-card save-plan">
+  return [
+      { id: 'more', title: 'How much could you save?', el: <section class="card fin-card save-plan">
         <header><h2>How much could you save?</h2><Segmented label="How hard to try" value={level.value} options={LEVELS} set={v => { level.value = v; }} /></header>
         {a.each > 0 ? <p class="hero">{pounds(a.each)} <span class="hero-note">each {a.unit}</span></p> : <p class="hero">Nothing yet</p>}
         <p>{a.each > 0 ? <>That is about <b>{pounds(a.best)} a month</b>, or <b>{pounds(a.each * a.payDays)} in a year</b>, on top of what you save now. {a.free < 0 ? `You spend about ${pounds(-a.free)} a month more than comes in, so the first part of any trimming closes that gap.` : a.free < a.trim ? 'Nearly all of it comes from trimming, as little is spare now.' : `About ${pounds(a.free)} a month is already spare.`}</> : a.free < 0 ? <>About {pounds(-a.free)} a month more goes out than comes in. Trimming {pounds(a.trim)} {a.trim ? 'helps, but does not close the gap yet.' : 'is not possible from everyday spending at this level.'} Try a bolder level, or look at your bills.</> : 'Little is spare at this level. Try a bolder one.'}</p>
         <p class="muted small">{SAYS[level.value]}</p>
         {extra && <p class="muted small">You are also paid twice in {fmtMonth(extra.month)}. That extra pay is spread through the year here.</p>}
         <Sums a={a} />
-      </section>
-      {a.each > 0 && <div class="cards">
-        <Card title="What that looks like">
-          <BalanceChart label="Savings over the next year" from={t} lines={[{ name: 'With this plan', points: then }, { name: 'As you are now', points: now }]} />
-          <dl class="sum">{[91, 182, 365].map((d, i) => <div key={d}><dt>In {['3 months', '6 months', 'a year'][i]}</dt><dd>{pounds(then[d])} <span class="muted">instead of {pounds(now[d])}</span></dd></div>)}</dl>
-        </Card>
-        <Card title="What is it for?">
-          <ul class="ideas">{list.map(i => <li key={i.id}><div><b>{i.name}, {pounds(i.target)}</b><small>{i.why} {i.ready && `Ready in ${fmtMonth(i.ready)} at ${pounds(i.regular)} each ${a.unit}.`}</small></div><button type="button" class="btn" aria-label={`Start: ${i.name}`} onClick={() => { const g = startGoal(t, { name: i.name, target: i.target, regular: i.regular, by: i.ready, from: i.id }); made(`Goal made: ${i.name}`, () => goals.remove(g.id)); }}>Start</button></li>)}</ul>
-          {!list.length && <p class="muted">You have started all of these. Add your own below.</p>}
-          <p class="muted small">Starting one sets money aside in your forecast. It does not move anything in your bank.</p>
-        </Card>
-      </div>}
-      <div class="cards">
+      </section> },
+      { id: 'trim', title: 'Where it could come from', head: true, el: <div class="cards">
         <Card title="Where you could trim">
           {a.cuts.length ? <ul class="trims">{(all ? a.cuts : a.cuts.slice(0, 4)).map(c => <Trim key={c.id} c={c} a={a} />)}</ul> : <p class="muted">Nothing stands out. Your everyday spending is steady from week to week.</p>}
           {a.cuts.length > 4 && !all && <button type="button" class="link" onClick={() => setAll(true)}>Show {a.cuts.length - 4} more</button>}
@@ -103,10 +92,18 @@ export const Advise = () => {
           {!spots.length && <p class="muted">No place outside bills takes much.</p>}
           <p class="muted small">These are already inside the amounts to trim.</p>
         </Card>
-      </div>
-      <ChallengeCard />
-    </>
-  );
+      </div> },
+      ...challenge,
+      ...(a.each > 0 ? [{ id: 'future', title: 'What it could become', head: true, el: <div class="cards">
+        <Card title="What that looks like">
+          <BalanceChart label="Savings over the next year" from={t} lines={[{ name: 'With this plan', points: then }, { name: 'As you are now', points: now }]} />
+          <dl class="sum">{[91, 182, 365].map((d, i) => <div key={d}><dt>In {['3 months', '6 months', 'a year'][i]}</dt><dd>{pounds(then[d])} <span class="muted">instead of {pounds(now[d])}</span></dd></div>)}</dl>
+        </Card>
+        <Card title="What is it for?">
+          <ul class="ideas">{list.map(i => <li key={i.id}><div><b>{i.name}, {pounds(i.target)}</b><small>{i.why} {i.ready && `Ready in ${fmtMonth(i.ready)} at ${pounds(i.regular)} each ${a.unit}.`}</small></div><button type="button" class="btn" aria-label={`Start: ${i.name}`} onClick={() => { const g = startGoal(t, { name: i.name, target: i.target, regular: i.regular, by: i.ready, from: i.id }); made(`Goal made: ${i.name}`, () => goals.remove(g.id)); }}>Start</button></li>)}</ul>
+          {!list.length && <p class="muted">You have started all of these. Add your own below.</p>}
+          <p class="muted small">Starting one sets money aside in your forecast. It does not move anything in your bank.</p>
+        </Card>
+      </div> }] : []),
+  ];
 };
-/** One line for the Overview. */
-export const savePitch = (t: string) => { const a = advice(t, 'steady'); return a && a.each > 0 ? `You could save about ${pounds(a.best)} a month` : a ? 'See where money could be freed up' : 'Set a target and see when it is ready'; };

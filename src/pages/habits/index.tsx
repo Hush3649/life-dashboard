@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { definePage, getPage } from '../../core/registry';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { addDays, addMonths, fmtFull, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { tintOf } from '../../core/looks';
 import { CardName, Dialog, Empty, Field, openMenu, PageHead, Segmented, Tile, toast, toastDeleted, useSortable, type MenuItem, useCardView } from '../../core/ui';
 import { sleeps, steps, workouts } from '../fitness/data';
 import { placeName, placeOf } from '../goals/data';
@@ -98,17 +98,19 @@ const List = ({ edit }: { edit: (r: Rec<Habit> | Partial<Habit>) => void }) => {
   const todays = habitsOn(t).filter(r => r.data.plan.on === 'days' || isDone(r.id, t)), done = todays.filter(r => isDone(r.id, t)).length, more = ideas().slice(0, list.length ? 4 : 8);
   return (
     <>
-      {list.length > 0 && <section class="card hab-card">
+      <Parts page="habits" list={[
+      list.length > 0 && { id: 'week', title: 'Your week', el: <section class="card hab-card">
         <header class="hab-head"><h2>{week === now ? 'This week' : `${fmtShort(week)} to ${fmtShort(addDays(week, 6))}`}</h2>
           {week === now && todays.length > 0 && <span class="muted">{done} of {todays.length} done today</span>}
           <button type="button" class="icon-btn" aria-label="Week before" onClick={() => setWeek(addDays(week, -7))}><Icon of="left" /></button>
           <button type="button" class="icon-btn" aria-label="Week after" disabled={week >= now} onClick={() => setWeek(addDays(week, 7))}><Icon of="right" /></button>
         </header>
         <ul class="hab-list" ref={ref} data-sort-list="habits">{list.map(r => <Row key={r.id} r={r} week={week} open={() => setOpen(r.id)} edit={() => edit(r)} flash={flash === r.id} />)}</ul>
-      </section>}
-      {!list.length && <Empty title="No habits yet"><p>Pick one to start with, or add your own. Some tick themselves.</p></Empty>}
-      {more.length > 0 && <section class="card hab-card"><h2>{list.length ? 'You could add' : 'Good ones to start with'}</h2>
-        <div class="hab-ideas">{more.map(i => <button type="button" key={i.title} onClick={() => { const r = addHabit(i.title!, i); toast(`${i.title} added`, { label: 'Change it', run: () => edit(r) }); }}><Tile icon={i.icon!} page="habits" /><span><b>{i.title}</b><small>{planText(i.plan ?? { on: 'days', days: [0, 1, 2, 3, 4, 5, 6] })}{i.auto && `, ticks itself ${autoText(i.auto)}`}</small></span><Icon of="plus" size={16} /></button>)}</div></section>}
+      </section> },
+      !list.length && { id: 'none', title: 'No habits yet', el: <Empty title="No habits yet"><p>Pick one to start with, or add your own. Some tick themselves.</p></Empty> },
+      more.length > 0 && { id: 'ideas', title: 'Habits you could add', el: <section class="card hab-card"><h2>{list.length ? 'You could add' : 'Good ones to start with'}</h2>
+        <div class="hab-ideas">{more.map(i => <button type="button" key={i.title} onClick={() => { const r = addHabit(i.title!, i); toast(`${i.title} added`, { label: 'Change it', run: () => edit(r) }); }}><Tile icon={i.icon!} page="habits" /><span><b>{i.title}</b><small>{planText(i.plan ?? { on: 'days', days: [0, 1, 2, 3, 4, 5, 6] })}{i.auto && `, ticks itself ${autoText(i.auto)}`}</small></span><Icon of="plus" size={16} /></button>)}</div></section> },
+      ]} />
       {old.length > 0 && <details class="done-list"><summary>Archived ({old.length})</summary><ul class="lines">{old.map(r => <li class="line" key={r.id} data-rec={r.id}><Icon of={r.data.icon} size={16} /><button type="button" onClick={() => setOpen(r.id)}><span>{r.data.title}</span><small>since {fmtShort(r.data.archived!)}</small></button><button type="button" class="link" aria-label={`Bring back ${r.data.title}`} onClick={() => habits.patch(r.id, { archived: null })}>Bring back</button></li>)}</ul></details>}
       {openRec && <Detail key={openRec.id} r={openRec} close={() => setOpen(null)} edit={() => { setOpen(null); edit(openRec); }} />}
     </>
@@ -149,7 +151,7 @@ const Keeping = () => {
     <>
       <section class="card hab-card"><p class="keep-say">{summary(list)}</p><p class="muted">Each figure covers the last four weeks. The bars go back eight.</p></section>
       <ul class="keep-grid">{list.map(x => (
-        <li class="card keep-item" key={x.id} style={{ '--tint': tintOf(x.page) }} onContextMenu={e => openMenu(e, menu(x), x.name)}>
+        <li class="card keep-item" key={x.id} style={{ '--keep': x.now === null ? undefined : `var(--${toneOf(x.now)})` }} onContextMenu={e => openMenu(e, menu(x), x.name)}>
           <header class="hab-head"><Tile icon={iconOf(x)} page={x.page} /><div class="hab-grow"><h2>{x.name}</h2><small>{x.aim}</small></div><button type="button" class="icon-btn" aria-label={`More for ${x.name}`} onClick={e => openMenu(e, menu(x), x.name)}><Icon of="dots" size={16} /></button></header>
           <p class="figure">{x.now === null ? '–' : pct(x.now)}<small>{x.now === null ? 'Nothing in the last four weeks' : <><b class={`keep-word ${toneOf(x.now)}`}>{wordFor(x.now)}</b>{changeText(x) && ` · ${changeText(x)}`}</>}</small></p>
           <Bars x={x} />
@@ -203,7 +205,7 @@ const KeepingCard = () => {
   return (
     <section class="card hab-card">
       <header class="hab-head"><h2><CardName>Keeping up</CardName></h2><button type="button" class="link" aria-label="Open keeping up" onClick={() => go('habits', 'keeping')}>Open</button></header>
-      <ul class="keep-lines">{list.map(x => <li key={x.id} style={{ '--tint': tintOf(x.page) }}><span>{x.name}</span><small>{wordFor(x.now!)}</small><b>{pct(x.now!)}</b><span class="progress"><i style={{ width: pct(x.now!) }} /></span></li>)}</ul>
+      <ul class="keep-lines">{list.map(x => <li key={x.id} style={{ '--tint': `var(--${toneOf(x.now!)})` }}><span>{x.name}</span><small>{wordFor(x.now!)}</small><b>{pct(x.now!)}</b><span class="progress"><i style={{ width: pct(x.now!) }} /></span></li>)}</ul>
     </section>
   );
 };

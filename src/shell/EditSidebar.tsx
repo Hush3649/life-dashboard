@@ -33,6 +33,7 @@ export const EditSidebar = () => {
       </form>
       <p class="muted small">To move a page, drag it in the sidebar, or right click it and choose Move to section. Tasks, goals, lists and notes can go in too: right click one and choose Add to the sidebar. On a phone, press and hold instead.</p>
       <div class="side-size">
+        <div class="set"><span>Pages</span><Segmented label="Pages" value={setting('sidebarShape')} set={v => setSetting('sidebarShape', v)} options={[{ value: 'short', label: 'A line for each section' }, { value: 'long', label: 'One long list' }]} /></div>
         <div class="set"><span>Row size</span><Segmented label="Row size" value={setting('sidebarSize')} set={v => setSetting('sidebarSize', v)} options={[{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }]} /></div>
         <label class="set"><span>Width</span><span class="slide"><input type="range" min={WIDE[0]} max={WIDE[1]} step={2} value={setting('sidebarWidth')} onInput={e => setSetting('sidebarWidth', +e.currentTarget.value)} /><output>{setting('sidebarWidth')}</output></span></label>
       </div>

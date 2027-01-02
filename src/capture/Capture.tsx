@@ -6,23 +6,19 @@ import { parsePrice } from '../pages/wishlist/data';
 import { PlaceSelect } from '../pages/goals/places';
 import { dayIn, guess, priceIn, readThought, timeIn, type Place } from './guess';
 import { fileThought } from './file';
-import { capturing, closeCapture } from './state';
+import { PLACES } from './places';
+import { settle } from './sort';
+import { keepThought } from './Think';
+import { capturing, closeCapture, filing } from './state';
 import './capture.css';
-
-const PLACES: { id: Place; name: string; page: string; icon: string }[] = [
-  { id: 'todo', name: 'Task', page: 'todo', icon: 'todo' },
-  { id: 'note', name: 'Note', page: 'notes', icon: 'note' },
-  { id: 'bookmark', name: 'Bookmark', page: 'bookmarks', icon: 'bookmark' },
-  { id: 'wish', name: 'Wishlist', page: 'wishlist', icon: 'gift' },
-  { id: 'reminder', name: 'Reminder', page: 'inbox', icon: 'bell' },
-  { id: 'event', name: 'Event', page: 'calendar', icon: 'calendar' },
-  { id: 'shopping', name: 'Shopping', page: 'shopping', icon: 'shopping-basket' },
-];
 
 export const Capture = () => {
   const t = today.value;
   const [text, setText] = useState(capturing.value ?? '');
-  const [picked, setPicked] = useState<Place | null>(null);
+  const { from, place: likely } = filing.value;
+  // A link that was shared, or a thought from the pile, is being filed. Anything else is saved first and sorted later.
+  const [open, setOpen] = useState(!!from || !!readThought(text).link);
+  const [picked, setPicked] = useState<Place | null>(likely ?? null);
   // Null means "as read from the words"; anything typed here wins.
   const [dueText, setDue] = useState<string | null>(null);
   const [priceText, setPrice] = useState<string | null>(null);
@@ -46,6 +42,7 @@ export const Capture = () => {
 
   const save = () => {
     if (!text.trim()) return setError('Write something first.');
+    if (!open) { closeCapture(); return keepThought(text); }
     const pence = parsePrice(price);
     if (place === 'wish' && pence === undefined) return setError('That price does not look right. Try 45 or 45.99.');
     // The day leaves the words only when it became the due date.
@@ -53,15 +50,17 @@ export const Capture = () => {
     const words = dated ? [day && due === day.day ? day.words : kept, thought.link].filter(Boolean).join('\n') : text;
     const f = fileThought(words, place, { due: due || null, price: pence, later, time: time || null, at });
     closeCapture();
-    toast(f.said, f.undo ? { label: 'Undo', run: f.undo } : { label: 'Open', run: () => go(f.page, f.id) });
+    if (from) settle(from, f.id ? { page: f.page, id: f.id } : null);
+    toast(f.said, f.undo && !from ? { label: 'Undo', run: f.undo } : { label: 'Open', run: () => go(f.page, f.id) });
   };
   return (
-    <Dialog title="Quick capture" onClose={closeCapture}>
+    <Dialog title={from ? 'Sort this thought' : 'Quick capture'} onClose={closeCapture}>
       <form class="capture" onSubmit={e => { e.preventDefault(); save(); }}>
         <textarea ref={box} rows={3} aria-label="What is on your mind?" placeholder="A thought, a job, a link, something you want" enterkeyhint="done" value={text}
           onInput={e => { setText(e.currentTarget.value); setError(''); }}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); } }} />
-        <div class="capture-places" role="group" aria-label="Save it as">
+        {!open && <button type="button" class="link file-it" aria-expanded={false} onClick={() => { setOpen(true); box.current!.focus(); }}>File it now</button>}
+        {open && <><div class="capture-places" role="group" aria-label="Save it as">
           {PLACES.map(p => (
             <button type="button" key={p.id} aria-pressed={place === p.id} disabled={p.id === 'bookmark' && !thought.link} title={p.id === 'bookmark' && !thought.link ? 'Needs a link' : undefined}
               onClick={() => { setPicked(p.id); setError(''); }}><Tile page={p.page} icon={p.icon} /><span>{p.name}</span></button>
@@ -73,6 +72,7 @@ export const Capture = () => {
         {place === 'shopping' && <p class="muted">Each line goes on the list as its own item.</p>}
         {place === 'wish' && <Field label="Price in pounds (optional)"><input inputMode="decimal" value={price} onInput={e => { setPrice(e.currentTarget.value); setError(''); }} /></Field>}
         {place === 'bookmark' && <Toggle label="Read it later" on={later} set={setLater} />}
+        </>}
         {error && <p class="error" role="alert">{error}</p>}
         <footer><button type="button" class="btn" onClick={closeCapture}>Cancel</button><button class="btn primary">Save</button></footer>
       </form>

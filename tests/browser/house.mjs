@@ -212,6 +212,7 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('.dialog .toggle')].find(e => e.textContent.includes('Favourite')).querySelector('input').click());
   await click('Close');
   await page.evaluate(() => { location.hash = 'home'; });
+  await page.waitForSelector('[data-tab=more]'); await page.click('[data-tab=more]');
   await wait(300);
   assert.match(await page.$eval('.hs-widget', e => e.textContent), /Corner lampOn, 50%/);
 

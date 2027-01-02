@@ -1,0 +1,16 @@
+/* Thoughts to sort. */
+.sort-card h2 small { margin-left: 8px; color: var(--muted); font-size: .875rem; font-weight: 500; } .sort-card > .link { margin-top: 8px; }
+.sort-pile { display: grid; gap: 12px; margin-top: 10px; } .sort-pile li + li { padding-top: 12px; border-top: 1px solid var(--line); }
+.sort-pile p { overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; line-height: 1.4; } .sort-pile p small { display: inline-block; margin-left: 8px; color: var(--muted); font-weight: 400; }
+.sort-into { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sort-into button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; background: var(--raised); border: 1px solid transparent; border-radius: 99px; font-size: .875rem; font-weight: 550; color: var(--muted); } .sort-into button:hover { color: var(--ink); border-color: var(--line); }
+.sort-into .likely { color: var(--ink); border-color: color-mix(in srgb, var(--accent-ink) 60%, transparent); } .sort-into .sort-more { padding: 0 9px; }
+.home-grid .sort-pile p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (min-width: 900px) { .sort-card.all li { display: flex; align-items: center; justify-content: space-between; gap: 20px; } .sort-card.all .sort-into { flex: none; margin: 0; } }
+@media (max-width: 720px) { .sort-into button { min-height: 40px; padding: 0 12px; } }
+/* The one box at the top of Home. */
+.think { display: flex; align-items: flex-end; gap: 8px; padding: 7px 7px 7px 18px; background: var(--glass); border: 1px solid var(--line); border-radius: max(var(--radius-card), 18px); box-shadow: var(--shine), var(--shadow); backdrop-filter: blur(26px) saturate(1.5); transition: border-color .15s; }
+.think:focus-within { border-color: var(--accent-ink); }
+.think textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; padding: 8px 0; background: none; border: 0; outline: 0; box-shadow: none; resize: none; field-sizing: content; font-size: 1.0625rem; line-height: 24px; }
+.think .btn { min-height: 40px; padding-inline: 20px; }
+.capture .file-it { justify-self: start; }

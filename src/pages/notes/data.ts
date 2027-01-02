@@ -16,7 +16,7 @@ export type Parts = Record<string, Value>;
 /** Daily and diary notes. */
 export interface Note { type: 'daily' | 'diary'; day: Day; title: string; parts: Parts; /** See tags.ts. */ tags?: string[] }
 /** Quick notes. They also show in the inbox until cleared from it. */
-export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean; /** The record this sticky is attached to. */ on?: string | null; tint?: string; tags?: string[] }
+export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean; /** The record this sticky is attached to. */ on?: string | null; tint?: string; tags?: string[]; /** Saved from the one box and not sorted yet. */ sort?: boolean; /** What it was made into when it was sorted. The note keeps the words as they were written. */ made?: { page: string; id: string } | null }
 export const notes = collection<Note>('note');
 export const quickNotes = collection<QuickNote>('quick-note');
 
@@ -126,6 +126,20 @@ export const writeQuick = (id: string, c: { text?: string; parts?: Parts }) => {
   if (old) quickNotes.patch(id, { ...c, parts: { ...old.data.parts, ...c.parts } });
 };
 export const writeDaily = (day: Day, parts: Parts) => writeNote(dailyId(day), 'daily', day, { parts });
+/** Adds a line to the day's first diary entry, or starts one with this id. Says how to take it back, or nothing when the line was there already. */
+export const appendDiary = (day: Day, line: string, id: string = newId()): (() => void) | null => {
+  const old = notes.all.find(r => r.data.type === 'diary' && r.data.day === day);
+  const part = formatOf('diary').find(p => p.type === 'long' && !p.off)?.id ?? 'story', was = old?.data.parts[part];
+  const text = typeof was === 'string' ? was.trimEnd() : '';
+  if (`\n${text}\n`.includes(`\n${line}\n`)) return null;
+  const at = old?.id ?? id, next = text ? `${text}\n${line}` : line;
+  writeNote(at, 'diary', day, { parts: { [part]: next } });
+  return () => {
+    // Anything written there since then stays.
+    if (notes.get(at)?.data.parts[part] !== next) return;
+    if (old) writeNote(at, 'diary', day, { parts: { [part]: was ?? '' } }); else notes.remove(at);
+  };
+};
 /** Adds a line to the first paragraph section of today's note. */
 export const appendDaily = (day: Day, text: string) => {
   let part = formatOf('daily').find(p => p.type === 'long' && !p.off);

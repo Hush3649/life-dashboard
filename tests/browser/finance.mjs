@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,7 +65,7 @@ try {
   await page.select('.sort-shop select', 'gifts');
   await shot('import');
   await click('Import', 'dialog');
-  await has('.stat', '£1,000.00');
+  await has('.ov-fig', '£1,000.00');
   await choose();
   assert((await texts('dialog .stat')).includes('Already here67left as they are'));
   await click('Cancel', 'dialog');
@@ -122,7 +123,7 @@ try {
   assert.equal((await texts('.stat'))[0].split('running')[0], monthly.split('running')[0]);
   await go('inbox');
   await has('main', 'Film Club free trial ends, then £9.99 monthly');
-  await go('home');
+  await go('home'); await oneBoard(page); await page.waitForSelector('.checkin');
   await has('.checkin h3', 'Did you pay Window cleaner, £12.00?');
   await click('Yes, paid');
   await go('subscriptions');
@@ -191,8 +192,7 @@ try {
   await click('Cancel', 'dialog');
   // Saving: a trim and an idea each become a goal in one tap, and a trim can be taken back.
   await go('finance');
-  await click('Overview', '.fin-tabs');
-  await page.$eval('.ways button:nth-child(2)', b => b.click());
+  await click('Save', '.fin-tabs');
   await wait(150);
   await has('.save-plan .hero', 'each pay day');
   const goalsNow = async () => (await texts('.card.goal h2'));

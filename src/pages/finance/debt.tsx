@@ -88,7 +88,7 @@ export const Debts = () => {
       {total > 0 && <Card title="Pay it off sooner">
         <div class="row">
           <MoneyField label="Extra each month" value={extra || null} set={p => setFin('debtExtra', Math.max(0, p ?? 0))} />
-          {owed.length > 1 && <div class="field"><span>Pay extra on</span><Segmented label="Pay extra on" value={order} options={[{ value: 'rate', label: 'Highest interest' }, { value: 'small', label: 'Smallest debt' }]} set={v => setFin('debtOrder', v)} /></div>}
+          {owed.length > 1 && <div class="field pay-first"><span>Pay extra on</span><Segmented label="Pay extra on" value={order} options={[{ value: 'rate', label: 'Most interest' }, { value: 'small', label: 'Smallest debt' }]} set={v => setFin('debtOrder', v)} /></div>}
         </div>
         {extra > 0 && plan.months !== null && <p>{plain.months === null ? <>With {money(extra)} more a month it does get cleared, by <b>{when(plan.months)}</b>.</> : <>Done <b>{plain.months - plan.months ? `${span(plain.months - plan.months)} sooner` : 'at the same time'}</b>, and <b>{money(plain.interest - plan.interest)}</b> less interest.</>}</p>}
         {owed.length > 1 && <p class="muted small">{order === 'rate' ? 'Highest interest first costs the least.' : 'Smallest first gives you a finished debt sooner, and usually costs a little more.'}</p>}

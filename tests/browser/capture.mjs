@@ -36,6 +36,8 @@ try {
   // The box takes the cursor a moment after it opens, sooner than a person can type but not than this can.
   const ready = () => page.waitForFunction(() => document.activeElement?.matches('.capture textarea'));
   await ready();
+  // Filing is there when it is wanted, and out of the way until then.
+  assert(!(await page.$('.capture-places'))); await click('File it now'); await ready();
   assert(await page.$eval('.capture-places button:nth-child(3)', b => b.disabled), 'a bookmark needs a link');
   await page.keyboard.type('Ring the garage tomorrow');
   assert.equal(await chosen(), 'Task');
@@ -49,20 +51,20 @@ try {
   assert.deepEqual(await texts('.todo-text'), ['Ring the garage']);
 
   // A reminder and an event take their day and time from the words.
-  await click('Quick capture'); await ready();
+  await click('Quick capture'); await click('File it now'); await ready();
   await page.keyboard.type('Dentist at 3pm on Friday');
   assert.equal(await chosen(), 'Event');
   assert.equal(await page.$eval('.capture input[type=time]', e => e.value), '15:00');
   await shot('capture-event');
   await page.keyboard.press('Enter'); await wait(100);
-  await click('Quick capture'); await ready();
+  await click('Quick capture'); await click('File it now'); await ready();
   await page.keyboard.type('Remind me to ring mum tomorrow at 10am');
   assert.equal(await chosen(), 'Reminder');
   await page.keyboard.press('Enter'); await wait(100);
   await tab('todo'); await click('Everything');
   assert((await texts('.todo.other')).some(t => t.startsWith('ring mumTomorrow at 10:00')), 'the reminder is kept');
 
-  await click('Quick capture'); await ready();
+  await click('Quick capture'); await click('File it now'); await ready();
   await page.keyboard.type('Desk lamp £45');
   assert.equal(await chosen(), 'Wishlist');
   await click('Note');
@@ -101,11 +103,17 @@ try {
   // The app icon's own menu.
   await page.goto(new URL(manifest.shortcuts[0].url, root).href);
   await page.waitForSelector('.capture');
+  await click('File it now');
   await page.type('.capture textarea', 'The sea was flat calm');
   assert.equal(await chosen(), 'Note');
   await click('Save');
   await tab('inbox');
   assert((await texts('.mail-title')).includes('The sea was flat calm'));
+
+  // Saved without filing: it waits in the pile, with a way to say what it is.
+  await click('Quick capture'); await ready(); await page.keyboard.type('Try the new path by the river'); await click('Save');
+  assert((await texts('.sort-pile p')).some(t => t.startsWith('Try the new path by the river')));
+  assert(!(await texts('.mail-title')).some(t => t.includes('river')), 'it is not listed twice');
   assert.deepEqual(errors, []);
   console.log('Quick capture works');
 } finally {

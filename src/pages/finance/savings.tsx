@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { addDays, daysBetween, fmtFull, fmtMonth, fmtShort, today } from '../../core/dates';
 import { Empty, Field, openMenu, toast, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
 import { emit } from '../../core/bus';
 import { entries, goalEntries, goals, goalSaved, mainPay, payPlan, putBy, type Goal } from './data';
@@ -10,7 +11,7 @@ import { money, pounds, type Pence } from './money';
 import { nextExtra } from './pay';
 import { Blocks, Card, FormDialog, MoneyField, MoneyLog, Stat } from './parts';
 import { LineChart } from './charts';
-import { Advise } from './advise';
+import { useAdvice } from './advise';
 
 const GoalEditor = ({ rec, close }: { rec?: Rec<Goal>; close: () => void }) => {
   const [d, setD] = useState<Goal>(rec?.data ?? { name: '', target: 0, start: 0, startDay: today.peek(), by: null, regular: 0, pot: null });
@@ -68,7 +69,7 @@ const Entries = ({ rec, edit, close }: { rec: Rec<Goal>; edit: () => void; close
   );
 };
 export const Savings = () => {
-  const t = today.value;
+  const t = today.value, more = useAdvice();
   const [edit, setEdit] = useState<string | 'new' | null>(null), [adding, setAdding] = useState<string | null>(null), [looking, setLooking] = useState<string | null>(null);
   const list = [...goals.all].sort((a, b) => a.createdAt - b.createdAt);
   const plan = payPlan(), extra = plan && nextExtra(plan, t), pay = mainPay();
@@ -80,13 +81,13 @@ export const Savings = () => {
   const editRec = edit && edit !== 'new' ? goals.get(edit) : undefined, addRec = adding ? goals.get(adding) : undefined, lookRec = looking ? goals.get(looking) : undefined;
   return (
     <>
-      <Advise />
-      <h2 class="part">Your savings goals</h2>
       {list.length > 0 && <div class="stats">
         <Stat label="Saved towards goals" value={money(list.reduce((n, g) => n + goalSaved(g), 0))} note={`of ${pounds(list.reduce((n, g) => n + g.data.target, 0))}`} />
         {putBy() !== 0 && <Stat label="In savings accounts" value={money(putBy())} />}
         {open.some(g => g.data.regular) && <Stat label={`Set aside each ${plan ? 'pay day' : 'month'}`} value={money(open.reduce((n, g) => n + g.data.regular, 0))} />}
       </div>}
+      <Parts page="finance:savings" list={[
+      { id: 'goals', title: 'Your savings goals', head: true, action: list.length > 0 && <button type="button" class="link" onClick={() => setEdit('new')}>New goal</button>, el: <>
       {extra && pay && open[0] && <p class="notice">Your extra pay in {fmtMonth(extra.month)} is about {money(pay.data.amount)}. On its own it would {pay.data.amount >= open[0].data.target - goalSaved(open[0]) ? 'finish' : 'move on'} {open[0].data.name}{pay.data.amount < open[0].data.target - goalSaved(open[0]) && ` by ${Math.round((pay.data.amount / open[0].data.target) * 100)}%`}.</p>}
       <div class="cards">{list.map(g => {
         const saved = goalSaved(g), p = goalPlan(g.data, saved, t), part = saved / g.data.target, full = saved >= g.data.target;
@@ -101,8 +102,10 @@ export const Savings = () => {
           </section>
         );
       })}</div>
-      {list.length ? <button type="button" class="btn self-start" onClick={() => setEdit('new')}><Icon of="plus" size={12} />New goal</button> : <Empty title="Nothing to save for yet"><p>Set a target and a date, and see what each pay day needs to put in.</p><button type="button" class="btn primary" onClick={() => setEdit('new')}>New savings goal</button></Empty>}
-      {shown.length > 3 && <Card title="Saved over time"><LineChart label="Total saved, week by week" lines={[{ name: 'Saved', points: shown.map(w => moves.filter(m => m.day <= w).reduce((n, m) => n + m.amount, 0)) }]} x={i => fmtShort(shown[i])} xFull={i => fmtFull(shown[i])} /></Card>}
+      {!list.length && <Empty title="Nothing to save for yet"><p>Set a target and a date, and see what each pay day needs to put in.</p><button type="button" class="btn primary" onClick={() => setEdit('new')}>New savings goal</button></Empty>}</> },
+      ...more,
+      shown.length > 3 && { id: 'time', title: 'Saved over time', el: <Card title="Saved over time"><LineChart label="Total saved, week by week" lines={[{ name: 'Saved', points: shown.map(w => moves.filter(m => m.day <= w).reduce((n, m) => n + m.amount, 0)) }]} x={i => fmtShort(shown[i])} xFull={i => fmtFull(shown[i])} /></Card> },
+      ]} />
       {(edit === 'new' || editRec) && <GoalEditor rec={editRec} close={() => setEdit(null)} />}
       {lookRec && <Entries rec={lookRec} edit={() => setEdit(lookRec.id)} close={() => setLooking(null)} />}
       {addRec && <AddTo rec={addRec} close={() => setAdding(null)} />}

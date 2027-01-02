@@ -37,6 +37,32 @@
 /* Cards and daily questions shrink as a whole, writing and pictures included. A box opened from inside a card stays full size. */
 @media (min-width: 721px) {
   .slot-corner { display: block; } .home-scaled { display: grid; gap: 14px; } .home-scaled :is(.slot > .card, .checkin) { zoom: var(--card-scale); } .home-scaled .card dialog { zoom: calc(1 / var(--card-scale)); }
+  /* Small print stays readable however small a card is. */
+  .home-scaled .slot > .card :is(small, .brief-block h3, .link, .days-left.small, .muted.small, .rn-when), .home-scaled .slot > .wx a, .home-scaled .checkin :is(small, .link) { font-size: max(.8125rem, calc(.78125rem / var(--card-scale))); }
   .home-scaled .checkins { gap: 14px; } .hello h1 { font-size: 2.25rem; } .hello p { font-size: 1rem; }
 }
 @media (max-width: 720px) { .wide-set { display: none; } .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }
+.home-parts { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 20px 14px; align-items: start; } .home-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .home-part.bare { position: absolute; width: 100%; height: 0; overflow: hidden; visibility: hidden; } .home-part-tools { display: flex; gap: 2px; }
+@media (max-width: 720px) { .home-parts { margin-top: 14px; } }
+/* Home one tab at a time. */
+.home-tabbed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .hello-sky::before { content: '·'; margin: 0 7px; }
+.home-tabs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.home-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px; overflow-x: auto; scrollbar-width: none; background: var(--raised); border-radius: 99px; } .home-tabs > div { display: flex; gap: 2px; }
+.home-tabs [role=tab], .tab-add { min-height: 36px; padding: 0 17px; border-radius: 99px; color: var(--muted); font-weight: 550; white-space: nowrap; transition: background .15s, color .15s; } .tab-add { display: grid; place-items: center; flex: none; padding: 0 11px; } .home-tabs :is([role=tab], .tab-add):hover { color: var(--ink); }
+.home-tabs [aria-selected=true] { background: var(--panel); color: var(--ink); box-shadow: var(--shine), var(--shadow); }
+.home-custom { flex: none; }
+.from-right { animation: tab-in .22s ease-out; --from: 28px; } .from-left { animation: tab-in .22s ease-out; --from: -28px; } @keyframes tab-in { from { opacity: 0; translate: var(--from) 0; } }
+.home-none { padding: 32px 16px; text-align: center; color: var(--muted); }
+.home-below p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding: 8px 8px 8px 16px; color: var(--muted); font-size: .9375rem; background: var(--raised); border-radius: var(--radius-card); } .home-below span { flex: 1 1 220px; } .home-below .link { padding: 0 8px; }
+.choice small { color: var(--muted); font-size: .6875rem; margin-top: -4px; }
+.run-card h2, .sort-card h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .run-card h2 small { color: var(--muted); font-size: .875rem; font-weight: 500; }
+.run-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; } .run-facts b { font-size: 1.625rem; font-weight: 650; letter-spacing: -.02em; } .run-facts small { font-size: .875rem; font-weight: 500; color: var(--muted); letter-spacing: 0; } .run-how { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.checkins.one { position: relative; display: block; } .checkins.one > .icon-btn { position: absolute; right: 6px; top: 7px; } .checkins.one > .checkin:not(:last-child) { padding-right: 48px; } .checkins.one .checkin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 10px 8px 18px; } .checkins.one .checkin > small { display: none; } .checkins.one h3 { flex: 1; min-width: 180px; font-size: 1rem; } .checkins.one .rating { display: flex; align-items: center; gap: 10px; } .checkins.one .rating > div { display: flex; gap: 6px; } .checkins.one .rating p { display: none; } .checkins.one .btn { min-height: 36px; } .checkins.one .choices { display: flex; flex-wrap: wrap; gap: 6px; } .checkins.one form input { max-width: 180px; }
+@media (max-width: 720px) {
+  .home-tabbed { gap: 10px; } .home-tabs { flex: 1; } .home-tabs > div { flex: 1 0 auto; } .home-tabs [role=tab] { flex: 1 0 auto; min-height: 40px; padding: 0 11px; font-size: .9375rem; } .home-custom { width: 44px; min-height: 44px; padding: 0; justify-content: center; } .home-custom span { display: none; }
+  .home-tabbed .home-scaled { display: flex; flex-direction: column; gap: 12px; } .home-tabbed .checkins { order: 2; }
+}
+.hello.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .home-day { flex: 1; text-align: right; color: var(--muted); font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) { .home-day { display: none; } }
+/* A card with nothing in it today keeps its place, but its buttons must not lie on top of another card's. */
+.slot:not(:has(> .card)) { visibility: hidden; pointer-events: none; }

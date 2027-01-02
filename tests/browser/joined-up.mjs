@@ -2,6 +2,7 @@
 import { createServer } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
@@ -28,6 +29,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 1500 });
   await page.goto('http://localhost:4291/');
+  await page.waitForSelector('.hello'); await oneBoard(page);
   await page.waitForSelector('.brief');
   await page.evaluate(async () => {
     const { put } = await import('/src/core/store.ts'), { addDays, today } = await import('/src/core/dates.ts');
@@ -46,8 +48,13 @@ try {
   });
   await wait(300);
 
-  // Home: every kind of task is there, and picking one puts it in three places.
+  // Home says each thing once: what the briefing has is not in the To do card.
   const card = '.tasks-card';
+  assert.match(await text(card), /What today needs is in the briefing.*Starred 1 Order a new bin.*No date yet 5/);
+  assert.doesNotMatch(await text(card), /pension helpline/);
+  // With that off, every kind of task is there, and picking one puts it in three places.
+  await page.evaluate(async () => (await import('/src/core/settings.ts')).setSetting('homeOnce', false));
+  await wait(200);
   assert.match(await text(card), /Due this week 1 Ring the pension helpline Today.*Starred 1 Order a new bin.*No date yet 5/);
   assert.match(await text('.brief-tasks'), /Ring the pension helpline due today/);
   await click('Pick what matters most today', card);

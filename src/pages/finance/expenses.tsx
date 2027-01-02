@@ -1,14 +1,15 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { fmtFull, fmtLong, today } from '../../core/dates';
 import { attempt, Empty, Field, openMenu, Segmented, toast, toastDeleted, Toggle, Dialog, renameItem } from '../../core/ui';
 import { saveFile, toCsv } from '../../core/download';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
-import { accounts, addCategory, addTx, allCategories, between, cat, categories, entries, fin, firstCatName, mainAccount, payPlan, renameShop, setBudget, setCategory, setFin, shopKey, shopOf, totals, txs, type Cat, type Entry, type Tx } from './data';
-import { byCategory } from './sums';
+import { accounts, addCategory, addTx, allCategories, between, cat, categories, dismiss, dismissed, entries, fin, firstCatName, mainAccount, payPlan, remember, renameShop, setBudget, setCategory, setFin, shopKey, shopOf, totals, txs, type Cat, type Entry, type Tx } from './data';
+import { byCategory, unsorted, type Unsorted } from './sums';
 import { money, pounds, type Pence } from './money';
 import { periodAt } from './pay';
-import { Amount, Card, CategorySelect, RowTools, FormDialog, importing, MoneyField } from './parts';
+import { finding, Amount, Card, CategorySelect, RowTools, FormDialog, importing, MoneyField } from './parts';
 
 export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) => {
   const entry = rec && entries.value.find(e => e.id === rec.id);
@@ -89,20 +90,40 @@ const TxRow = ({ e, edit }: { e: Entry; edit: () => void }) => {
     </li>
   );
 };
+/** Asks once about each shop or person the bank could not place. An answer covers every payment to them, past and future. */
+const SortRow = ({ u, see }: { u: Unsorted; see: () => void }) => {
+  const pick = (c: string) => {
+    if (c === 'general') { const { id } = dismiss(`sort:${u.key}`); toast(`${u.name} stays in ${cat(c).name}`, { label: 'Undo', run: () => dismissed.remove(id) }); return; }
+    const called = shopOf(u.key)?.name ?? '';
+    setCategory(txs.get(u.tx)!, c, true);
+    toast(`${u.name} is now ${cat(c).name}`, { label: 'Undo', run: () => remember(u.key, called, '') });
+  };
+  return (
+    <li class="sort-row"><button type="button" onClick={see}><b>{u.name}</b><small>{u.n === 1 ? `Once, ${fmtFull(u.last)}` : `${u.n} payments, last ${fmtFull(u.last)}`}</small></button><b>{money(u.sum)}</b>
+      <select aria-label={`What was ${u.name}?`} value="" onChange={e => { if (e.currentTarget.value) pick(e.currentTarget.value); }}><option value="">What was it?</option>
+        <optgroup label="Spending">{allCategories().filter(c => c.kind === 'spend' && c.id !== 'general').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+        <optgroup label="Not spending">{allCategories().filter(c => c.kind === 'move').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+        <option value="general">Leave it as it is</option></select></li>
+  );
+};
 export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
   const t = today.value, mode = fin('period'), plan = payPlan();
   // In the first days of a month there may be nothing yet, so start on the one before.
   const [back, setBack] = useState(() => { const now = periodAt(t, mode, plan); return between(now.from, now.to).length ? 0 : 1; });
   const [pick, setPick] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [show, setShow] = useState(60);
+  useEffect(() => { if (finding.value) { setQ(finding.value); setPick(null); finding.value = ''; } }, [finding.value]);
+  const [show, setShow] = useState(60), [pots, setPots] = useState(false), [every, setEvery] = useState(false);
   const [catEdit, setCatEdit] = useState<Cat | 'new' | null>(null), [allCats, setAllCats] = useState(false);
   const p = periodAt(t, mode, plan, back);
   const rows = byCategory(t, mode, back), sums = totals(between(p.from, p.to));
   const top = Math.max(1, ...rows.map(r => Math.max(r.spent, r.budget ?? 0, r.usual ?? 0)));
   const words = q.trim().toLowerCase();
   // A search looks through everything, not only the period on screen.
-  const list = (words ? entries.value.filter(e => `${e.shown} ${e.name} ${e.text} ${e.notes} ${cat(e.cat).name} ${Math.abs(e.amount) / 100}`.toLowerCase().includes(words)) : between(p.from, p.to)).filter(e => !pick || e.cat === pick);
+  const found = (words ? entries.value.filter(e => `${e.shown} ${e.name} ${e.text} ${e.notes} ${cat(e.cat).name} ${Math.abs(e.amount) / 100}`.toLowerCase().includes(words)) : between(p.from, p.to)).filter(e => !pick || e.cat === pick);
+  // Money going between a person's own pots is most of the lines and none of the spending, so it waits behind a button.
+  const moves = words || (pick && cat(pick).kind === 'move') ? [] : found.filter(e => e.kind === 'move'), list = moves.length && !pots ? found.filter(e => e.kind !== 'move') : found;
+  const loose = unsorted();
   const days = [...new Set(list.slice(0, show).map(e => e.day))];
   const shopsTop = [...between(p.from, p.to).filter(e => e.kind === 'spend').reduce((m, e) => { const o = m.get(e.key) ?? { name: e.shown, n: 0, sum: 0 }; return m.set(e.key, { ...o, n: o.n + 1, sum: o.sum - e.amount }); }, new Map<string, { name: string; n: number; sum: number }>()).values()].sort((a, b) => b.sum - a.sum).slice(0, 5);
   const save = () => attempt(() => saveFile(`payments-${p.from}.csv`, toCsv([['Date', 'Name', 'Category', 'Amount', 'Account', 'Notes'], ...list.map(e => [e.day, e.shown, cat(e.cat).name, e.amount / 100, accounts.get(e.account)?.data.name, e.notes])]), 'text/csv'));
@@ -115,7 +136,12 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
         <button type="button" class="btn" aria-label="Later" disabled={back === 0} onClick={() => setBack(back - 1)}><Icon of="right" size={14} /></button>
         {plan && <Segmented label="Show by" value={mode} options={[{ value: 'month', label: 'Month' }, { value: 'pay', label: 'Pay period' }]} set={m => { setFin('period', m); setBack(0); }} />}
       </div>
-      <div class="cards">
+      <Parts page="finance:expenses" list={[
+      loose.length > 0 && { id: 'sort', title: 'What were these?', el: <Card title="What were these?" action={<span class="muted small">{money(loose.reduce((n, u) => n + u.sum, 0))} with no category</span>}>
+        <ul class="sort-rows">{loose.slice(0, every ? 40 : 3).map(u => <SortRow key={u.key} u={u} see={() => { setQ(u.name); setPick(null); }} />)}</ul>
+        {loose.length > 3 && <button type="button" class="link" onClick={() => setEvery(!every)}>{every ? 'Show the biggest three' : `Show ${Math.min(40, loose.length) - 3} more`}</button>}
+      </Card> },
+      { id: 'spent', title: 'Spent', el: <div class="cards">
         <Card title="Spent" action={<button type="button" class="link" onClick={() => setAllCats(true)}>Categories</button>}>
           <p class="hero">{money(sums.out)}</p>
           <ul class="cat-bars">{rows.map(r => {
@@ -134,14 +160,16 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
           {!rows.length && <p class="muted">Nothing spent in this time.</p>}
         </Card>
         {shopsTop.length > 0 && <Card title="Where most went"><ul class="lines">{shopsTop.map(s => <li class="line" key={s.name}><button type="button" onClick={() => { setQ(s.name); setPick(null); }}><span>{s.name}<small class="block">{s.n === 1 ? 'Once' : `${s.n} times`}</small></span><b>{money(s.sum)}</b></button></li>)}</ul></Card>}
-      </div>
-      <section class="card fin-card">
+      </div> },
+      { id: 'payments', title: 'Payments', el: <section class="card fin-card">
         <header><h2>{words ? 'Found' : 'Payments'}{pick ? `: ${cat(pick).name}` : ''}</h2><span class="actions">{pick && <button type="button" class="link" onClick={() => setPick(null)}>Show all</button>}<button type="button" class="link" disabled={!list.length} onClick={() => void save()}>Export</button></span></header>
         <input type="search" aria-label="Search payments" placeholder="Search every payment" value={q} onInput={e => { setQ(e.currentTarget.value); setShow(60); }} />
+        {moves.length > 0 && <button type="button" class="chip pots-chip" aria-pressed={pots} onClick={() => setPots(!pots)}>{pots ? 'Hide' : 'Show'} {moves.length} {moves.length === 1 ? 'move' : 'moves'} between your own pots</button>}
         {days.map(d => <div key={d}><h3>{d.slice(0, 4) === t.slice(0, 4) ? fmtLong(d) : fmtFull(d)}</h3><ul class="lines">{list.slice(0, show).filter(e => e.day === d).map(e => <TxRow key={e.id} e={e} edit={() => open(txs.get(e.id))} />)}</ul></div>)}
         {!list.length && <p class="muted">{words ? 'No payment matches that.' : 'No payments here.'}</p>}
         {list.length > show && <button type="button" class="btn" onClick={() => setShow(show + 100)}>Show more ({list.length - show})</button>}
-      </section>
+      </section> },
+      ]} />
       {allCats && <Categories edit={setCatEdit} close={() => setAllCats(false)} />}
       {catEdit && <CategoryEditor key={catEdit === 'new' ? 'new' : catEdit.id} c={catEdit === 'new' ? undefined : catEdit} close={() => setCatEdit(null)} />}
     </>

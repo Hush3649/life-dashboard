@@ -14,6 +14,7 @@ npm run dev          # local only, no account needed
 npm test             # logic
 node tests/browser/smoke.mjs                    # the whole app in Chrome, desktop and phone
 node tests/browser/home.mjs                     # home cards, dragging, pictures, right-click menus
+node tests/browser/everyday.mjs                 # the one box, sorting thoughts, Home in tabs, the short sidebar, a phone's first screen
 node tests/browser/sidebar.mjs                  # own sections, archive, sidebar size and reset
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
 node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
@@ -96,7 +97,7 @@ The script compiles nothing, because Smart App Control may stop that: it is XAML
 
 ## Quick capture
 
-`src/capture`: one box for a thought, opened by the button at the top, Alt+N, the app icon's menu or Android's share menu (`share_target` in the manifest, which opens `./?title=&text=&url=`). `guess.ts` suggests where it belongs, `file.ts` saves it with that page's own `add` function. Open it from anywhere with `openCapture(text)`. Nothing is saved until Save is pressed, because any web page can link to that address.
+`src/capture`: one box for a thought, at the top of Home (`Think.tsx`) and opened by the button at the top, Alt+N, the app icon's menu or Android's share menu (`share_target` in the manifest, which opens `./?title=&text=&url=`). Saving asks nothing. The thought is a quick note with `sort: true`, and waits in a pile on Home, in the inbox and in the weekly review (`Pile.tsx`) until it is made a task, a plan (a goal), a diary line or a note. `sort.ts` does that: the note always stays with its words as written, and `made` says what it became. "File it now" in the box is the other way, for one that is wanted somewhere straight away. `guess.ts` suggests where it belongs, `file.ts` saves it with that page's own `add` function. Open it from anywhere with `openCapture(text)`. Nothing is saved until Save is pressed, because any web page can link to that address.
 
 ## The cat
 
@@ -113,11 +114,15 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Icons: `<Icon of="wallet" />`, names in `src/core/icons.tsx` (Lucide). `<Tile icon="wallet" tint="var(--green)" />` puts one on a soft square.
 - Colours: `--blue --green --teal --yellow --orange --red --pink --purple --grey`, `--good --warn --bad`, `--accent` for the one main action. Surfaces: `--glass` for cards, `--raised` for fields and tracks, `--panel` for anything that must not be see-through, `--line` for hairlines.
 - Shapes: `--radius` for controls, `--radius-card` for cards, `--radius-small` for small marks. Progress is `<span class="progress"><i style="width:40%" /></span>`, tinted with `--tint`. Big numbers are `.figure`, small labels above them `.eyebrow`.
+- The app's icon is a red heart: `public/heart.svg` for browser tabs, `heart-192.png` and `heart-512.png` for installed apps. Give a changed icon a new file name, or installed copies may keep the old one.
 - No square meters, hard borders, dashed boxes or coloured stripes down one side.
 
 ## Home and menus
 
 - `src/pages/home`: `cards.tsx` says what can be a card (built-in ones in `builtin.ts`, page widgets, sidebar sections, pinned things), `layout.ts` packs them into columns, `Grid.tsx` moves them. A widget that returns nothing is hidden, unless the card was added by hand: then a plain card for that page shows.
+- Home has three shapes (`homeShape()`). In tabs (`homeTabbed`, the usual way) `tabs.ts` says what the tabs are and which one a card belongs in until it is moved (`usualTab`), `Tabs.tsx` draws them, and a computer offers to move what does not fit on the screen. Widths, heights and columns there are kept in `inTab`.
+- Home in sections (`homeParts`) gives each sidebar section its own `Grid`; `partOf` says which one a card is in and `spans` lets small sections share a row. Widths, heights and columns chosen there are kept in `inPart`, apart from those of the one board. `spots()` always gives the ones in use, so save through `saveSpots`, `savePart` or `changeCard`.
+- Each thing once (`homeOnce`): what the briefing shows is in `saidAlready()` (`once.ts`). Leave those ids out of any other card that lists tasks or dates.
 - The `homeScale` setting, and `scale` on one card, size cards as a whole with CSS `zoom` (computers only), so build cards at normal size. A card can be half a column wide (`layout.ts` counts in half columns) or given a height by hand, where it scrolls inside itself. Every look is in the card's `HomeSpot` and can be reset.
 - Views: list more ways of showing a card in `views` (on the page for its `widget`, or on a `HomeCard`), and read the chosen one in the card with `useCardView()`. "Just the heading" comes by itself, and so does "List" for pages with records or dates.
 - Any other page can be shown smaller, bigger or as a list (`pageScale`, `pageList`, `Sizes.tsx`). `getBoundingClientRect` gives screen pixels there; divide by `currentCSSZoom` before writing them back into a style.
@@ -126,9 +131,24 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Pictures: `<Photo>` and home cards can be changed or removed by right click. Choices are `card-picture` records, uploads are ordinary files.
 - Names: Everything on show can be renamed. An ordinary record gets `renameItem(value, save)` in its menu. Things that come with the app, such as pages, sidebar sections and home cards, get `renameNamed(what, first)`, kept as `name` records (`src/core/names.ts`). A page's `title` and `groupName(id)` already give the chosen name. Put a widget's heading in `<CardName>` so renaming its card works.
 - Anything that can be added can also be edited and deleted, entries in a history included. Names from a bank or a smart home service are never overwritten, because each refresh writes them again: the chosen name sits beside them (`fin-shop`, `called`, `labels`, `place`).
+- Sidebar: short (`sidebarShape`, a line for each section with one open at a time, then starred and lately used pages) or one long list. Lately used pages (`recent` in `core/nav.ts`) stay on the device.
 - Sidebar: sections, their order and what is in them are settings (`layout`, `sections`, `sectionsOff`). `currentLayout()` is what shows, `fullLayout()` also has what is archived: change the order with that one. A tab is a page id or `rec:<record id>`, so check `getPage(tab)`. Steps that can be undone are in `src/shell/sections.ts`.
 - Archive: `archive(id, along)` in `core/store.ts` hides a record everywhere by treating it as deleted, marked `_archived` so that it is never cleared away. Any row with `data-rec` offers it if its kind is in `src/archive/menu.ts` or says `archive: true`. An archived page drops out of `allPages()`, so its dates, reminders and cards go quiet; `everyPage()` still has it.
 - `data-out="<card id>"` inside the sidebar lets a thing be dragged onto the home page.
+
+## Sections on a page
+
+Give a page with more than one part to it `<Parts page="finance:overview" list={[{ id, title, el }]} />` (`src/core/Parts.tsx`). Its heading then shows Arrange, and each part can be moved, folded and hidden, kept in the `pageParts` setting. Add `head: true` to show the title with a line beside it, and leave it out when the card inside has a heading. Keep the `id`s: saved choices use them. New parts go after the one they follow in the list. Figures that matter most stay above, outside `Parts`. Finance's `.stats` is the strip for those.
+
+Payments nobody has given a category (`unsorted()` in `finance/sums.ts`) are asked about once for each shop on the Spending tab. Moves between a person's own pots are behind a button in the list of payments, never in what was spent.
+
+## Trackers, questions in search, and long lists
+
+**Trackers** (`src/pages/trackers`) keeps whatever a person wants to write down: a number, a yes or no, a score, money or words. A `tracker` says what it is and a `tracker-entry` is one answer on one day. With `adds` on, a day's entries are added up; otherwise the latest counts. A day with nothing written down is a gap, never a zero. Each tracker can have a card on Home and a daily question, and can be saved as a spreadsheet.
+
+**Questions in search.** `src/core/ask.ts` reads which days a question names and which words are left. A page answers for its own records with `answers` in its `definePage`, returning nothing when the question is not for it; `src/shell/Search.tsx` adds dates from every page ("when is the MOT", "what is due this week"). Each answer says what it was worked out from. Typing a tracker's name and a value ("mood 4") writes it down.
+
+**Long lists** are one surface with lines between the rows (`rows` in settings: Compact or Roomy). The **Inbox** shows what has not been read first. What was unread on arrival stays where it is until the page is opened again. In **Keeping up**, a bar's colour means how it is going, not which page it came from.
 
 ## Add a page
 

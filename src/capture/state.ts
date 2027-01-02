@@ -1,9 +1,11 @@
 import { signal } from '@preact/signals';
-import { fromShare } from './guess';
+import { fromShare, type Place } from './guess';
 
 /** The text the box opens with, or null while it is shut. */
 export const capturing = signal<string | null>(null);
-export const openCapture = (text = '') => { capturing.value = text; };
+/** How it was opened: to file a thought from the pile (`from`), and where that is likely to go. */
+export const filing = signal<{ from?: string; place?: Place }>({});
+export const openCapture = (text = '', as: { from?: string; place?: Place } = {}) => { filing.value = as; capturing.value = text; };
 export const closeCapture = () => {
   capturing.value = null;
   // What was shared stays in the address until now, so a reload or a sign-in on the way does not lose it.
