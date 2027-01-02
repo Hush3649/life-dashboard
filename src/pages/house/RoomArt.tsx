@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { night } from '../../core/nights';
 import { isDark, motionReduced } from '../../core/theme';
-import { falls, H, light, placesIn, W, weather, type Lit, type Mood, type RoomKind } from './scene';
+import { animate, H, light, moves, placesIn, W, type Lit, type Mood, type RoomKind } from './scene';
 
 /** A room at night. It redraws when something in it changes, and only moves while it is on screen. */
 export const RoomArt = ({ kind, lit, tap }: { kind: RoomKind; lit: Lit; tap: { main?: () => void; lamp?: () => void } }) => {
@@ -11,7 +11,7 @@ export const RoomArt = ({ kind, lit, tap }: { kind: RoomKind; lit: Lit; tap: { m
   useEffect(() => {
     const canvas = ref.current, ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const moves = falls(mood), drifts = !!lit.aurora?.on;
+    const busy = moves(kind, mood, lit), drifts = !!lit.aurora?.on;
     let next = light(kind, mood, lit, 0);
     const from = shown.current ?? next, frame = ctx.createImageData(W, H);
     let fade = calm || from === next ? 1 : 0, tick = 0, seen = true, timer = 0;
@@ -20,13 +20,13 @@ export const RoomArt = ({ kind, lit, tap }: { kind: RoomKind; lit: Lit; tap: { m
       if (fade < 1) { fade = Math.min(1, fade + 0.2); for (let i = 0; i < next.length; i++) base[i] = from[i] + (next[i] - from[i]) * fade; } else base.set(next);
       shown.current = base;
       frame.data.set(base);
-      weather(kind, mood, base, frame.data, tick);
+      animate(kind, mood, lit, base, frame.data, tick);
       ctx.putImageData(frame, 0, 0);
     };
     const step = () => {
       if (!seen || document.hidden) return;
       tick++;
-      if (fade < 1 || (drifts && tick % 6 === 0)) { if (drifts && fade >= 1) next = light(kind, mood, lit, tick / 30); draw(); } else if (moves) { const r = weather(kind, mood, base, frame.data, tick); if (r) ctx.putImageData(frame, 0, 0, ...r); } else if (!drifts) clearInterval(timer);
+      if (fade < 1 || (drifts && tick % 6 === 0)) { if (drifts && fade >= 1) next = light(kind, mood, lit, tick / 30); draw(); } else if (busy) { for (const r of animate(kind, mood, lit, base, frame.data, tick)) ctx.putImageData(frame, 0, 0, ...r); } else if (!drifts) clearInterval(timer);
     };
     draw();
     if (calm) return;

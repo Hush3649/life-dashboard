@@ -155,6 +155,14 @@ try {
   await wait(2800);
   assert.equal(await status('Corner lamp'), 'Off', 'it looked again and showed the truth');
 
+  // The picture moves for what is on, and keeps still for what is off.
+  const steam = () => page.evaluate(() => { const c = [...document.querySelectorAll('.hs-room')].find(r => r.textContent.includes('Kettle plug')).querySelector('canvas'); return [...c.getContext('2d').getImageData(113, 51, 12, 20).data].join(); });
+  const moving = async () => { const a = await steam(); await wait(700); return a !== await steam(); };
+  assert.equal(await moving(), true, 'the kettle steams while its plug is on');
+  await click('Kettle plug');
+  await wait(900);
+  assert.equal(await moving(), false, 'and stops when it is off');
+
   // Each socket is its own switch, and the one the internet is on asks first.
   assert.equal(await page.$('[role=switch][aria-label="Desk lead"]'), null, 'no single button for a whole lead');
   await click('Xbox, Desk lead');

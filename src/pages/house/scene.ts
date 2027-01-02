@@ -11,7 +11,7 @@ type RGB = [number, number, number];
 /** Brightness runs from 0 to 1. */
 export interface Glow { on: boolean; bright: number; colour: RGB }
 /** What is switched on in a room, as far as the picture can show it. */
-export interface Lit { main?: Glow; lamp?: Glow; aurora?: Glow; tv?: boolean; heat?: boolean; laptop?: boolean; leds?: Partial<Record<'router' | 'echo' | 'speaker' | 'plug', boolean>>; curtain?: boolean }
+export interface Lit { main?: Glow; lamp?: Glow; aurora?: Glow; tv?: boolean; heat?: boolean; laptop?: boolean; console?: boolean; blanket?: boolean; phone?: boolean; kettle?: boolean; leds?: Partial<Record<'router' | 'echo' | 'speaker' | 'plug', boolean>>; curtain?: boolean }
 export const W = 400, H = 150;
 const FLOOR = 118;
 
@@ -34,12 +34,12 @@ const MOODS: Record<Mood, { bg: RGB; sky: RGB[]; far: RGB; near: RGB; win: RGB; 
   still: { bg: rgb('#060909'), sky: ['#060a0b', '#0a1315', '#0f1d1f', '#17292a'].map(rgb), far: rgb('#102021'), near: rgb('#070d0e'), win: rgb('#d9cf96'), neon: [rgb('#e2485c'), rgb('#7fd6c2')], ambient: [0.085, 0.125, 0.125], moon: [0.1, 0.19, 0.18], fall: [] },
   dawn: { bg: rgb('#d5d8dc'), sky: ['#a3b1c4', '#bac5d1', '#d5d5d3', '#ecd9c4'].map(rgb), far: rgb('#a5b0bf'), near: rgb('#7d8999'), win: rgb('#ffe2b0'), neon: [rgb('#c4574a'), rgb('#6f8fb5')], ambient: [0.66, 0.69, 0.74], moon: [0.4, 0.36, 0.3], fall: [] },
 };
-export const falls = (m: Mood) => MOODS[m].fall.length > 0;
 
 /** `glass` is the view outside, which lamps do not light. `wall` is where a projector lands. */
 const SOLID = 0, WALL = 1, GLASS = 2;
 interface Spot { x: number; y: number }
-interface Room { alb: Float32Array; emi: Float32Array; kind: Uint8Array; windows: [number, number, number, number][]; main: Spot; lamp: Spot; tv?: [number, number, number, number]; laptop?: [number, number, number, number]; heat?: [number, number, number, number]; leds: Partial<Record<'router' | 'echo' | 'speaker' | 'plug', Spot>>; outdoors?: boolean }
+type Rect = [x: number, y: number, w: number, h: number];
+interface Room { alb: Float32Array; emi: Float32Array; kind: Uint8Array; windows: [number, number, number, number][]; main: Spot; lamp: Spot; tv?: [number, number, number, number]; laptop?: [number, number, number, number]; heat?: Rect; blanket?: Rect; phone?: Spot; console?: Spot; kettle?: Spot; /** Where music notes may rise from. */ notes?: Spot; leds: Partial<Record<'router' | 'echo' | 'speaker' | 'plug', Spot>>; outdoors?: boolean }
 
 const paint = (kind: RoomKind, mood: Mood): Room => {
   const p = MOODS[mood], n = W * H, alb = new Float32Array(n * 3), emi = new Float32Array(n * 3), map = new Uint8Array(n);
@@ -106,8 +106,9 @@ const paint = (kind: RoomKind, mood: Mood): Room => {
     if (plain) { block(216, 92, 66, 26, '#76594c'); box(216, 104, 66, 1, '#4e3b36'); frame(222, 34, 30, 36, '#54658a', '#c29a86'); frame(260, 44, 20, 24, '#7a6784', '#d2b48c'); tableLamp(232, 92); books(246, 92, 26); room.leds = { plug: { x: 275, y: 97 }, echo: { x: 270, y: 90 }, router: { x: 275, y: 101 }, speaker: { x: 220, y: 97 } }; }
     else {
       block(214, 99, 76, 19, '#6e5449'); box(216, 102, 35, 13, '#4c3a36'); box(253, 102, 35, 13, '#4c3a36'); screen(222, 62, 60, 34); box(248, 97, 8, 2, '#23252f'); room.tv = [222, 62, 60, 34];
-      block(256, 105, 18, 7, '#2a2c36'); block(227, 104, 12, 9, '#30323e'); oval(233, 108.5, 3, 3, '#6a6d7e'); oval(286, 95, 3, 4, '#34363f');
-      room.leds = { plug: { x: 270, y: 108 }, speaker: { x: 229, y: 105 }, echo: { x: 286, y: 92 }, router: { x: 220, y: 110 } };
+      block(256, 105, 18, 7, '#2a2c36'); block(227, 104, 12, 9, '#30323e'); oval(233, 108.5, 3, 3, '#6a6d7e'); oval(150, 76, 3, 3.4, '#34363f');
+      room.console = { x: 270, y: 108 };
+      room.leds = { plug: { x: 247, y: 111 }, speaker: { x: 229, y: 105 }, echo: { x: 150, y: 73 }, router: { x: 220, y: 110 } };
       frame(236, 30, 34, 22, '#4d5f86', '#b48a86'); floorLamp(209, 56);
     }
     // Radiator under the window, and the armchair beside it
@@ -124,7 +125,7 @@ const paint = (kind: RoomKind, mood: Mood): Room => {
     block(214, 91, 38, 26, '#2f323d'); box(218, 99, 30, 14, '#171820'); box(218, 97, 30, 1, '#b5b9c4'); for (const x of [219, 225, 240, 246]) box(x, 93, 2, 2, '#b5b9c4');
     block(222, 50, 42, 4, '#9ea3ad'); block(224, 78, 16, 7, '#8d4b45'); box(221, 79, 3, 1, '#3a2f31'); box(240, 79, 3, 1, '#3a2f31'); box(224, 76, 16, 2, '#b0645a');
     box(170, 84, 26, 2, '#9ea3ad'); box(183, 74, 1, 11, '#c6ccd0'); box(183, 74, 7, 1, '#c6ccd0'); box(189, 74, 1, 4, '#c6ccd0');
-    block(114, 74, 11, 12, '#b9bcc6'); box(125, 76, 2, 7, '#3c3e50'); box(117, 72, 5, 2, '#3c3e50'); block(133, 79, 7, 7, '#c9a06f'); block(142, 80, 6, 6, '#8d9db8'); plant(160, 78, 0.55, '#a86f5c');
+    block(114, 74, 11, 12, '#b9bcc6'); box(125, 76, 2, 7, '#3c3e50'); box(117, 72, 5, 2, '#3c3e50'); room.kettle = { x: 119, y: 71 }; block(133, 79, 7, 7, '#c9a06f'); block(142, 80, 6, 6, '#8d9db8'); plant(160, 78, 0.55, '#a86f5c');
     box(64, 64, 34, 2, '#76594c'); for (const x of [66, 74, 82, 90]) block(x, 58, 6, 6, x % 4 ? '#c9a06f' : '#8d9db8'); books(64, 86, 24);
     block(274, 36, 40, 82, '#b4bac2'); box(274, 66, 40, 1, '#7c828c'); box(278, 54, 2, 9, '#6a707a'); box(278, 70, 2, 18, '#6a707a'); box(292, 74, 8, 9, '#c9a06f'); box(302, 78, 6, 7, '#8f6a86'); plant(296, 27, 0.8);
     rug(150, 80, '#6a7c86', '#b0aFa0'.toLowerCase()); room.leds = { plug: { x: 119, y: 84 }, echo: { x: 146, y: 78 }, router: { x: 270, y: 82 }, speaker: { x: 104, y: 82 } }; room.lamp = { x: 243, y: 56 };
@@ -137,10 +138,11 @@ const paint = (kind: RoomKind, mood: Mood): Room => {
     for (let x = 124; x < 228; x++) { const y = 88 + Math.round(Math.sin((x - 124) / 13) * 1.6 + Math.sin(x / 5) * 0.6); for (let j = y; j < 113; j++) dot(x, j, rgb(j === y ? '#a79bc8' : (x * 3 + j * 5) % 41 < 2 ? '#62578a' : j > 104 ? '#665b8d' : '#7c70a6')); }
     for (let x = 124; x < 152; x++) { const y = 88 + Math.round(Math.sin((x - 124) / 13) * 1.6); for (let j = y; j < y + 9; j++) dot(x, j, rgb(j === y ? '#e9e4ee' : '#c6bed2')); }
     block(226, 84, 4, 34, '#5d4742'); box(104, 114, 124, 2, '#3b2f33');
-    block(236, 96, 30, 22, '#76594c'); box(238, 106, 26, 1, '#4e3b36'); box(250, 101, 3, 1, '#c6b6a4'); box(250, 111, 3, 1, '#c6b6a4'); tableLamp(246, 96); oval(260, 93, 3, 3, '#3a3d4a'); box(239, 94, 5, 2, '#8d5d5b');
+    block(236, 96, 30, 22, '#76594c'); box(238, 106, 26, 1, '#4e3b36'); box(250, 101, 3, 1, '#c6b6a4'); box(250, 111, 3, 1, '#c6b6a4'); tableLamp(246, 96); oval(260, 93, 3, 3, '#3a3d4a'); block(238, 86, 6, 10, '#23252f'); box(239, 87, 4, 8, '#15161d'); room.phone = { x: 239, y: 87 };
+    block(156, 69, 11, 12, '#30323e'); oval(161.5, 76.5, 3.4, 3.4, '#6a6d7e'); oval(161.5, 76.5, 1, 1, '#30323e'); oval(161.5, 71.6, 1.2, 1.2, '#6a6d7e'); room.notes = { x: 162, y: 66 }; room.blanket = [124, 88, 104, 25];
     box(184, 86, 16, 1, '#a9adb8'); screen(185, 76, 14, 9); room.laptop = [185, 76, 14, 9];
     plant(282, 108, 1.3); block(300, 88, 50, 30, '#6e5449'); frame(306, 38, 36, 34, '#46537c', '#9a86b0'); books(306, 88, 30);
-    rug(140, 110, '#56688a', '#a99cb4'); room.leds = { echo: { x: 260, y: 90 }, plug: { x: 241, y: 93 }, speaker: { x: 264, y: 100 }, router: { x: 346, y: 92 } };
+    rug(140, 110, '#56688a', '#a99cb4'); room.leds = { echo: { x: 260, y: 90 }, plug: { x: 263, y: 113 }, speaker: { x: 165, y: 71 }, router: { x: 346, y: 92 } };
     pendant(200, 14, 12);
   }
   if (kind === 'bathroom') {
@@ -186,9 +188,42 @@ const painted = new Map<string, Room>();
 const roomOf = (kind: RoomKind, mood: Mood) => { const key = `${kind} ${mood}`; let r = painted.get(key); if (!r) { if (painted.size > 24) painted.clear(); painted.set(key, (r = paint(kind, mood))); } return r; };
 export const placesIn = (kind: RoomKind) => { const r = roomOf(kind, 'rain'); return { main: r.main, lamp: r.lamp }; };
 
+/** Anything this room has no drawing for still shows, as the small light on a plug. */
+const fit = (room: Room, lit: Lit): Lit => {
+  const lost = (lit.blanket && !room.blanket) || (lit.phone && !room.phone) || (lit.kettle && !room.kettle) || (lit.console && !room.console && !room.tv) || (lit.tv && !room.tv) || (lit.laptop && !room.laptop) || (lit.heat && !room.heat);
+  return { ...lit, tv: lit.tv || (lit.console && !room.console), leds: { ...lit.leds, ...(lost && { plug: true }) } };
+};
+type Pen = (x: number, y: number, c: RGB, t?: number) => void;
+const penOn = (out: Uint8ClampedArray): Pen => (x, y, c, t = 1) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4; for (let j = 0; j < 3; j++) out[o + j] += (c[j] - out[o + j]) * t; };
+/** What is on a screen: a slow evening film, or a little game when the console is on too. */
+const show = (px: Pen, [sx, sy, w, h]: Rect, big: boolean, game: boolean, tick: number) => {
+  const go = Math.floor(tick / 2), jump = Math.max(0, Math.sin(tick / 5)) * h * 0.24, hx = Math.round(w * 0.3), ground = Math.round(h * 0.8), hero = Math.round(ground - 5 - jump);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let c: RGB;
+    if (game) {
+      const gx = x + go, far = ground - 6 - Math.round(Math.sin((x + go / 3) / 6) * 3);
+      c = y >= ground ? (y === ground ? [122, 214, 130] : (gx + ((y >> 1) & 1) * 3) % 6 === 0 ? [74, 50, 58] : [122, 84, 78]) : y > far ? [52, 62, 128] : [28, 34, 82];
+      if (gx % 34 < 9 && y === ground - 9) c = [200, 150, 110];
+      if (gx % 17 === 4 && (y === ground - 13 || y === ground - 12)) c = [255, 214, 110];
+      if (x >= hx && x < hx + 3 && y >= hero && y < hero + 5) c = y < hero + 2 ? [255, 222, 196] : [232, 92, 110];
+    } else {
+      const t = y / h, hill = 0.62 + Math.sin((x + tick / 12) / 7) * 0.1 + Math.sin((x + tick / 12) / 3.1) * 0.03, sun = big && Math.hypot(x - w * 0.68, y - h * 0.36) < h * 0.17;
+      c = sun ? [255, 214, 170] : t > hill ? [38, 48, 104] : steps(t, x, y, 5) > 0.35 ? [150, 128, 214] : [84, 124, 220];
+    }
+    px(sx + x, sy + y, c);
+  }
+};
+const LED: Record<'router' | 'echo' | 'speaker' | 'plug', RGB> = { router: [110, 240, 160], echo: [90, 200, 255], speaker: [255, 190, 110], plug: [255, 190, 110] };
+const COIL: RGB = [255, 138, 76];
+/** The warm wire that runs to and fro through the blanket. */
+const coil = (x: number, y: number, [bx, by, w, h]: Rect) => { const row = y - by - 4, wave = Math.round(Math.sin((x - bx) / 13) * 1.6), k = row - wave; return k >= 0 && y < by + h - 2 && (k % 6 === 0 || ((k / 6) & 1 ? x === bx + 3 : x === bx + w - 4)) && x > bx + 2 && x < bx + w - 3; };
+
+/** A phone on charge, filling up. */
+const phone = (px: Pen, at: Spot, full: number) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) px(at.x + x, at.y + y, x > 0 && x < 3 && y > 0 && y < 7 ? (y >= 7 - full ? [120, 236, 160] : [44, 70, 110]) : [132, 190, 236]); };
+
 /** Works out the lit picture: one red, green, blue and solid byte for each of its pixels. */
-export const light = (kind: RoomKind, mood: Mood, lit: Lit, time = 0): Uint8ClampedArray<ArrayBuffer> => {
-  const room = roomOf(kind, mood), p = MOODS[mood], out = new Uint8ClampedArray(W * H * 4), day = mood === 'dawn', strength = day ? 0.5 : 1;
+export const light = (kind: RoomKind, mood: Mood, asked: Lit, time = 0): Uint8ClampedArray<ArrayBuffer> => {
+  const room = roomOf(kind, mood), lit = fit(room, asked), p = MOODS[mood], out = new Uint8ClampedArray(W * H * 4), day = mood === 'dawn', strength = day ? 0.5 : 1;
   const sources: { x: number; y: number; r: number; c: RGB; power: number; down?: boolean }[] = [];
   const add = (g: Glow | undefined, at: Spot, r: number, power: number, down = false) => { if (g?.on) sources.push({ ...at, r, c: g.colour, power: (0.3 + 0.7 * g.bright) * power * strength, down }); };
   add(lit.main, room.main, kind === 'outside' ? 90 : 150, 1.3, true);
@@ -196,6 +231,12 @@ export const light = (kind: RoomKind, mood: Mood, lit: Lit, time = 0): Uint8Clam
   if (lit.tv && room.tv) sources.push({ x: room.tv[0] + room.tv[2] / 2, y: room.tv[1] + room.tv[3] / 2, r: 78, c: [120, 165, 255], power: 0.6 * strength });
   else if (lit.laptop && room.laptop) sources.push({ x: room.laptop[0] + room.laptop[2] / 2, y: room.laptop[1] + room.laptop[3] / 2, r: 40, c: [150, 190, 255], power: 0.55 * strength });
   if (lit.heat && room.heat) sources.push({ x: room.heat[0] + room.heat[2] / 2, y: room.heat[1] + room.heat[3] / 2, r: 46, c: [255, 104, 50], power: 0.55 * strength });
+  const small = (on: unknown, at: Spot | undefined, radius: number, c: RGB, power: number) => { if (on && at) sources.push({ ...at, r: radius, c, power: power * strength }); };
+  if (lit.blanket && room.blanket) small(true, { x: room.blanket[0] + room.blanket[2] / 2, y: room.blanket[1] + 10 }, 66, [255, 112, 54], 0.75);
+  small(lit.phone, room.phone && { x: room.phone.x + 2, y: room.phone.y + 4 }, 17, [150, 215, 255], 0.5);
+  small(lit.console, room.console, 20, [120, 255, 150], 0.5);
+  small(lit.leds?.echo, room.leds.echo, 18, LED.echo, 0.5);
+  small(lit.leds?.speaker, room.notes && room.leds.speaker, 16, LED.speaker, 0.45);
   const win = room.windows[0], au = lit.aurora?.on ? lit.aurora : null, auPower = au ? (0.4 + 0.6 * au.bright) * strength : 0;
   const second: RGB = au ? [au.colour[2], au.colour[0] * 0.55 + 60, Math.min(255, au.colour[1] * 0.6 + 130)] : [0, 0, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -229,31 +270,59 @@ export const light = (kind: RoomKind, mood: Mood, lit: Lit, time = 0): Uint8Clam
     for (let j = 0; j < 3; j++) { const c = glass ? room.emi[a + j] * (room.outdoors ? 1 : 1) + lum[j] * 14 : room.alb[a + j] * lum[j]; out[o + j] = c + (p.bg[j] - c) * end; }
     out[o + 3] = 255;
   }
-  const px = (x: number, y: number, c: RGB, t = 1) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4; for (let j = 0; j < 3; j++) out[o + j] += (c[j] - out[o + j]) * t; };
+  const px = penOn(out);
   // Things that shine themselves
   const hot = (g: Glow | undefined, at: Spot, w: number, h: number, top: number) => { if (g?.on) for (let y = 0; y < h; y++) for (let x = -w - (y >> 1); x <= w + (y >> 1); x++) px(at.x + x, at.y + top + y, mix(g.colour, [255, 255, 255], 0.35 + 0.3 * g.bright), 0.55 + 0.45 * g.bright); };
   if (kind === 'outside' || kind === 'office' || kind === 'kitchen' || kind === 'bathroom') hot(lit.lamp, room.lamp, 2, 2, -1); else hot(lit.lamp, room.lamp, 3, 8, -5);
   hot(lit.main, room.main, 4, 2, -1);
-  const show = (s: [number, number, number, number], big: boolean) => { for (let y = 0; y < s[3]; y++) for (let x = 0; x < s[2]; x++) { const t = y / s[3], hill = 0.62 + Math.sin(x / 7) * 0.1 + Math.sin(x / 3.1) * 0.03, sun = big && Math.hypot(x - s[2] * 0.68, y - s[3] * 0.36) < s[3] * 0.17; px(s[0] + x, s[1] + y, sun ? [255, 214, 170] : t > hill ? [38, 48, 104] : steps(t, x, y, 5) > 0.35 ? [150, 128, 214] : [84, 124, 220]); } };
-  if (lit.tv && room.tv) show(room.tv, true); else if (lit.laptop && room.laptop) show(room.laptop, false);
+  if (lit.tv && room.tv) show(px, room.tv, true, !!lit.console, 0); else if (lit.laptop && room.laptop) show(px, room.laptop, false, false, 0);
+  if (lit.blanket && room.blanket) { const [bx, by, w, h] = room.blanket; for (let y = by; y < by + h; y++) for (let x = bx; x < bx + w; x++) if (coil(x, y, room.blanket)) px(x, y, COIL, 0.5); }
+  if (lit.phone && room.phone) phone(px, room.phone, 5);
+  if (lit.console && room.console) for (const [dx, dy, t] of [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1], [-1, 0, 0.5], [2, 0, 0.5], [0, -1, 0.5], [1, 2, 0.5]]) px(room.console.x + dx, room.console.y + dy, [214, 255, 220], t);
   if (lit.heat && room.heat) for (let y = room.heat[1] + 2; y < room.heat[1] + room.heat[3] - 2; y++) for (let x = room.heat[0] + 3; x < room.heat[0] + room.heat[2] - 2; x += 4) for (let j = 0; j < 2; j++) px(x + j, y, [255, 132, 74], 0.5);
-  const led = { router: [110, 240, 160], echo: [90, 200, 255], speaker: [255, 190, 110], plug: [255, 190, 110] } as const;
-  for (const k of ['router', 'echo', 'speaker', 'plug'] as const) { const at = room.leds[k]; if (!lit.leds?.[k] || !at) continue; const c = led[k] as unknown as RGB, wide = k === 'echo' ? 2 : 1; for (let x = -wide; x <= wide; x++) px(at.x + x, at.y, c, Math.abs(x) === wide ? 0.6 : 1); if (k !== 'echo') { px(at.x, at.y - 1, c, 0.35); px(at.x, at.y + 1, c, 0.35); } }
+  for (const k of ['router', 'echo', 'speaker', 'plug'] as const) { const at = room.leds[k]; if (!lit.leds?.[k] || !at) continue; const c = LED[k], wide = k === 'echo' ? 2 : 1; for (let x = -wide; x <= wide; x++) px(at.x + x, at.y, c, Math.abs(x) === wide ? 0.6 : 1); if (k !== 'echo') { px(at.x, at.y - 1, c, 0.35); px(at.x, at.y + 1, c, 0.35); } }
   if (lit.curtain && win && !room.outdoors) for (let y = win[1] - 3; y < win[1] + win[3] + 4; y++) for (let x = win[0] - 4; x < win[0] + win[2] + 4; x++) { const fold = (x + Math.round(Math.sin(y / 20))) % 7; px(x, y, ([96, 82, 120] as RGB).map((v, j) => v * (p.ambient[j] * 1.6 + (sources.length ? 0.28 : 0)) * (fold < 2 ? 0.6 : fold < 5 ? 1 : 1.25)) as RGB); }
   return out;
 };
 
-/** Rain or snow beyond the glass. Draws on a copy of the lit picture and says which part of it changed. */
-export const weather = (kind: RoomKind, mood: Mood, from: Uint8ClampedArray, to: Uint8ClampedArray, tick: number): [number, number, number, number] | null => {
-  const p = MOODS[mood], room = roomOf(kind, mood), win = room.windows[0];
-  if (!p.fall.length || !win) return null;
-  const [wx, wy, ww, wh] = win, snow = mood === 'snow' || mood === 'autumn';
-  for (let y = wy; y < wy + wh; y++) to.set(from.subarray((y * W + wx) * 4, (y * W + wx + ww) * 4), (y * W + wx) * 4);
-  const q = rnd(29), count = Math.round((ww * wh) / (snow ? 90 : 105));
-  for (let k = 0; k < count; k++) {
-    const sx = q() * ww, sy = q() * wh, speed = snow ? 0.35 + q() * 0.5 : 5 + q() * 4, len = snow ? 1 : 3 + ((q() * 4) | 0), c = p.fall[k % 2];
-    const y0 = Math.floor((sy + tick * speed) % (wh + len)), x0 = Math.floor((sx + (snow ? Math.sin(tick / 14 + k) * 3 : 0) + ww) % ww);
-    for (let j = 0; j < len; j++) { const y = y0 - j; if (y < 0 || y >= wh) continue; const i = (wy + y) * W + wx + x0; if (room.kind[i] !== GLASS) continue; const t = snow ? 0.8 : 0.5 - j * 0.06; for (let m = 0; m < 3; m++) to[i * 4 + m] += (c[m] - to[i * 4 + m]) * t; }
+interface Part { at: Rect; draw(px: Pen, tick: number): void }
+/** Everything that moves while it is on. Each part keeps to its own rectangle. */
+const partsOf = (room: Room, mood: Mood, lit: Lit): Part[] => {
+  const parts: Part[] = [], p = MOODS[mood], win = room.windows[0], day = mood === 'dawn' ? 0.7 : 1;
+  const wisps = (x: number, y: number, wide: number, high: number, n: number, c: RGB, t: number): Part => ({ at: [x - wide / 2, y - high, wide, high], draw: (px, tick) => {
+    for (let k = 0; k < n; k++) for (let j = 0; j < 5; j++) { const up = ((tick * 0.45 + (k * high) / n * 1.7) % (high + 5)) - j; if (up < 0 || up >= high) continue; const base = x - wide / 2 + ((k + 0.5) * wide) / n; px(Math.min(x + wide / 2 - 1, Math.max(x - wide / 2, base + Math.sin(up / 3.2 + k * 2) * 1.6)), y - 1 - up, c, t * (1 - up / high) * day); }
+  } });
+  if (p.fall.length && win) {
+    const [wx, wy, ww, wh] = win, snow = mood === 'snow' || mood === 'autumn';
+    if (!lit.curtain || room.outdoors) parts.push({ at: win, draw: (px, tick) => {
+      const q = rnd(29), count = Math.round((ww * wh) / (snow ? 90 : 105));
+      for (let k = 0; k < count; k++) {
+        const sx = q() * ww, sy = q() * wh, speed = snow ? 0.35 + q() * 0.5 : 5 + q() * 4, len = snow ? 1 : 3 + ((q() * 4) | 0), c = p.fall[k % 2];
+        const y0 = Math.floor((sy + tick * speed) % (wh + len)), x0 = Math.floor((sx + (snow ? Math.sin(tick / 14 + k) * 3 : 0) + ww) % ww);
+        for (let j = 0; j < len; j++) { const y = y0 - j; if (y >= 0 && y < wh && room.kind[(wy + y) * W + wx + x0] === GLASS) px(wx + x0, wy + y, c, snow ? 0.8 : 0.5 - j * 0.06); }
+      }
+    } });
   }
-  return win;
+  if (lit.heat && room.heat) { const [x, y, w] = room.heat; parts.push(wisps(x + w / 2, y, w, 20, 5, [255, 150, 96], 0.4)); }
+  if (lit.tv && room.tv) { const at = room.tv; parts.push({ at, draw: (px, tick) => show(px, at, true, !!lit.console, tick) }); }
+  else if (lit.laptop && room.laptop) { const at = room.laptop; parts.push({ at, draw: (px, tick) => show(px, at, false, false, tick) }); }
+  if (lit.blanket && room.blanket) { const at = room.blanket; parts.push({ at, draw: (px, tick) => { for (let y = at[1]; y < at[1] + at[3]; y++) for (let x = at[0]; x < at[0] + at[2]; x++) if (coil(x, y, at)) px(x, y, [255, 196, 130], 0.55 * Math.max(0, Math.sin(x / 15 - tick / 8))); } }); }
+  if (lit.phone && room.phone) { const at = room.phone; parts.push({ at: [at.x, at.y, 4, 8], draw: (px, tick) => phone(px, at, 1 + (Math.floor(tick / 7) % 6)) }); }
+  if (lit.kettle && room.kettle) parts.push(wisps(room.kettle.x, room.kettle.y, 12, 20, 3, [226, 234, 244], 0.7));
+  if (lit.leds?.speaker && room.notes) {
+    const { x, y } = room.notes, high = 26;
+    parts.push({ at: [x - 9, y - high, 20, high], draw: (px, tick) => { for (let k = 0; k < 2; k++) { const up = (tick * 0.4 + k * 15) % 30; if (up >= high - 5) continue; const nx = x - 2 + k * 3 + Math.round(Math.sin(up / 5 + k * 2) * 3), ny = y - 3 - Math.floor(up), t = Math.min(1, (high - 5 - up) / 9) * 0.95; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 0], [2, -1], [2, -2], [3, -2], [4, -1]]) px(nx + a, ny + b, [255, 206, 138], t); } } });
+  }
+  const led = room.leds;
+  if (lit.leds?.router && led.router) { const at = led.router; parts.push({ at: [at.x - 1, at.y - 1, 3, 3], draw: (px, tick) => { if ((tick * 7919) % 13 < 4) px(at.x, at.y, [20, 60, 44], 0.8); } }); }
+  if (lit.leds?.echo && led.echo) { const at = led.echo; parts.push({ at: [at.x - 2, at.y, 5, 1], draw: (px, tick) => px(at.x - 2 + (Math.floor(tick / 3) % 5), at.y, [226, 250, 255]) }); }
+  return parts;
 };
+/** Moves the picture on by one step. Draws on a copy of the lit picture and says which parts of it changed. */
+export const animate = (kind: RoomKind, mood: Mood, asked: Lit, from: Uint8ClampedArray, to: Uint8ClampedArray, tick: number): Rect[] => {
+  const room = roomOf(kind, mood), parts = partsOf(room, mood, fit(room, asked)), px = penOn(to);
+  for (const { at: [x, y, w, h] } of parts) for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) to.set(from.subarray((j * W + x) * 4, (j * W + x + w) * 4), (j * W + x) * 4);
+  for (const part of parts) part.draw(px, tick);
+  return parts.map(part => part.at);
+};
+export const moves = (kind: RoomKind, mood: Mood, asked: Lit) => { const room = roomOf(kind, mood); return partsOf(room, mood, fit(room, asked)).length > 0; };
