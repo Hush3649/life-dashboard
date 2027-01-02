@@ -13,15 +13,14 @@ import { addItems, addList, lists, splitLines } from '../pages/lists/data';
 export interface Reminder { text: string; day: Day; /** HH:MM */ time: string | null; done: boolean; on: string | null }
 export const reminders = collection<Reminder>('reminder');
 /** Where a post-it floats: a share of the free space from the left and top, its size, and the one page it shows on if not all. */
-export interface Spot { x: number; y: number; w: number; h: number; only?: string | null }
+export interface Spot { x: number; y: number; w: number; h: number; only?: string | null; /** For things that have no colour of their own. */ tint?: string }
 /** Two places that are not pages: floating over everything, and the line of important things. */
 export const SCREEN = 'screen', IMPORTANT = 'important';
 /** Its id is `pin:<page>:<record>`, so pinning on two devices makes one pin. Unpinning switches `up` off. */
 interface Pin extends Ordered { page: string; rec: string; up: boolean; spot?: Spot }
 const pins = collection<Pin>('pin');
 
-export const TINTS = ['yellow', 'blue', 'green', 'pink', 'purple'] as const;
-export const addSticky = (text: string, on: string | null = null, tint: string = TINTS[0]) => addQuick(text, { on, tint, read: true, cleared: true });
+export const addSticky = (text: string, on: string | null = null, tint = 'yellow') => addQuick(text, { on, tint, read: true, cleared: true });
 /** One item on each line. */
 export const addChecklist = (name: string, text: string, on: string | null = null) => {
   const l = addList(name);

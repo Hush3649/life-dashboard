@@ -146,7 +146,9 @@ Rules that keep it working:
 
 **Notes as a second brain.** A `note` or `quick-note` has `tags`: ids of any record, `page:<id>`, or `#word`; a #word written in the text counts too, and a word that is the name of an area, goal or page points at it. `notesAbout(id)` in `src/pages/notes/tags.ts` gives the notes on anything, with an area including its goals. `<TaggedNotes id />` shows them, and every page shows those tagged `page:<its id>` at its foot. `SECTIONS` in `notes/data.ts` are the ready-made sections anyone can add to one note or to the format; their ids must never change.
 
-**Post-its and important things.** Both are pins (`src/pins/Float.tsx`), on the made-up pages `screen` and `important`, so any record can be one. A post-it's place is a share of the free space, which keeps it on screen at any size.
+**Post-its and important things.** Both are pins (`src/pins/Float.tsx`), on the made-up pages `screen` and `important`, so any record can be one. A post-it's place is a share of the free space, which keeps it on screen at any size. The paper look and the colours are in `src/pins/paper.tsx`: a sticky keeps its colour in `tint` (a name from `PAPERS` or any `#rrggbb`), and anything else on the screen keeps one with its place.
+
+**Tasks in a note.** The `tasks` section (`src/pages/notes/DayTasks.tsx`) shows real To do tasks for the note's day, and nothing about them is stored in the note. It took the place of "Top three": a saved format that still has that one gets the tasks instead, and words written in it stay in their note.
 
 **Books, films and music.** The shelves sit inside Lists (`src/pages/lists/shelves`). One `media` record is one title, however many copies are owned: `formats` lists them and an empty list means not owned. `find.ts` asks Open Library, MusicBrainz with the Cover Art Archive, and Wikipedia, straight from the browser, with no keys and at most about one request a second. Only the words searched for are sent.
 

@@ -67,6 +67,13 @@ try {
   assert.equal(await page.$eval('.note-part .hab-tick', e => e.getAttribute('aria-pressed')), 'true');
   await page.$eval('main', e => e.scrollTo(0, 200)); await shot('brain-habits');
 
+  // A task added in the note is an ordinary task.
+  await page.type('[aria-label="Add a task for today"]', 'Buy cat litter'); await page.keyboard.press('Enter'); await wait(100);
+  await page.$eval('main', e => e.scrollTo(0, 0)); await shot('brain-tasks');
+  await tab('todo'); assert((await texts('.todo-text')).includes('Buy cat litter'));
+  await tab('notes'); await click('Done: Buy cat litter').catch(() => page.click('[aria-label="Done: Buy cat litter"]')); await wait(80);
+  assert.equal((await texts('.day-tasks .done')).length, 1);
+
   // It shows under the area and the goal, and another can be written from there.
   await tab('areas'); await page.evaluate(() => [...document.querySelectorAll('.area-name')].find(b => b.textContent.trim() === 'Health').click()); await wait(150);
   await page.evaluate(() => [...document.querySelectorAll('.segmented button')].find(b => b.textContent.startsWith('Notes')).click()); await wait(120);
@@ -99,6 +106,13 @@ try {
   b = await box();
   assert(Math.abs(b.w - n.w - 60) < 3 && Math.abs(b.h - n.h - 40) < 3 && Math.abs(b.x - n.x) < 3, `resized: ${JSON.stringify([n, b])}`);
   await page.type('.post-it textarea', ' at 9'); await wait(700);
+  // Its colour, from the ready ones and then any other.
+  const tint = () => page.$eval('.post-it', e => e.style.getPropertyValue('--tint'));
+  await page.evaluate(() => document.querySelector('.post-it [aria-label^="Colour of"]').click()); await wait(80);
+  await click('Pink'); assert.equal(await tint(), '#ffabd0'); await shot('brain-colour');
+  await page.$eval('.post-it input[type=color]', e => { e.value = '#203060'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(80);
+  assert.equal(await tint(), '#203060'); assert(await page.$('.post-it.dark-paper'));
+  await click('Yellow'); await page.evaluate(() => document.querySelector('.post-it [aria-label^="Colour of"]').click()); await page.evaluate(() => document.activeElement.blur());
   await tab('home'); await shot('brain-home'); await page.reload(); await page.waitForSelector('.post-it');
   n = await box();
   assert(Math.abs(b.x - n.x) < 3 && Math.abs(b.w - n.w) < 3, 'keeps its place');

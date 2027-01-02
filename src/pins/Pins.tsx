@@ -15,7 +15,8 @@ import { setDone, setSubtask, type Todo } from '../pages/todo/data';
 import { goals, part, placeName, placeOf, progress, setGoalDone, setMilestoneDone, tasksAt, type Milestone } from '../pages/goals/data';
 import { snippet } from '../pages/notes/data';
 import { notesAboutRecs } from '../pages/notes/tags';
-import { clipsOn, IMPORTANT, isPinned, openSheet, pinnedTo, reminders, setPin, setReminderDone, SCREEN, sheets, TINTS, type ClipType, type Reminder } from './data';
+import { clipsOn, IMPORTANT, isPinned, openSheet, pinnedTo, reminders, setPin, setReminderDone, SCREEN, sheets, type ClipType, type Reminder } from './data';
+import { hexOf, PAPERS, paperClass, tintNameOf } from './paper';
 import './pins.css';
 
 const OURS = ['quick-note', 'list', 'reminder'];
@@ -43,7 +44,7 @@ menuExtras(id => {
 });
 export const menuFor = (r: Rec): MenuItem[] => [
   { label: 'Open', run: () => openPinned(r) },
-  ...(r.kind === 'quick-note' ? [{ label: 'Colour', children: TINTS.map(t => ({ label: t[0].toUpperCase() + t.slice(1), run: () => quickNotes.patch(r.id, { tint: t }) })) }] : []),
+  ...(r.kind === 'quick-note' ? [{ label: 'Colour', children: Object.keys(PAPERS).map(t => ({ label: t[0].toUpperCase() + t.slice(1), run: () => quickNotes.patch(r.id, { tint: t }) })) }] : []),
   ...(OURS.includes(r.kind) ? [{ label: 'Delete', danger: true, run: () => { remove(r.id); toastDeleted(kindInfo(r.kind)!.label, r.id); } }] : []),
 ];
 
@@ -111,11 +112,11 @@ export const useLive = (id: string): Rec | undefined => {
   const r = getRec(id);
   return r && !r.deletedAt && !r.purged ? r : undefined;
 };
-export const tintOf = (r: Rec) => `var(--${r.kind === 'quick-note' ? (TINTS as readonly string[]).includes(r.data.tint) ? r.data.tint : 'yellow' : r.kind === 'reminder' ? 'red' : r.kind === 'list' ? 'teal' : r.kind === 'todo' ? 'blue' : 'orange'})`;
+export const tintOf = (r: Rec) => (r.kind === 'quick-note' ? hexOf(tintNameOf(r)) : `var(--${r.kind === 'reminder' ? 'red' : r.kind === 'list' ? 'teal' : r.kind === 'todo' ? 'blue' : 'orange'})`);
 export const PinCard = ({ id, page, card }: { id: string; page?: string; card?: boolean }) => {
   const r = useLive(id);
   if (!r) return null;
-  return <section class={`pin-card ${card ? 'card' : ''} ${r.kind === 'quick-note' ? 'sticky-pin' : ''}`} data-rec={id} style={{ '--tint': tintOf(r) }} onContextMenu={e => openMenu(e, menuFor(r), titleOf(r))}><Body r={r} /><Foot r={r} page={page} /></section>;
+  return <section class={`pin-card ${card ? 'card' : ''} ${r.kind === 'quick-note' ? `sticky-pin ${paperClass(tintNameOf(r))}` : ''}`} data-rec={id} style={{ '--tint': tintOf(r) }} onContextMenu={e => openMenu(e, menuFor(r), titleOf(r))}><Body r={r} /><Foot r={r} page={page} /></section>;
 };
 
 /* ---------- Where they show ---------- */

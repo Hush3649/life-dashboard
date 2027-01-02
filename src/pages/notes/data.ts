@@ -4,7 +4,7 @@ import { emit } from '../../core/bus';
 import { songName, songUrl, type Song } from './song';
 
 export type NoteType = 'quick' | 'daily' | 'diary';
-export type PartType = 'long' | 'line' | 'checklist' | 'rating' | 'number' | 'song' | 'feelings' | 'habits';
+export type PartType = 'long' | 'line' | 'checklist' | 'rating' | 'number' | 'song' | 'feelings' | 'habits' | 'tasks';
 /** One section of a format. `off` means removed from the format while older notes still have something in it. */
 export interface Part { id: string; label: string; type: PartType; off?: boolean }
 export interface Check { id: string; text: string; done: boolean }
@@ -20,11 +20,12 @@ export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | nu
 export const notes = collection<Note>('note');
 export const quickNotes = collection<QuickNote>('quick-note');
 
-export const PART_NAMES: Record<PartType, string> = { long: 'Paragraph', line: 'Short answer', checklist: 'Checklist', rating: 'Rating, 1 to 5', number: 'Number', song: 'Song', feelings: 'Feelings', habits: 'Habits' };
+export const PART_NAMES: Record<PartType, string> = { long: 'Paragraph', line: 'Short answer', checklist: 'Checklist', rating: 'Rating, 1 to 5', number: 'Number', song: 'Song', feelings: 'Feelings', habits: 'Habits', tasks: 'Tasks' };
 export const FEELINGS = ['Calm', 'Happy', 'Grateful', 'Proud', 'Excited', 'Hopeful', 'Loved', 'Focused', 'Tired', 'Anxious', 'Stressed', 'Overwhelmed', 'Sad', 'Angry', 'Lonely', 'Bored'];
 /** Sections anyone can add, to one note or to every note of a kind. Their ids never change, so a note always knows what its sections are. */
 export const SECTIONS: Part[] = [
   { id: 'habits', label: 'Habits', type: 'habits' },
+  { id: 'tasks', label: 'To do today', type: 'tasks' },
   { id: 'thoughts', label: 'Thoughts', type: 'long' },
   { id: 'feelings', label: 'Feelings', type: 'feelings' },
   { id: 'energy', label: 'Energy', type: 'rating' },
@@ -44,7 +45,7 @@ export const STANDARD: Record<NoteType, Part[]> = {
   quick: [{ id: 'song', label: 'Song', type: 'song' }],
   daily: [
     SECTIONS[0],
-    { id: 'top', label: 'Top three', type: 'checklist' },
+    SECTIONS[1],
     { id: 'notes', label: 'Notes', type: 'long' },
     { id: 'good', label: 'One good thing', type: 'line' },
     { id: 'day', label: 'How was the day?', type: 'rating' },
@@ -57,12 +58,15 @@ export const STANDARD: Record<NoteType, Part[]> = {
     { id: 'song', label: 'Song of the day', type: 'song' },
   ],
 };
+/** "Top three" was a list of its own that nothing else knew about. The day's real tasks took its place; what was written in it stays. */
+const OLD: Record<string, string> = { top: 'Top three' };
+const modern = (parts: Part[]) => (parts.some(p => p.id === 'top' && !p.off) ? parts.flatMap(p => (p.id !== 'top' ? [p] : parts.some(x => x.type === 'tasks') ? [] : [SECTIONS[1]])) : parts);
 const formatId = (t: NoteType) => `note-format:${t}`;
 /** Every section of a format, removed ones included. */
 export const formatOf = (t: NoteType): Part[] => {
   recordsOf('note-format');
   const r = getRec(formatId(t));
-  return r && !r.deletedAt && !r.purged ? r.data.parts : STANDARD[t];
+  return r && !r.deletedAt && !r.purged ? modern(r.data.parts) : STANDARD[t];
 };
 const allParts = (t: NoteType): Parts[] => (t === 'quick' ? quickNotes.all.map(r => r.data.parts ?? {}) : notes.all.filter(r => r.data.type === t).map(r => r.data.parts));
 /** Saves a format. A removed section that older notes still use is kept, switched off, so those notes keep its name. */
@@ -83,7 +87,7 @@ export const partsFor = (t: NoteType, values: Parts, also: readonly string[] = [
   return [
     ...f.filter(p => !p.off || also.includes(p.id) || !isBlank(values[p.id])).map(p => (also.includes(p.id) ? { ...p, off: undefined } : p)),
     ...SECTIONS.filter(p => !known.has(p.id) && (also.includes(p.id) || !isBlank(values[p.id]))),
-    ...Object.keys(values).filter(id => !known.has(id) && !isBlank(values[id]) && !SECTIONS.some(p => p.id === id)).map(id => ({ id, label: 'From an earlier format', type: typeFrom(values[id]), off: true })),
+    ...Object.keys(values).filter(id => !known.has(id) && !isBlank(values[id]) && !SECTIONS.some(p => p.id === id)).map(id => ({ id, label: OLD[id] ?? 'From an earlier format', type: typeFrom(values[id]), off: true })),
   ];
 };
 

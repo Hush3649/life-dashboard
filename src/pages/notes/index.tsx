@@ -60,7 +60,7 @@ const FormatEditor = ({ type, close }: { type: NoteType; close: () => void }) =>
           ))}
         </ul>
         <div class="format-add">
-          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).filter(([v]) => v !== 'habits').map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+          <select aria-label="Kind of section" value={kind} onChange={e => setKind(e.currentTarget.value as PartType)}>{Object.entries(PART_NAMES).filter(([v]) => v !== 'habits' && v !== 'tasks').map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
           <button type="button" class="btn" onClick={() => setParts([...parts, { id: newId(), label: kind === 'song' ? 'Song of the day' : '', type: kind }])}><Icon of="plus" size={12} />Add section</button>
         </div>
         {type !== 'quick' && <fieldset><legend>Ready-made sections</legend><div class="choices">{SECTIONS.filter(s => !parts.some(p => p.id === s.id) && !removed.some(p => p.id === s.id)).map(s => <button type="button" class="chip new" key={s.id} onClick={() => setParts([...parts, { ...s }])}><Icon of="plus" size={10} />{s.label}</button>)}</div></fieldset>}
@@ -89,7 +89,9 @@ const NoteEditor = ({ id, type, day }: { id: string; type: Note['type']; day: Da
 };
 /** What the other pages have for that day, so the note sits beside what happened. */
 const ThatDay = ({ day }: { day: Day }) => {
-  const list = datesBetween(day, day).filter(i => i.page.id !== 'notes');
+  // Tasks are in the note itself, unless that section was taken out.
+  const inNote = formatOf('daily').some(p => p.type === 'tasks' && !p.off);
+  const list = datesBetween(day, day).filter(i => i.page.id !== 'notes' && !(inNote && i.page.id === 'todo'));
   const money = dayMoney(day);
   return list.length || money ? (
     <section class="card that-day"><h2>{day === today.value ? 'Also today' : 'Also that day'}</h2>
