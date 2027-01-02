@@ -4,6 +4,8 @@ import { Icon } from '../../core/icons';
 import type { Rec } from '../../core/store';
 import { addMonths, fmtFull, today } from '../../core/dates';
 import { clearFocus, route } from '../../core/nav';
+import { Offers } from '../../offers/Offers';
+import { bucketOffers, noBucket } from '../../offers/data';
 import { DaysLeft } from '../../core/DaysLeft';
 import { attempt, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, type MenuItem, renameItem } from '../../core/ui';
 import { blankItem, bucket, categories, changeCategory, findAlike, importWarnings, PRIORITIES, readImport, setStage, STAGES, type Bucket, type Priority, type Stage } from './data';
@@ -134,7 +136,7 @@ const Page = () => {
     setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 30);
     setTimeout(() => setFlash(''), 1800);
   }, [focus]);
-  const cats = categories();
+  const cats = categories(), [empty] = useState(noBucket);
   const cat = cats.includes(category) ? category : '';
   const inCat = bucket.all.filter(r => !cat || r.data.category === cat);
   // Achieved ones sink to the end when everything is shown.
@@ -160,6 +162,10 @@ const Page = () => {
         <Segmented label="View" value={view} set={look} options={[{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }]} />
       </div>
       <ul class={`buckets ${view}`}>{shown.map(r => <Item key={r.id} r={r} edit={() => setEditing(r.id)} flash={flash === r.id} />)}</ul>
+      {empty && <Offers title="Found in your goals" list={bucketOffers()} add={o => {
+        const r = bucket.add({ ...blankItem(), ...o.data, stage: 'motion' });
+        toast(`${o.name} is on your bucket list`, { label: 'Undo', run: () => bucket.remove(r.id) });
+      }} />}
       {!shown.length && <Empty title={bucket.all.length ? 'Nothing here yet' : 'What do you want to do in your life?'}>{!bucket.all.length && <p>Add one thing, or paste in a whole list.</p>}</Empty>}
       {(editing === 'new' || rec) && <Editor key={editing} rec={rec} stage={stage === 'all' ? 'dreaming' : stage} close={() => setEditing(null)} />}
       {importing && <Importer close={() => setImporting(false)} />}

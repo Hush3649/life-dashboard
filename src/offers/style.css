@@ -1,0 +1,2 @@
+.offers .line > div { flex: 1; display: grid; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; } .offers .line small { color: var(--muted); }
+.offers .line .btn { flex: none; display: inline-flex; padding: 0 14px; } .offers .line .icon-btn { flex: none; display: grid; place-content: center; padding: 0; }

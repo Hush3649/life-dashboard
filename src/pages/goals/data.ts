@@ -9,15 +9,31 @@ import { areas, type Area } from '../areas/data';
 export const QUEST_XP = 50;
 export const GOAL_XP = 100;
 
-export interface Goal extends Ordered { title: string; why: string; /** An area id, or null. */ area: string | null; start: Day; target: Day | null; done: boolean; doneAt: number | null; /** The name given to its main path, which has no record of its own. */ mainPath?: string }
+/** Something real that says how far a goal or milestone has got. Worked out in measure.ts, never stored. */
+export type Measure =
+  | { by: 'pot'; id: string; target: number }
+  | { by: 'saving' | 'plan' | 'fit'; id: string }
+  | { by: 'habit'; id: string; times: number; from: Day }
+  /** Weeks with at least `aWeek` workouts of a sport. */
+  | { by: 'workouts'; sport: string; aWeek: number; weeks: number; from: Day }
+  /** Days with at least this much protein logged. */
+  | { by: 'protein'; least: number; times: number; from: Day };
+let measured: (m: Measure) => number | null = () => null;
+/** measure.ts reads finance, fitness and habits, which read goals in turn, so it joins on from outside. */
+export const connectMeasures = (f: typeof measured) => { measured = f; };
+/** 0 to 1, or null when nothing measures it or what did is gone. */
+export const filled = (m: Measure | null | undefined) => (m ? measured(m) : null);
+
+export interface Goal extends Ordered { title: string; why: string; /** An area id, or null. */ area: string | null; start: Day; target: Day | null; done: boolean; doneAt: number | null; /** The name given to its main path, which has no record of its own. */ mainPath?: string; /** What fills it by itself. Null once a suggestion was turned down. */ measure?: Measure | null }
+
 export interface Step { id: string; text: string; done: boolean }
 /** One way to reach a goal. A goal always has its main path, which has no record; these are any others. */
 export interface Path extends Ordered { goal: string; name: string }
 /** One stop on a path. `parent` is the milestone it is part of; a stop with no parent sits on the path itself, or on the main one without `path`. */
-export interface Milestone extends Ordered { parent?: string | null; path?: string | null; goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[] }
+export interface Milestone extends Ordered { parent?: string | null; path?: string | null; goal: string; title: string; notes: string; due: Day | null; done: boolean; doneAt: number | null; steps: Step[]; /** The day it was picked as one of today's three. */ top?: Day | null; measure?: Measure | null }
 export interface Quest extends Ordered { title: string; every: 'once' | 'day' | 'week'; doneDay: Day | null; skippedDay: Day | null }
 /** One award. The id names what earned it, so the same thing finished on two devices counts once. */
-export interface Xp { points: number; day: Day; from: 'quest' | 'goal'; title: string }
+export interface Xp { points: number; day: Day; /** `day` is one record for everything small done that day. See everyday.ts. */ from: 'quest' | 'goal' | 'day'; title: string }
 
 export const goals = collection<Goal>('goal');
 export const milestones = collection<Milestone>('milestone');
@@ -183,13 +199,15 @@ const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.lengt
 const ticked = (l: readonly { done: boolean }[]) => l.map(x => Number(x.done));
 /** Everything inside a milestone counts the same: each step, each task and each milestone in it. */
 const inside = (m: Rec<Milestone>) => [...ticked(m.data.steps), ...ticked(tasksAt(m.id).map(t => t.data)), ...insideOf(m.id).map(part)];
-export const part = (m: Rec<Milestone>): number => (m.data.done ? 1 : mean(inside(m)));
+export const part = (m: Rec<Milestone>): number => (m.data.done ? 1 : filled(m.data.measure) ?? mean(inside(m)));
 /** There is something inside it, and all of it is done. */
-export const settled = (m: Rec<Milestone>) => { const l = inside(m); return l.length > 0 && l.every(n => n === 1); };
+export const settled = (m: Rec<Milestone>) => { const l = inside(m), n = filled(m.data.measure); return (n === null ? l.length > 0 : n >= 1) && l.every(x => x === 1); };
 const looseTasks = (goal: string): Rec<Todo>[] => [goal, ...pathsOf(goal).map(p => p.id)].flatMap(tasksAt);
-/** 0 to 1. Every milestone on the goal's paths counts the same. Tasks that are on no milestone count as one more between them. */
+/** 0 to 1. What measures the goal decides, when something does. Otherwise every milestone on the goal's paths counts the same. Tasks that are on no milestone count as one more between them. */
 export const progress = (g: Rec<Goal>) => {
   if (g.data.done) return 1;
+  const real = filled(g.data.measure);
+  if (real !== null) return real;
   const loose = looseTasks(g.id);
   return mean([...pathOf(g.id).map(part), ...(loose.length ? [mean(ticked(loose.map(t => t.data)))] : [])]);
 };

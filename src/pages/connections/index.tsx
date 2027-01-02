@@ -6,7 +6,7 @@ import { addDays, daysBetween, fmtFull, fmtStamp, relativeIn, today } from '../.
 import { setSetting, setting } from '../../core/settings';
 import { syncNow } from '../../core/sync';
 import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/ui';
-import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, SERVICES, status, type LinkStatus, type Service } from './data';
+import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, SERVICES, showCalendar, status, type LinkStatus, type Service } from './data';
 import { LaptopMedia } from '../../player/connect';
 import { refresh, senders, startLinks, working } from './live';
 
@@ -94,9 +94,7 @@ const GoogleOptions = ({ st }: { st: LinkStatus }) => {
   const pick = async (id: string, on: boolean) => {
     setBusy(true);
     await attempt(async () => {
-      const r = await ask('google', 'calendars', { ids: cals.filter(c => (c.id === id ? on : c.on)).map(c => c.id) });
-      if (r.busy) throw new Error('It is busy for a moment. Try again shortly.');
-      await syncNow();
+      await showCalendar(id, on);
     });
     setBusy(false);
   };

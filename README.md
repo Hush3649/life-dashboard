@@ -17,7 +17,9 @@ node tests/browser/home.mjs                     # home cards, dragging, pictures
 node tests/browser/sidebar.mjs                  # own sections, archive, sidebar size and reset
 node tests/browser/home-pages.mjs               # countdowns, wishlist, maintenance, recipes, shopping
 node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
+node tests/browser/joined-up.mjs                # tasks on Home, today's three, goals that fill by themselves, offers
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
+node tests/browser/island.mjs                   # the island, areas on other pages, To do by area
 node tests/browser/paths.mjs                    # milestones inside milestones, moving tasks, stickies and pins
 node tests/browser/fitness.mjs                  # fitness and sleep
 node tests/browser/research.mjs                 # research space
@@ -56,6 +58,14 @@ TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phon
 ## Weather and morning briefing
 
 Two home page cards with no page of their own, listed in `src/pages/home/builtin.ts`. `src/weather` gets the forecast from Open-Meteo (free for personal use, no key, credit link required) straight from the browser; only the chosen town's position is sent, and the last forecast is kept on the device. `src/briefing` reads everything from other pages' `dates`. A calendar event counts as a shift when it was added from the card or its title says so (`soundsLikeShift`). Training plans keep night shifts and the day each one finishes free (`src/pages/fitness/nights.ts`).
+
+## What joins the pages up
+
+- **Today's three** (`src/today`) are not records. A task or milestone is one of them while its `top` is that day. Draw them anywhere with `<TodayThree day={day} />`; `topFor(day)` lists them.
+- **Goals that fill by themselves.** A goal or milestone can have a `measure`: a pot, a savings goal, a training plan, a fitness goal, a habit, workouts a week or protein. `src/pages/goals/measure.ts` works it out each time, and `progress()` and `part()` use it in place of ticks. To add a kind, give `Measure` and `reading()` a case.
+- **Everyday XP** (`src/pages/goals/everyday.ts`) is one `xp:day:<day>` record, worked out again for the last week, so nothing has to award it.
+- **Offers** (`src/offers`) say what an empty page could be filled with. Nothing is added without a tap, and a no is kept in the `offersOff` setting.
+- **Sleep.** Hours typed before the watch sent any give way to it. Hours changed after it did are marked `fixed` and stay (`20270102080000_sleep_from_watch.sql`).
 
 ## On a television
 
@@ -141,6 +151,8 @@ Rules that keep it working:
 9. Use the parts in `core/ui.tsx` (`Dialog`, `confirmBox`, `openMenu`, `toast`, `Field`) and colours from `styles/theme.css` only. Browser `alert` and `confirm` are not used.
 10. Open addresses people typed through `safeUrl`.
 11. New embeds or outside hosts need adding to the security policy in `index.html`. Spotify and YouTube (`youtube-nocookie.com`) are already there.
+
+**Areas and the island.** A life area is the one place things belong together. `src/pages/areas/due.ts` says what is in it: tasks and goals through `areaAt(id)`, and what its pages have due. A page belongs to one area: `pages` on the area once chosen, a guess from the area's icon until then (`USUAL`). Its `dates` then count towards that area with nothing more to do. `openArea.value = id` opens an area's panel over any page. The island (`src/pages/home/island.ts`) is drawn in the browser, one building per area, and grows with them. An area's icon picks its building; a new icon needs a `place` in `areas/icons.ts`, and a size and a drawing in `island.ts`. Lights are on where something is due. To do's "Everything" view (`todo/everything.ts`) lists what other pages keep without copying it.
 
 **Paths and pins.** A goal has a main path and any others (`goal-path`). A `milestone` sits on a path or, with `parent`, inside another milestone. Tasks are always `todo` records: `at` is the goal, path, milestone or area they belong to, so they show in To do and on the calendar too. `placeOf(id)` in `src/pages/goals/data.ts` says where an id points. `src/pins` hangs stickies (`quick-note`), checklists (`list`) and reminders (`reminder`) on any record through their `on`, and pins any record to the top of a page or to Home. Give a row `id="rec-<id>"` or `data-rec="<id>"` and its right-click menu gets those choices; `<ClipChips id />` shows what hangs on it.
 

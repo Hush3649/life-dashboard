@@ -38,7 +38,7 @@ try {
   await wait(100);
   const after = await texts('.checkin h3');
   assert(!after.some(t => t.includes('one thing')) && after.length < before + 1, 'answered card goes away');
-  assert((await texts('.today-card .line')).some(t => t.includes('Ring mum')));
+  assert((await texts('.tasks-card .three li')).some(t => t.includes('Ring mum')));
 
   // To do: drag, menu, delete, undo.
   await tab('todo');
@@ -56,7 +56,7 @@ try {
   await shot('todo');
   await page.click('.todos .todo-text', { button: 'right' });
   await wait(80);
-  assert.deepEqual(await texts('.menu button'), ['Copy', 'Edit', 'Mark done', 'Move', 'Put on a goal or area', 'Add sticky', 'Add checklist', 'Add reminder', 'Write a note about this', 'Pin to the top of To do', 'Pin to Home', 'Stick on the screen', 'Mark as important', 'Add to the sidebar', 'Archive', 'Delete']);
+  assert.deepEqual(await texts('.menu button'), ['Copy', 'Edit', 'Mark done', 'Move', "Add to today's three", 'Put on a goal or area', 'Add sticky', 'Add checklist', 'Add reminder', 'Write a note about this', 'Pin to the top of To do', 'Pin to Home', 'Stick on the screen', 'Mark as important', 'Add to the sidebar', 'Archive', 'Delete']);
   await shot('menu');
   const open = '.todos[data-sort-list] .todo';
   const count = (await texts(open)).length;

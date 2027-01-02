@@ -6,8 +6,9 @@ import { useJump } from '../../core/focus';
 import { patchMany, type Rec } from '../../core/store';
 import { nextOrder, reorder } from '../../core/order';
 import { daysBetween, fmtShort, toDay, today } from '../../core/dates';
-import { Dialog, Empty, Field, openMenu, PageHead, safeUrl, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
-import { addWish, blankWish, boughtOnes, gatheringDust, money, parsePrice, PRIORITY, setBought, total, wanted, wishes, type Priority, type Wish } from './data';
+import { go } from '../../core/nav';
+import { Dialog, Empty, Field, openMenu, PageHead, safeUrl, toast, toastDeleted, useSortable, type MenuItem } from '../../core/ui';
+import { addWish, blankWish, boughtOnes, gatheringDust, money, parsePrice, PRIORITY, savedText, saveFor, savingFor, setBought, total, wanted, wishes, type Priority, type Wish } from './data';
 
 const icon = 'gift';
 
@@ -48,6 +49,12 @@ const Editor = ({ rec, name, close }: { rec?: Rec<Wish>; name: string; close: ()
   );
 };
 const removeWish = (r: Rec<Wish>) => { wishes.remove(r.id); toastDeleted('Wish', r.id); };
+const startSaving = (r: Rec<Wish>) => {
+  const had = savingFor(r.id), g = saveFor(r, today.peek());
+  if (!g) return;
+  if (had) return go('finance', g.id);
+  toast(`${r.data.name} is now a savings goal`, { label: 'Open', run: () => go('finance', g.id) });
+};
 const host = (url: string) => { const u = safeUrl(url); return u && new URL(u).hostname.replace(/^www\./, ''); };
 
 type Sort = 'mine' | 'priority' | 'low' | 'high';
@@ -69,6 +76,7 @@ const Page = () => {
     return [
       ...(r.data.link && url ? [{ label: 'Open link', run: () => { window.open(url, '_blank', 'noopener'); } }] : []),
       { label: 'Edit', run: () => setEdit({ rec: r, name: '' }) },
+      ...(r.data.bought ? [] : [{ label: savingFor(r.id) ? 'Open its savings goal' : 'Save for this', off: !r.data.price, run: () => startSaving(r) }]),
       { label: r.data.bought ? 'Not bought yet' : 'Mark bought', run: () => setBought(r.id, !r.data.bought) },
       ...(r.data.bought ? [] : [{ label: 'Move to the top', off: i === 0, run: () => { setSort('mine'); move(r.id, 0); } }, { label: 'Move to the bottom', off: i === list.length - 1, run: () => { setSort('mine'); move(r.id, list.length - 1); } }]),
       { label: 'Delete', danger: true, run: () => removeWish(r) },
@@ -87,6 +95,7 @@ const Page = () => {
             <span class={`wish-p p${d.priority}`}><i />{PRIORITY[d.priority]}</span>
             {d.link && host(d.link) && <a href={safeUrl(d.link)!} target="_blank" rel="noopener noreferrer">{host(d.link)}</a>}
             {d.bought && d.boughtAt && <span>Bought {fmtShort(toDay(new Date(d.boughtAt)))}</span>}
+            {!d.bought && (savingFor(r.id) || !!d.price) && <button type="button" class="link-quiet wish-save" onClick={() => startSaving(r)}>{savedText(r.id) ?? 'Save for this'}</button>}
             {d.notes && <span class="clip">{d.notes}</span>}
           </p>
         </div>

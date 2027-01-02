@@ -1,3 +1,4 @@
+import { goals, goalSaved } from '../finance/data';
 import { collection, type Rec } from '../../core/store';
 import { byOrder, nextOrder, type Ordered } from '../../core/order';
 import { emit } from '../../core/bus';
@@ -44,3 +45,8 @@ export const total = (list: readonly Rec<Wish>[]) => ({ sum: list.reduce((n, r) 
 /** Something that has sat here for a month without being looked at again. */
 export const gatheringDust = (today: Day) =>
   wanted().filter(r => daysBetween(toDay(new Date(r.data.keptAt ?? r.createdAt)), today) >= 30).sort((a, b) => (a.data.keptAt ?? a.createdAt) - (b.data.keptAt ?? b.createdAt))[0];
+
+/** The savings goal made from a wish. */
+export const savingFor = (id: string) => goals.all.find(g => g.data.from === `wish:${id}`);
+export const saveFor = (r: Rec<Wish>, t: Day) => (r.data.price ? savingFor(r.id) ?? goals.add({ name: r.data.name, target: r.data.price, start: 0, startDay: t, by: null, regular: 0, pot: null, from: `wish:${r.id}` }) : undefined);
+export const savedText = (id: string) => { const g = savingFor(id); return g && `${money(goalSaved(g))} of ${money(g.data.target)} saved`; };
