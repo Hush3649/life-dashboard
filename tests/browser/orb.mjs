@@ -54,7 +54,7 @@ try {
   if (shots) { await wait(600); await (await page.$('[data-link=orb]')).screenshot({ path: `${shots}/orb-connected.png` }); }
   // Cards on the desktop: not before the orb can draw them, then from this page, a card's menu, and by dragging one out of the window
   const box = n => page.evaluate(n => { const l = [...document.querySelectorAll('.desk-cards label')].find(x => x.textContent.trim() === n); return [l.querySelector('input').matches(':disabled'), l.querySelector('input').checked]; }, n);
-  assert.deepEqual(await box('Diary'), [true, false]); tray = [{ id: id(4), what: 'tick', text: 'desk|v|2', ...at }, { id: id(5), what: 'tick', text: 'desk|on|diary', ...at }];
+  assert.deepEqual(await box('Diary'), [true, false]); tray = [{ id: id(4), what: 'tick', text: 'desk|v|2', ...at }, { id: id(5), what: 'tick', text: 'desk|on|diary', ...at }]; await page.evaluate(() => dispatchEvent(new Event('online')));
   await until(() => glance.cards.some(c => c.id === 'diary' && c.text === '09:30 Quiet morning'), 'what is on the diary card is sent'); assert.deepEqual(await box('Diary'), [false, true]);
   if (shots) { await wait(400); await (await page.$('[data-link=orb]')).screenshot({ path: `${shots}/orb-cards.png` }); }
   await page.evaluate(() => [...document.querySelectorAll('.desk-cards label')].find(x => x.textContent.trim() === 'Quick notes').querySelector('input').click()); await until(() => glance.cards.some(c => c.id === 'notes' && c.lines[0].t === 'Meter reading 20418'), 'quick notes');

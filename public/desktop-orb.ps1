@@ -178,13 +178,13 @@ function Set-Level([switch]$Now) {
   if ($above -ne $script:Above -or $Now) {
     $script:Above = $above
     $Orb.Topmost = $above
-    if (-not $above) { $null = Invoke-Call 'SetWindowPos' @($script:Handle, [IntPtr]1, 0, 0, 0, 0, 0, 0x13) } # to the back, where it stands, without waking it
+    if (-not $above) { $null = Invoke-Call 'SetWindowPos' @($script:Handle, [IntPtr]1, 0, 0, 0, 0, 0x13) } # to the back, where it stands, without waking it
   }
   if ($desk -ne $script:Desk -or $Now) {
     $script:Desk = $desk
     foreach ($c in $script:Cards.Values) {
       $c.win.Topmost = $desk
-      if (-not $desk -and $c.handle -ne $front) { $null = Invoke-Call 'SetWindowPos' @($c.handle, [IntPtr]1, 0, 0, 0, 0, 0, 0x13) }
+      if (-not $desk -and $c.handle -ne $front) { $null = Invoke-Call 'SetWindowPos' @($c.handle, [IntPtr]1, 0, 0, 0, 0, 0x13) }
     }
   }
 }

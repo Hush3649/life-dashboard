@@ -32,7 +32,7 @@ const hand = spawn('powershell.exe', [...PS, 'tests/desktop/hand.ps1'], { stdio:
 const lines = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
 const do_ = async (...w) => { hand.stdin.write(`${w.join('|')}\n`); const { value } = await lines.next(); assert.equal(value, 'ok', w.join(' ')); };
 const photo = n => do_('photo', join(shots, `${n}.jpg`));
-const now = () => { try { return JSON.parse(readFileSync(join(box, 'trial.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
+let last = null; const now = () => { const f = join(box, 'trial.json'); if (!existsSync(f)) return (last &&= Date.now() - last.read < 1500 ? last : null); try { last = { ...JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')), read: Date.now() }; } catch { /* It is just being written: as it was a moment ago. */ } return last; };
 const problems = () => (existsSync(join(box, 'problems.txt')) ? readFileSync(join(box, 'problems.txt'), 'utf8') : '');
 const until = async (what, f, ms = 12000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) { const v = await f(); if (v) return v; } throw new Error(`never: ${what} ${JSON.stringify(now())}`); };
 const press = async ([x, y]) => { await do_('move', x, y); await wait(120); await do_('press'); await wait(60); await do_('release'); await wait(200); };
@@ -74,7 +74,7 @@ try {
   // Without a connection, what is written waits, even through a restart
   await button('Note'); online = false; await type('Written offline'); await type('{ENTER}'); await until('it waits', () => now().tray === 1 && /waiting/.test(now().sum)); assert(!readFileSync(join(box, 'unsent.txt'), 'utf8').includes('offline'), 'locked while it waits');
   await type('{ESC}'); await until('Escape closes it', () => !now().open);
-  writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')); online = true; orb = start();
+  writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')), last = null; online = true; orb = start();
   await until('it comes back', now, 40000); await until('what waited arrives', () => got.some(i => i.text === 'Written offline')); assert(Math.abs(now().orb[0] - to[0]) < 4, `where it was left: ${now().orb}`); assert(!existsSync(join(box, 'unsent.txt')));
   // Cards: put there from the options, and by the dashboard; written on, ticked, moved and taken off
   const card = id => now()?.cards[id], inCard = async (id, name) => { await wait(800); await press((await until(`${name} on ${id}`, () => card(id)?.at[name])).slice()); };
@@ -89,7 +89,7 @@ try {
   const c = card('notes').corner, h = card('notes').h; await do_('move', ...c); await wait(100); await do_('press'); for (const n of [20, 40, 60]) { await do_('move', c[0] + n, c[1] + n); await wait(40); } await do_('release'); await until('and resized', () => card('notes').h > h + 40);
   await wait(900); await photo('15-moved'); const stood = card('notes').head;
   await do_('move', ...stood); await wait(400); await inCard('today', 'Take off the desktop'); await until('taken off', () => !card('today') && got.some(i => i.text === 'desk|off|today'));
-  writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')); for (const f of ['drafts.txt', 'state.json']) assert(!/unfinished|canal/.test(readFileSync(join(box, f), 'utf8')), f); orb = start();
+  writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')), last = null; for (const f of ['drafts.txt', 'state.json']) assert(!/unfinished|canal/.test(readFileSync(join(box, f), 'utf8')), f); orb = start();
   await until('they come back', () => card('notes')?.words === 'Left unfinished', 40000); await wait(900); assert(Math.abs(card('notes').head[0] - stood[0]) < 4 && Math.abs(card('notes').head[1] - stood[1]) < 4 && !card('today'));
   // A click brings the dashboard that is already open to the front, and it goes beneath that
   const count = (await browser.pages()).length; await press(now().orb); await until('the dashboard is in front', async () => (await page.evaluate(() => document.visibilityState)) === 'visible', 8000); await wait(1500); await photo('12-beneath');
