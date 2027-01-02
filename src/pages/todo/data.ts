@@ -23,8 +23,8 @@ export interface TodoList extends Ordered { name: string }
 export const todos = collection<Todo>('todo');
 export const lists = collection<TodoList>('todo-list');
 
-export const addTodo = (text: string, more: Partial<Todo> = {}) =>
-  todos.add({ text: text.trim(), notes: '', done: false, doneAt: null, starred: false, due: null, list: null, subtasks: [], movedAt: Date.now(), order: nextOrder(todos.all), ...more });
+export const addTodo = (text: string, more: Partial<Todo> = {}, id?: string) =>
+  todos.add({ text: text.trim(), notes: '', done: false, doneAt: null, starred: false, due: null, list: null, subtasks: [], movedAt: Date.now(), order: nextOrder(todos.all), ...more }, id);
 export const setDone = (id: string, done: boolean) => {
   const r = todos.get(id);
   if (!r || r.data.done === done) return;

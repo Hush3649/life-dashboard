@@ -1,0 +1,17 @@
+name: Desktop orb on Windows
+on:
+  push: { branches-ignore: [main], paths: [public/desktop-orb.ps1, tests/desktop/orb.mjs, tests/desktop/orb-setup.mjs, tests/desktop/hand.ps1, .github/workflows/desktop-orb.yml] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  orb:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node tests/desktop/orb.mjs pictures
+        env: { PRINT_PICTURES: 1 }
+      - run: node tests/desktop/orb-setup.mjs

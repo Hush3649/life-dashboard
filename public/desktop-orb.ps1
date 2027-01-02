@@ -1,0 +1,631 @@
+# Life dashboard: the orb on your desktop, version 1.
+#
+# A small glass globe with a house in it. Drag it anywhere. Click it to open your dashboard. Right-click it to write a note,
+# a task, a diary line or something to buy, to see what is on, and to call the cat out.
+#
+# To set up: open your dashboard on this computer, go to Connections, find Desktop orb and follow the steps there.
+# To remove: right-click the orb, open its options and choose "Remove from this computer", or press Disconnect on the dashboard.
+#
+# What it puts on this computer: a folder called LifeDashboardOrb in your local app data, and a shortcut in your Startup folder.
+# It needs no administrator rights and listens to nothing. It has a key of its own, which is not your password. With it, it can read
+# a short summary that your dashboard writes for it, and leave things for the dashboard to file. It cannot read or change
+# anything else. What you write is kept here, locked to your Windows account, only until it has been sent.
+# The summary is held in memory and never saved here.
+#
+# For Windows PowerShell 5.1, which comes with Windows. Keep this file plain ASCII. Nothing is compiled, on purpose:
+# Smart App Control can stop programs that are built on the spot.
+param([switch]$Background, [string]$Invite = '', [string]$Folder = '', [string]$Server = 'https://fxptitbpuwablasrxuay.supabase.co', [string]$Site = 'https://hush3649.github.io/life-dashboard/', [switch]$Trial)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$PublicKey = 'sb_publishable_J-nD6caBTqPk81EskISe_g_2zEec7uR' # the same one the web page uses; it opens nothing by itself
+if (-not $Folder) { $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LifeDashboardOrb' }
+$Installed = Join-Path $Folder 'desktop-orb.ps1'
+$KeyFile = Join-Path $Folder 'key.txt'
+$StateFile = Join-Path $Folder 'state.json'
+$TrayFile = Join-Path $Folder 'unsent.txt'
+$Problems = Join-Path $Folder 'problems.txt'
+$StopFile = Join-Path $Folder 'stop'
+$AwakeFile = Join-Path $Folder 'awake'
+$Shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Life dashboard orb.lnk'
+$RunArguments = "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Installed`" -Background"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+function Write-Problem($what) { try { "$(Get-Date -Format s) $($what | Out-String)$($what.ScriptStackTrace)" | Add-Content -LiteralPath $Problems -Encoding UTF8 } catch { } }
+function Send-Server($name, $body) {
+  $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $body -Depth 8 -Compress))
+  Invoke-RestMethod -Uri "$Server/rest/v1/rpc/$name" -Method Post -Headers @{ apikey = $PublicKey } -ContentType 'application/json; charset=utf-8' -Body $bytes -UseBasicParsing -TimeoutSec 15
+}
+# Both the key and unsent words are locked to this Windows account.
+function Save-Locked($path, [string]$text) { ConvertTo-SecureString $text -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $path -Encoding Ascii }
+function Read-Locked($path) {
+  if (-not (Test-Path -LiteralPath $path)) { return $null }
+  (New-Object Net.NetworkCredential '', (ConvertTo-SecureString (Get-Content -LiteralPath $path -Raw).Trim())).Password
+}
+function New-Secret {
+  $bytes = New-Object byte[] 32
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create(); $random.GetBytes($bytes); $random.Dispose()
+  -join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
+
+# ---------------------------------------------------------------- What it looks like
+$OrbLook = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Desktop orb" WindowStyle="None" AllowsTransparency="True" Background="{x:Null}" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" WindowStartupLocation="Manual">
+  <Grid Name="Whole" Width="150" Height="150" Opacity=".88" RenderTransformOrigin=".5,.5">
+    <Grid.LayoutTransform><ScaleTransform x:Name="Size"/></Grid.LayoutTransform>
+    <Grid.RenderTransform><ScaleTransform x:Name="Lift"/></Grid.RenderTransform>
+    <Ellipse Name="Halo" IsHitTestVisible="False" Opacity=".55"><Ellipse.Fill><RadialGradientBrush>
+      <GradientStop x:Name="Halo0" Color="#00F2B066" Offset=".6"/><GradientStop x:Name="Halo1" Color="#66F2B066" Offset=".67"/><GradientStop x:Name="Halo2" Color="#1EF2B066" Offset=".82"/><GradientStop x:Name="Halo3" Color="#00F2B066" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+    <Ellipse Width="84" Height="16" VerticalAlignment="Bottom" Margin="0,0,0,13" IsHitTestVisible="False"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#70000000" Offset="0"/><GradientStop Color="#00000000" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+    <Grid Name="Globe" Width="100" Height="100" Cursor="Hand">
+      <Grid.Clip><EllipseGeometry Center="50,50" RadiusX="50" RadiusY="50"/></Grid.Clip>
+      <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop x:Name="Sky0" Color="#FF0A1028" Offset="0"/><GradientStop x:Name="Sky1" Color="#FF2A3A70" Offset=".8"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+      <Canvas IsHitTestVisible="False">
+        <Canvas Name="Stars"><!--stars--></Canvas>
+        <Ellipse Canvas.Left="56" Canvas.Top="4" Width="36" Height="36"><Ellipse.Fill><RadialGradientBrush><GradientStop x:Name="MoonGlow" Color="#70E8EEFF" Offset=".2"/><GradientStop x:Name="MoonEdge" Color="#00E8EEFF" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+        <Ellipse Canvas.Left="68.5" Canvas.Top="16.5" Width="11" Height="11"><Ellipse.Fill><SolidColorBrush x:Name="Moon" Color="#FFF3F1E4"/></Ellipse.Fill></Ellipse>
+        <Path Opacity=".55" Data="M-2,66 C14,52 26,58 40,60 C58,50 78,50 102,62 L102,102 L-2,102 Z"><Path.Fill><SolidColorBrush x:Name="Far" Color="#FF1B2650"/></Path.Fill></Path>
+        <Path Data="M12,74 L17,58 L22,74 Z M18,76 L24,54 L30,76 Z M80,75 L85,57 L90,75 Z"><Path.Fill><SolidColorBrush x:Name="Trees" Color="#FF0F1937"/></Path.Fill></Path>
+        <Path Data="M-2,78 C20,68 74,67 102,76 L102,102 L-2,102 Z"><Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop x:Name="Ground0" Color="#FF25335F" Offset="0"/><GradientStop x:Name="Ground1" Color="#FF0B1230" Offset="1"/></LinearGradientBrush></Path.Fill></Path>
+        <Ellipse Name="Light" Canvas.Left="20" Canvas.Top="38" Width="64" Height="52"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#90FFC06A" Offset="0"/><GradientStop Color="#00FFC06A" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+        <Ellipse Name="Smoke1" Canvas.Left="60" Canvas.Top="33" Width="5" Height="5" Fill="#B0D5DCF0" Opacity="0"><Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform></Ellipse>
+        <Ellipse Name="Smoke2" Canvas.Left="60" Canvas.Top="33" Width="6.5" Height="6.5" Fill="#90D5DCF0" Opacity="0"><Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform></Ellipse>
+        <Rectangle Canvas.Left="60" Canvas.Top="38" Width="6" Height="14" Fill="#FF2C2440"/>
+        <Path Fill="#FF3A3152" Data="M34,55 L70,55 L70,77 L34,77 Z"/>
+        <Path Fill="#FF2F2745" Data="M58,55 L70,55 L70,77 L58,77 Z"/>
+        <Path Fill="#FF573F5C" Data="M30,57 L50,37.5 L54,37.5 L74,57 Z"/>
+        <Path Name="RoofEdge" Stroke="#A0FFD7A0" StrokeThickness=".9" Data="M30,57 L50,37.5 L54,37.5 L74,57"/>
+        <Path Fill="#FF1C1730" Data="M49,77 L49,66.5 A3.5,3.5 0 0 1 56,66.5 L56,77 Z"/>
+        <Rectangle Name="Pane1" Canvas.Left="38.5" Canvas.Top="61" Width="7" Height="8" RadiusX=".8" RadiusY=".8" Fill="#FF241E38"/>
+        <Rectangle Name="Pane2" Canvas.Left="59.5" Canvas.Top="61" Width="7" Height="8" RadiusX=".8" RadiusY=".8" Fill="#FF241E38"/>
+        <Ellipse Name="Pane3" Canvas.Left="49" Canvas.Top="45.5" Width="6" Height="6" Fill="#FF241E38"/>
+        <Path Stroke="#903A3152" StrokeThickness=".8" Data="M42,61 L42,69 M38.5,65 L45.5,65 M63,61 L63,69 M59.5,65 L66.5,65 M52,45.5 L52,51.5"/>
+        <Canvas Name="Fall"><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform></Canvas>
+      </Canvas>
+      <Ellipse IsHitTestVisible="False"><Ellipse.Fill><RadialGradientBrush GradientOrigin=".4,.3"><GradientStop Color="#00FFFFFF" Offset=".62"/><GradientStop Color="#28060A1C" Offset=".82"/><GradientStop Color="#A0060A1C" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+      <Ellipse Width="62" Height="36" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,5,0,0" IsHitTestVisible="False" RenderTransformOrigin=".5,.5"><Ellipse.RenderTransform><RotateTransform Angle="-24"/></Ellipse.RenderTransform><Ellipse.Fill><LinearGradientBrush StartPoint=".5,0" EndPoint=".5,1"><GradientStop Color="#70FFFFFF" Offset="0"/><GradientStop Color="#00FFFFFF" Offset=".75"/></LinearGradientBrush></Ellipse.Fill></Ellipse>
+      <Path IsHitTestVisible="False" Stroke="#70FFFFFF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M84,74 A42,42 0 0 1 62,91"/>
+      <Ellipse IsHitTestVisible="False" StrokeThickness="1.4"><Ellipse.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#D0FFFFFF" Offset="0"/><GradientStop Color="#30FFFFFF" Offset=".5"/><GradientStop Color="#90FFFFFF" Offset="1"/></LinearGradientBrush></Ellipse.Stroke></Ellipse>
+    </Grid>
+  </Grid>
+</Window>
+'@
+
+$PanelLook = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Life dashboard notes" WindowStyle="None" AllowsTransparency="True" Background="{x:Null}" ShowInTaskbar="False" ResizeMode="NoResize" Width="384" SizeToContent="Height" WindowStartupLocation="Manual"
+  FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13.5" Foreground="#FFE9ECF5" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#FFE9ECF5"/><Setter Property="Background" Value="#14FFFFFF"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="11,7"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Name="B" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="#00FFFFFF"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#40FFFFFF"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#FFF2B066"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#00FFFFFF"/><Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFAAB3CC"/></Style>
+    <Style TargetType="ScrollBar"><Setter Property="Width" Value="6"/><Setter Property="MinWidth" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+      <Track Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="#40FFFFFF"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track>
+    </ControlTemplate></Setter.Value></Setter></Style>
+  </Window.Resources>
+  <Border Margin="12" CornerRadius="20" BorderThickness="1" BorderBrush="#38FFFFFF">
+    <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity=".45" Direction="270"/></Border.Effect>
+    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint=".6,1"><GradientStop Color="#F7242C4A" Offset="0"/><GradientStop Color="#F7141929" Offset=".55"/><GradientStop Color="#F70F1322" Offset="1"/></LinearGradientBrush></Border.Background>
+    <StackPanel Margin="16,14,16,12">
+      <DockPanel Margin="2,0,0,12"><Button Name="Shut" Style="{StaticResource Quiet}" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="11" AutomationProperties.Name="Close" ToolTip="Close">&#xE711;</Button><StackPanel><TextBlock Name="Day" FontSize="17" FontWeight="SemiBold"/><TextBlock Name="Sum" Foreground="#FFAAB3CC" FontSize="12.5" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
+      <UniformGrid Name="Kinds" Rows="1" Margin="-3,0,-3,10"/>
+      <Border CornerRadius="12" Background="#1AFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1"><Grid>
+        <TextBlock Name="Hint" Foreground="#FF8C96B4" Margin="13,10,13,10" IsHitTestVisible="False" TextWrapping="Wrap"/>
+        <TextBox Name="Words" Background="#00000000" BorderThickness="0" Foreground="#FFF4F6FC" CaretBrush="#FFF2B066" SelectionBrush="#FFF2B066" Padding="9,8" MinHeight="62" MaxHeight="150" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="8000" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" AutomationProperties.Name="Write here"/>
+      </Grid></Border>
+      <DockPanel Margin="0,9,0,0"><Button Name="Save" DockPanel.Dock="Right" Background="#FFF2B066" Foreground="#FF1B1408" FontWeight="SemiBold" Padding="18,7">Save</Button>
+        <StackPanel Name="Due" Orientation="Horizontal"/></DockPanel>
+      <TextBlock Name="Said" Foreground="#FFF2C78E" FontSize="12.5" TextWrapping="Wrap" Margin="2,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+      <Rectangle Height="1" Fill="#1EFFFFFF" Margin="0,13,0,9"/>
+      <StackPanel Name="Tabs" Orientation="Horizontal" Margin="-4,0,0,5"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="232" MinHeight="60"><StackPanel Name="Rows" Margin="0,0,6,0"/></ScrollViewer>
+      <Rectangle Height="1" Fill="#1EFFFFFF" Margin="0,9,0,10"/>
+      <DockPanel><Button Name="More" Style="{StaticResource Quiet}" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="15" AutomationProperties.Name="Options" ToolTip="Options">&#xE713;</Button>
+        <StackPanel Orientation="Horizontal"><Button Name="Open" Margin="0,0,8,0">Open dashboard</Button><Button Name="Cat">Call the cat</Button></StackPanel></DockPanel>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+
+# ---------------------------------------------------------------- Windows itself
+# .NET's own window toolkit already knows these calls. Borrowing them means that nothing has to be compiled here.
+# Without them the orb still works; it is only less clever about staying beneath other windows.
+$Calls = @{}
+function Find-Call($name, $count) {
+  if (-not $Calls.ContainsKey($name)) {
+    $Calls[$name] = $null
+    foreach ($type in 'SafeNativeMethods', 'UnsafeNativeMethods') {
+      $m = [Windows.Forms.Form].Assembly.GetType("System.Windows.Forms.$type").GetMethods([Reflection.BindingFlags]'Static,Public,NonPublic') | Where-Object { $_.Name -eq $name -and $_.GetParameters().Count -eq $count } | Select-Object -First 1
+      if ($m) { $Calls[$name] = $m; break }
+    }
+    if (-not $Calls[$name]) { Write-Problem "This Windows has no $name to borrow." }
+  }
+  $Calls[$name]
+}
+function Invoke-Call($name, [object[]]$with) {
+  $m = Find-Call $name $with.Count
+  if (-not $m) { return $null }
+  $types = $m.GetParameters()
+  for ($i = 0; $i -lt $with.Count; $i++) {
+    if ($with[$i] -is [IntPtr] -and $types[$i].ParameterType -eq [Runtime.InteropServices.HandleRef]) { $with[$i] = New-Object Runtime.InteropServices.HandleRef $null, $with[$i] }
+  }
+  $m.Invoke($null, $with)
+}
+function Get-Words($name, [IntPtr]$h) { $s = New-Object Text.StringBuilder 300; $null = Invoke-Call $name @($h, $s, 300); $s.ToString() }
+# Beneath your windows, unless the desktop itself is in front, or you chose otherwise. Otherwise "Show desktop" would hide it too.
+$script:Above = $null
+function Set-Level([switch]$Now) {
+  $front = Invoke-Call 'GetForegroundWindow' @()
+  $above = $State.above -or $script:Dragging -or $Panel.IsVisible
+  if (-not $above -and $front) { $above = (Get-Words 'GetClassName' $front) -in 'Progman', 'WorkerW' }
+  if ($State.above -and -not $Panel.IsVisible -and $front -and $front -ne $script:Handle) {
+    # Out of the way of films and games: no window of ours over one that fills the screen.
+    $screen = [Windows.Forms.Screen]::FromHandle($front)
+    $r = $null; try { $r = [Windows.Automation.AutomationElement]::FromHandle($front).Current.BoundingRectangle } catch { }
+    if ($r -and $r.Left -le $screen.Bounds.Left -and $r.Top -le $screen.Bounds.Top -and $r.Right -ge $screen.Bounds.Right -and $r.Bottom -ge $screen.Bounds.Bottom -and (Get-Words 'GetClassName' $front) -notin 'Progman', 'WorkerW') { $above = $false }
+  }
+  if ($above -eq $script:Above -and -not $Now) { return }
+  $script:Above = $above
+  $Orb.Topmost = $above
+  if (-not $above) { $null = Invoke-Call 'SetWindowPos' @($script:Handle, [IntPtr]1, 0, 0, 0, 0, 0x13) } # to the back, where it stands, without waking it
+}
+# The dashboard, if it is open and its tab is the one showing.
+function Open-Page($page) {
+  $Panel.Hide()
+  if (-not $page) {
+    $mark = " $([char]0xB7) Life"
+    $h = $null
+    try {
+      for ($h = Invoke-Call 'GetWindow' @($script:Handle, 0); $h -and $h -ne [IntPtr]::Zero; $h = Invoke-Call 'GetWindow' @($h, 2)) {
+        if ((Invoke-Call 'IsWindowVisible' @(, $h)) -and (Get-Words 'GetWindowText' $h) -match "$([regex]::Escape($mark))($| - |\s)") { break }
+      }
+    } catch { Write-Problem $_; $h = $null }
+    if ($h -and $h -ne [IntPtr]::Zero) {
+      if (Invoke-Call 'IsIconic' @(, $h)) { $null = Invoke-Call 'ShowWindow' @($h, 9) }
+      if (Invoke-Call 'SetForegroundWindow' @(, $h)) { return }
+    }
+  }
+  Start-Process "$Site$(if ($page) { "#$page" })"
+}
+
+# ---------------------------------------------------------------- Talking to the dashboard's server, without holding up the window
+$script:Waiting = New-Object Collections.ArrayList
+function Start-Ask($url, $headers, $body, $seconds, [scriptblock]$then) {
+  $message = New-Object Net.Http.HttpRequestMessage ([Net.Http.HttpMethod]::Post), $url
+  foreach ($h in $headers.Keys) { $null = $message.Headers.TryAddWithoutValidation($h, $headers[$h]) }
+  $message.Content = New-Object Net.Http.StringContent ((ConvertTo-Json $body -Depth 8 -Compress), [Text.Encoding]::UTF8, 'application/json')
+  $stop = New-Object Threading.CancellationTokenSource ([int]($seconds * 1000))
+  $null = $script:Waiting.Add(@{ task = $Http.SendAsync($message, $stop.Token); then = $then; stop = $stop })
+  $script:Listen.Start()
+}
+# Each answer goes to its own block as $ok, $answer and $code.
+function Receive-Answers {
+  foreach ($w in @($script:Waiting)) {
+    if (-not $w.task.IsCompleted) { continue }
+    $script:Waiting.Remove($w)
+    $ok = $false; $answer = $null; $code = 0
+    try {
+      if ($w.task.Status -eq 'RanToCompletion') {
+        $code = [int]$w.task.Result.StatusCode; $ok = $w.task.Result.IsSuccessStatusCode
+        $text = [Text.Encoding]::UTF8.GetString($w.task.Result.Content.ReadAsByteArrayAsync().Result)
+        if ($ok -and $text) { $answer = ConvertFrom-Json $text }
+      }
+    } catch { $ok = $false; Write-Problem $_ }
+    $w.stop.Dispose()
+    try { & $w.then $ok $answer $code } catch { Write-Problem $_ }
+  }
+  if (-not $script:Waiting.Count) { $script:Listen.Stop() }
+}
+function Ask-Server($name, $body, [scriptblock]$then) { $body.secret = $script:Secret; Start-Ask "$Server/rest/v1/rpc/$name" @{ apikey = $PublicKey } $body 15 $then }
+
+$script:Tray = @(); $script:Sending = $false; $script:Online = $true
+function Save-Tray { if ($script:Tray.Count) { Save-Locked $TrayFile (ConvertTo-Json @($script:Tray) -Depth 4 -Compress) } elseif (Test-Path -LiteralPath $TrayFile) { Remove-Item -LiteralPath $TrayFile -Force } }
+function Add-ToTray($what, [string]$text, $due) {
+  $now = Get-Date
+  $script:Tray += @{ id = [guid]::NewGuid().ToString(); what = $what; text = $text; day = $now.ToString('yyyy-MM-dd', $Plain); time = $now.ToString('HH:mm', $Plain); due = $due }
+  Save-Tray
+  Send-Tray
+}
+function Send-Tray {
+  if ($script:Sending -or -not $script:Tray.Count) { return }
+  $script:Sending = $true
+  $script:Going = @($script:Tray | Select-Object -First 50)
+  Ask-Server 'orb_add' @{ items = $script:Going } {
+    param($ok, $answer, $code)
+    $script:Sending = $false; $script:Online = $ok
+    if ($ok -and $answer.state -eq 'gone') { Leave-ForGood; return }
+    if ($ok) { $sent = @($script:Going | ForEach-Object { $_.id }); $script:Tray = @($script:Tray | Where-Object { $_.id -notin $sent }); Save-Tray; if ($script:Tray.Count) { Send-Tray } }
+    elseif ($code -ge 400) { Write-Problem "The server answered $code to what was sent." }
+    Show-Sum
+  }
+}
+$script:Glance = $null; $script:GlanceAt = $null; $script:LookedAt = [DateTime]::MinValue
+function Get-Glance {
+  $script:LookedAt = Get-Date
+  $body = @{}; if ($null -ne $script:GlanceAt) { $body.have = $script:GlanceAt }
+  Ask-Server 'orb_look' $body {
+    param($ok, $answer)
+    $script:Online = $ok
+    if (-not $ok) { Show-Sum; return }
+    if ($answer.state -eq 'gone') { Leave-ForGood; return }
+    if ($answer.PSObject.Properties['glance'] -and $answer.glance) { $script:Glance = $answer.glance; $script:GlanceAt = $answer.at; $script:Ticked = @($script:Ticked | Where-Object { (Get-Date) - $_.at -lt [TimeSpan]::FromMinutes(5) }); Set-Scene; Show-Rows; Show-Cat }
+    Show-Sum
+  }
+}
+# Disconnected on the dashboard. Anything not sent yet is left where it can be found.
+function Leave-ForGood {
+  if ($script:Tray.Count) { ($script:Tray | ForEach-Object { "$($_.day) $($_.time) $($_.what): $($_.text)" }) | Add-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Life dashboard unsent notes.txt') -Encoding UTF8 }
+  $script:End = 'remove'; $Pump.InvokeShutdown()
+}
+
+# ---------------------------------------------------------------- What is on
+$script:Ticked = @()
+function Get-Key($i) { "$($i.p)|$($i.d)|$($i.id)" }
+function Test-Ticked($i) { $k = Get-Key $i; [bool]@($script:Ticked | Where-Object { $_.key -eq $k }).Count }
+# Everything on a day, and what was missed before it.
+function Get-Day($offset) {
+  $day = (Get-Date).Date.AddDays($offset).ToString('yyyy-MM-dd', $Plain)
+  if (-not $script:Glance) { return @() }
+  @($script:Glance.days | Where-Object { $_.on -eq $day -or ($offset -eq 0 -and $_.on -lt $day -and $_.must -and -not $_.done) })
+}
+function Get-Left { @(Get-Day 0 | Where-Object { -not $_.done -and -not (Test-Ticked $_) }).Count }
+function Show-Sum {
+  $left = Get-Left
+  $said = if ($script:Tray.Count -and -not $script:Online) { "$($script:Tray.Count) waiting to be sent" } elseif (-not $script:Online) { 'No connection just now' } elseif (-not $script:Glance) { 'Open the dashboard once to fill this in' } elseif (-not $left) { 'Nothing left for today' } else { "$left left for today" }
+  $ui.Sum.Text = $said
+  # One lit window for each thing left, up to three.
+  $n = 0; foreach ($p in $look.Pane1, $look.Pane2, $look.Pane3) { $n++; $p.Fill = if ($n -le $left) { $Lit } else { $Dark } }
+  $look.Light.Opacity = [Math]::Min(3, $left) / 3
+}
+function New-Brush($c) { $b = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($c)); $b.Freeze(); $b }
+function Add-Note([string]$text) { $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.Foreground = $Faint; $t.TextWrapping = 'Wrap'; $t.Margin = '4,8,4,8'; $null = $ui.Rows.Children.Add($t) }
+function Add-Heading([string]$text) { $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.Foreground = $Faint; $t.FontSize = 11.5; $t.FontWeight = 'SemiBold'; $t.Margin = '4,7,0,2'; $null = $ui.Rows.Children.Add($t) }
+function Add-Row($i, [string]$side) {
+  $row = New-Object Windows.Controls.DockPanel
+  $done = $i.done -or (Test-Ticked $i)
+  if ($i.tick) {
+    $t = New-Object Windows.Controls.Button; $t.Style = $Panel.Resources['Quiet']; $t.Padding = '5,4'; $t.FontFamily = 'Segoe MDL2 Assets'; $t.FontSize = 15
+    $t.Content = if ($done) { [string][char]0xE73D } else { [string][char]0xE739 }; $t.Foreground = if ($done) { $Warm } else { $Faint }
+    $t.Tag = $i; $t.IsEnabled = -not $done; [Windows.Automation.AutomationProperties]::SetName($t, "Done: $($i.t)")
+    $t.Add_Click({ param($s) try { $script:Ticked += @{ key = Get-Key $s.Tag; at = Get-Date }; Add-ToTray 'tick' (Get-Key $s.Tag) $null; Show-Rows; Show-Sum } catch { Write-Problem $_ } })
+    [Windows.Controls.DockPanel]::SetDock($t, 'Left'); $null = $row.Children.Add($t)
+  }
+  if ($side) { $w = New-Object Windows.Controls.TextBlock; $w.Text = $side; $w.Foreground = $Faint; $w.FontSize = 12; $w.VerticalAlignment = 'Center'; $w.Margin = '8,0,4,0'; [Windows.Controls.DockPanel]::SetDock($w, 'Right'); $null = $row.Children.Add($w) }
+  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Padding = '4,5'
+  $x = New-Object Windows.Controls.TextBlock; $x.Text = $i.t; $x.TextWrapping = 'Wrap'; $x.Foreground = if ($done) { $Faint } else { $White }; if ($done) { $x.TextDecorations = [Windows.TextDecorations]::Strikethrough }
+  $b.Content = $x; $b.Tag = $i.p; $b.ToolTip = 'Open in the dashboard'; [Windows.Automation.AutomationProperties]::SetName($b, "Open: $($i.t)")
+  $b.Add_Click({ param($s) try { Open-Page $s.Tag } catch { Write-Problem $_ } })
+  $null = $row.Children.Add($b); $null = $ui.Rows.Children.Add($row)
+}
+function Get-Side($i, $today) { if ($i.on -lt $today) { 'late' } elseif ($i.at) { $i.at } else { '' } }
+function Show-Rows {
+  $ui.Rows.Children.Clear()
+  foreach ($b in $ui.Tabs.Children) { $on = $b.Tag -eq $script:Tab; $b.Foreground = if ($on) { $White } else { $Faint }; $b.Background = if ($on) { $Chosen } else { $Clear } }
+  $ui.More.Foreground = if ($script:Tab -eq 'options') { $White } else { $Faint }
+  if ($script:Tab -eq 'options') { Show-Options; return }
+  $g = $script:Glance
+  if (-not $g) { Add-Note 'Nothing here yet. Open your dashboard once, on any device, and it will send what is on.'; return }
+  $today = (Get-Date).ToString('yyyy-MM-dd', $Plain)
+  switch ($script:Tab) {
+    'today' { $l = @(Get-Day 0); if ($l.Count) { foreach ($i in $l) { Add-Row $i (Get-Side $i $today) } } else { Add-Note 'Nothing on today.' } }
+    'week' {
+      $any = $false
+      foreach ($n in 1..7) { $l = @(Get-Day $n); if ($l.Count) { $any = $true; Add-Heading $(if ($n -eq 1) { 'Tomorrow' } else { (Get-Date).AddDays($n).ToString('dddd d MMMM', $English) }); foreach ($i in $l) { Add-Row $i $i.at } } }
+      if (-not $any) { Add-Note 'Nothing in the next seven days.' }
+    }
+    'tasks' { $new = @($script:Added | Where-Object { $_.what -eq 'todo' -and $_.at -gt $g.made }); foreach ($a in $new) { Add-Row ([pscustomobject]@{ t = $a.text; p = 'todo' }) 'new' }; $l = @($g.tasks); foreach ($i in $l) { Add-Row $i $(if ($i.due) { ([DateTime]$i.due).ToString('d MMM', $English) }) }; if (-not $l.Count -and -not $new.Count) { Add-Note 'No tasks on your list.' } }
+    'shopping' { $new = @($script:Added | Where-Object { $_.what -eq 'shopping' -and $_.at -gt $g.made }); foreach ($a in $new) { Add-Row ([pscustomobject]@{ t = $a.text; p = 'shopping' }) 'new' }; $l = @($g.shopping); foreach ($i in $l) { Add-Row $i '' }; if (-not $l.Count -and -not $new.Count) { Add-Note 'Nothing to buy.' } }
+    'keep' { $l = @($g.keep); foreach ($i in $l) { Add-Row $i '' }; if (-not $l.Count) { Add-Note 'Things you mark as important in the dashboard are kept here, such as a note with a reference number. Right click anything there and choose "Mark as important".' } }
+  }
+}
+function Add-Option([string]$text, [string]$glyph, [scriptblock]$run) {
+  $b = New-Object Windows.Controls.Button; $b.Style = $Panel.Resources['Quiet']; $b.HorizontalContentAlignment = 'Left'; $b.Foreground = $White
+  $s = New-Object Windows.Controls.StackPanel; $s.Orientation = 'Horizontal'
+  $i = New-Object Windows.Controls.TextBlock; $i.FontFamily = 'Segoe MDL2 Assets'; $i.FontSize = 14; $i.Width = 26; $i.VerticalAlignment = 'Center'; $i.Text = $glyph; $i.Foreground = $Warm
+  $x = New-Object Windows.Controls.TextBlock; $x.Text = $text; $null = $s.Children.Add($i); $null = $s.Children.Add($x)
+  $b.Content = $s; [Windows.Automation.AutomationProperties]::SetName($b, $text); $b.Add_Click($run); $null = $ui.Rows.Children.Add($b)
+}
+function Show-Options {
+  Add-Option 'Keep above my windows' $(if ($State.above) { [string][char]0xE73D } else { [string][char]0xE739 }) { try { $State.above = -not $State.above; Save-State; Set-Level -Now; Show-Rows } catch { Write-Problem $_ } }
+  $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.Margin = '8,4,0,4'
+  foreach ($z in @('Small', .6), @('Medium', .8), @('Large', 1.1)) {
+    $b = New-Object Windows.Controls.Button; $b.Content = $z[0]; $b.Padding = '11,5'; $b.Margin = '0,0,6,0'; $b.Tag = $z[1]; if ($State.size -eq $z[1]) { $b.Background = $Chosen }
+    $b.Add_Click({ param($s) try { $State.size = $s.Tag; Set-Size; Save-State; Show-Rows } catch { Write-Problem $_ } }); $null = $row.Children.Add($b)
+  }
+  $null = $ui.Rows.Children.Add($row)
+  Add-Option 'Close until Windows starts again' ([string][char]0xE7E8) { $script:End = 'close'; $Pump.InvokeShutdown() }
+  Add-Option 'Remove from this computer' ([string][char]0xE74D) {
+    try {
+      $script:Busy = $true
+      $sure = [Windows.MessageBox]::Show($(if ($script:Tray.Count) { "Remove the orb from this computer? $($script:Tray.Count) things you wrote have not been sent yet. They will be saved in your Documents folder." } else { 'Remove the orb from this computer? Everything you wrote with it stays in your dashboard.' }), 'Desktop orb', 'OKCancel')
+      if ($sure -eq 'OK') { Leave-ForGood }
+    } catch { Write-Problem $_ } finally { $script:Busy = $false }
+  }
+}
+
+# ---------------------------------------------------------------- Writing something down
+$Kinds = [ordered]@{
+  note = @('Note', 0xE70B, 'A thought, a number, anything to keep', 'Saved to your notes')
+  todo = @('Task', 0xE73A, 'What needs doing? End with a day, such as Friday, to say when', 'Added to your tasks')
+  diary = @('Diary', 0xE82D, 'A line for today''s diary', 'Added to today''s diary')
+  shopping = @('Shopping', 0xE7BF, 'Something to buy, one on each line', 'Added to your shopping list')
+}
+$script:Kind = 'note'; $script:Due = ''; $script:Added = @()
+function Show-Kind {
+  foreach ($b in $ui.Kinds.Children) { $on = $b.Tag -eq $script:Kind; $b.Background = if ($on) { $Chosen } else { $Clear }; $b.Foreground = if ($on) { $White } else { $Faint } }
+  $ui.Hint.Text = $Kinds[$script:Kind][2]
+  $ui.Due.Visibility = if ($script:Kind -eq 'todo') { 'Visible' } else { 'Hidden' }
+  foreach ($b in $ui.Due.Children) { $on = $b.Tag -eq $script:Due; $b.Background = if ($on) { $Chosen } else { $Clear }; $b.Foreground = if ($on) { $White } else { $Faint } }
+}
+function Say([string]$text) { $ui.Said.Text = $text; $ui.Said.Visibility = if ($text) { 'Visible' } else { 'Collapsed' } }
+function Save-Words {
+  $text = $ui.Words.Text.Trim()
+  if (-not $text) { Say 'Write something first.'; return }
+  $due = switch ($script:Due) { 'today' { (Get-Date).ToString('yyyy-MM-dd', $Plain) } 'tomorrow' { (Get-Date).AddDays(1).ToString('yyyy-MM-dd', $Plain) } default { $null } }
+  Add-ToTray $script:Kind $text $(if ($script:Kind -eq 'todo') { $due })
+  $script:Added += @{ what = $script:Kind; text = ($text -split "`n")[0].Trim(); at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+  $ui.Words.Clear(); $script:Due = ''; Show-Kind; Show-Rows; Say "$($Kinds[$script:Kind][3])."
+}
+
+# ---------------------------------------------------------------- The cat, if his own helper is here
+$CatPort = 47315; $script:CatIs = 'none'
+function Ask-Cat($what, [scriptblock]$then) { Start-Ask "http://127.0.0.1:$CatPort/$what" @{ Origin = ([Uri]$Site).GetLeftPart('Authority') } @{} 3 $then }
+function Get-CatName { if ($script:Glance -and $script:Glance.cat) { $script:Glance.cat } else { 'the cat' } }
+function Show-Cat { $ui.Cat.Content = if ($script:CatIs -eq 'out') { "Send $(Get-CatName) in" } else { "Call $(Get-CatName)" } }
+function Call-Cat {
+  if ($script:CatIs -eq 'out') { Ask-Cat 'home' { param($ok) if ($ok) { $script:CatIs = 'home' }; Show-Cat }; return }
+  # Without his helper, or before it has been sent his pictures, the dashboard says how to let him out.
+  Ask-Cat 'out' { param($ok, $a) if ($ok -and $a.out) { $script:CatIs = 'out'; Show-Cat; Say "$(Get-CatName) is on his way.".Replace('the cat', 'The cat') } else { Say "$(Get-CatName) is not set up on this desktop yet. Settings shows how, under Your cat.".Replace('the cat', 'The cat'); Start-Process "$Site#preferences" } }
+}
+
+# ---------------------------------------------------------------- The scene in the glass
+function Set-Colour($name, $value) { $part = $Orb.FindName($name); $part.Color = [Windows.Media.ColorConverter]::ConvertFromString($value) }
+# Near enough for Edinburgh: when the sun rises and sets, by the day of the year.
+function Get-Light {
+  $now = (Get-Date).ToUniversalTime(); $h = $now.TimeOfDay.TotalHours; $k = [Math]::Cos(2 * [Math]::PI * ($now.DayOfYear + 10) / 365)
+  $rise = 6.1 + 2.5 * $k; $set = 18.2 - 2.6 * $k
+  if ([Math]::Abs($h - $rise) -lt .8) { 'dawn' } elseif ([Math]::Abs($h - $set) -lt .8) { 'dusk' } elseif ($h -gt $rise -and $h -lt $set) { 'day' } else { 'night' }
+}
+$Skies = @{ # sky top, sky bottom, far hills, trees, ground top, ground bottom, moon or sun, its glow
+  night = '#FF0A1028', '#FF2A3A70', '#FF1B2650', '#FF0F1937', '#FF25335F', '#FF0B1230', '#FFF3F1E4', 'E8EEFF'
+  dawn = '#FF2D3364', '#FFE8A284', '#FF5A4A78', '#FF2A2850', '#FF4B4470', '#FF1E1E40', '#FFFFE3B8', 'FFD9A0'
+  day = '#FF3F6EA8', '#FFB4D2E8', '#FF6C8FB4', '#FF27486A', '#FF53789A', '#FF24405E', '#FFFFF4CF', 'FFF2C0'
+  dusk = '#FF231F4C', '#FFCF7882', '#FF54406C', '#FF251F42', '#FF41365F', '#FF17152F', '#FFFFD7B0', 'FFB890'
+}
+$script:Scene = ''
+function Set-Scene {
+  $light = if ($Trial -and $script:TrialLight) { $script:TrialLight } else { Get-Light }
+  $fall = if ($script:Glance -and $script:Glance.night) { $script:Glance.night } else { 'rain' }
+  $accent = if ($script:Glance -and $script:Glance.accent -match '^#[0-9a-fA-F]{6}$') { $script:Glance.accent.Substring(1) } else { 'F2B066' }
+  $still = $script:Glance -and $script:Glance.calm
+  $next = "$light $fall $accent $still"
+  if ($next -eq $script:Scene) { return }
+  $script:Scene = $next
+  $c = $Skies[$light]; $n = 0
+  foreach ($part in 'Sky0', 'Sky1', 'Far', 'Trees', 'Ground0', 'Ground1', 'Moon') { Set-Colour $part $c[$n]; $n++ }
+  Set-Colour 'MoonGlow' "#70$($c[7])"; Set-Colour 'MoonEdge' "#00$($c[7])"
+  Set-Colour 'Halo0' "#00$accent"; Set-Colour 'Halo1' "#66$accent"; Set-Colour 'Halo2' "#1E$accent"; Set-Colour 'Halo3' "#00$accent"
+  $look.Stars.Opacity = @{ night = 1; dawn = .35; day = 0; dusk = .5 }[$light]
+  $look.Fall.Children.Clear()
+  $dice = New-Object Random 7
+  if ($fall -in 'rain', 'snow') {
+    # The same drops twice, one height apart, so that the loop has no seam.
+    foreach ($i in 1..$(if ($fall -eq 'snow') { 22 } else { 20 })) {
+      $x = $dice.Next(2, 98); $y = $dice.Next(0, 100); $far = .35 + $dice.NextDouble() * .5
+      foreach ($up in 0, 100) {
+        $d = if ($fall -eq 'snow') { New-Object Windows.Shapes.Ellipse -Property @{ Width = 1 + 1.6 * $far; Height = 1 + 1.6 * $far; Fill = $Flake } } else { New-Object Windows.Shapes.Line -Property @{ X1 = 0; Y1 = 0; X2 = -1; Y2 = 5 * $far + 2; Stroke = $Drop; StrokeThickness = .8 } }
+        $d.Opacity = $far; [Windows.Controls.Canvas]::SetLeft($d, $x); [Windows.Controls.Canvas]::SetTop($d, $y - $up); $null = $look.Fall.Children.Add($d)
+      }
+    }
+  }
+  $moves = ($Trial -or [Windows.SystemParameters]::ClientAreaAnimation) -and -not $still
+  Start-Loop $look.Fall.RenderTransform 'Y' 0 100 $(if ($fall -eq 'snow') { 11 } else { 1.9 }) ($moves -and $fall -ne 'still')
+  Start-Loop $look.Halo 'Opacity' .4 .8 3.6 $moves -Back
+  $wait = 0
+  foreach ($s in $look.Smoke1, $look.Smoke2) { Start-Loop $s.RenderTransform 'Y' 0 -22 5 $moves $wait; Start-Loop $s.RenderTransform 'X' 0 7 5 $moves $wait; Start-Loop $s 'Opacity' .75 0 5 $moves $wait; $wait += 2.5 }
+}
+function Start-Loop($of, [string]$what, [double]$from, [double]$to, [double]$seconds, [bool]$on, [double]$wait = 0, [switch]$Back) {
+  $property = switch ($what) { 'Y' { [Windows.Media.TranslateTransform]::YProperty } 'X' { [Windows.Media.TranslateTransform]::XProperty } default { [Windows.UIElement]::OpacityProperty } }
+  if (-not $on) { $of.BeginAnimation($property, $null); return }
+  $a = New-Object Windows.Media.Animation.DoubleAnimation $from, $to, (New-Object Windows.Duration ([TimeSpan]::FromSeconds($seconds)))
+  $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; $a.AutoReverse = [bool]$Back; $a.BeginTime = [TimeSpan]::FromSeconds($wait)
+  [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 20)
+  $of.BeginAnimation($property, $a)
+}
+function Move-To($of, $property, [double]$to) { $of.BeginAnimation($property, (New-Object Windows.Media.Animation.DoubleAnimation $to, (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(180))))) }
+
+# ---------------------------------------------------------------- Where it stands
+function Set-Size { $s = $Orb.FindName('Size'); $middle = @(($Orb.Left + $Orb.ActualWidth / 2), ($Orb.Top + $Orb.ActualHeight / 2)); $s.ScaleX = $s.ScaleY = $State.size; $Orb.UpdateLayout(); if ($Orb.IsVisible) { $Orb.Left = $middle[0] - 75 * $State.size; $Orb.Top = $middle[1] - 75 * $State.size } }
+function Save-State { $State.x = $Orb.Left; $State.y = $Orb.Top; ConvertTo-Json $State | Set-Content -LiteralPath $StateFile -Encoding Ascii }
+# Screens in this window's own units. One that was unplugged must not take the orb with it.
+function Get-Area([double]$x, [double]$y) {
+  $a = [Windows.Forms.Screen]::FromPoint((New-Object Drawing.Point ([int]($x * $Dpi)), ([int]($y * $Dpi)))).WorkingArea
+  @{ l = $a.Left / $Dpi; t = $a.Top / $Dpi; r = $a.Right / $Dpi; b = $a.Bottom / $Dpi }
+}
+function Set-Inside {
+  $half = 75 * $State.size; $edge = 50 * $State.size; $x = $Orb.Left + $half; $y = $Orb.Top + $half; $a = Get-Area $x $y
+  $Orb.Left = [Math]::Max($a.l + $edge, [Math]::Min($a.r - $edge, $x)) - $half; $Orb.Top = [Math]::Max($a.t + $edge, [Math]::Min($a.b - $edge, $y)) - $half
+}
+function Show-Panel {
+  $ui.Day.Text = (Get-Date).ToString('dddd d MMMM', $English); Say ''
+  if ($script:Tab -eq 'options') { $script:Tab = 'today' }
+  Show-Kind; Show-Rows; Show-Sum; Show-Cat; Get-Glance; Send-Tray
+  Ask-Cat 'hello' { param($ok, $a) $script:CatIs = if (-not $ok) { 'none' } elseif ($a.out) { 'out' } else { 'home' }; Show-Cat }
+  $Panel.Show(); Set-PanelPlace
+  $null = $Panel.Activate(); $null = $ui.Words.Focus(); $ui.Words.CaretIndex = $ui.Words.Text.Length
+}
+function Set-PanelPlace {
+  $half = 75 * $State.size; $x = $Orb.Left + $half; $y = $Orb.Top + $half; $a = Get-Area $x $y; $gap = 56 * $State.size
+  $w = $Panel.ActualWidth; $h = $Panel.ActualHeight
+  $left = if ($x + $gap + $w -le $a.r) { $x + $gap } else { $x - $gap - $w }
+  $Panel.Left = [Math]::Max($a.l, [Math]::Min($a.r - $w, $left)); $Panel.Top = [Math]::Max($a.t, [Math]::Min($a.b - $h, $y - $h / 2))
+}
+
+function Start-Orb {
+  if (-not (Enter-Only 0)) { return }
+  if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }
+  $script:End = 'stop'
+  try {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing, System.Net.Http, UIAutomationClient, UIAutomationTypes
+    $script:Secret = Read-Locked $KeyFile
+    if (-not $script:Secret) { throw 'The key is missing.' }
+    $script:Plain = [Globalization.CultureInfo]::InvariantCulture; $script:English = [Globalization.CultureInfo]::GetCultureInfo('en-GB')
+    $script:State = @{ x = $null; y = $null; size = .8; above = $false }
+    try { $was = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json; foreach ($k in 'x', 'y', 'size', 'above') { if ($null -ne $was.$k) { $script:State[$k] = $was.$k } } } catch { }
+    try { $left = Read-Locked $TrayFile; if ($left) { $script:Tray = @(ConvertFrom-Json $left | ForEach-Object { $_ }) } } catch { Write-Problem $_ }
+    $script:Http = New-Object Net.Http.HttpClient; $script:Http.Timeout = [Threading.Timeout]::InfiniteTimeSpan
+    $script:Pump = [Windows.Threading.Dispatcher]::CurrentDispatcher
+    $script:White = New-Brush '#FFE9ECF5'; $script:Faint = New-Brush '#FFA3ADC8'; $script:Warm = New-Brush '#FFF2B066'; $script:Chosen = New-Brush '#2EFFFFFF'; $script:Clear = New-Brush '#00FFFFFF'
+    $script:Lit = New-Brush '#FFFFD58C'; $script:Dark = New-Brush '#FF241E38'; $script:Flake = New-Brush '#FFF2F5FF'; $script:Drop = New-Brush '#FFB9CDF5'
+    $dice = New-Object Random 3
+    $stars = -join (1..16 | ForEach-Object { '<Ellipse Canvas.Left="{0}" Canvas.Top="{1}" Width="{2}" Height="{2}" Fill="#FFFFFFFF" Opacity="{3}"/>' -f $dice.Next(8, 92), $dice.Next(6, 44), (@('.9', '1.3')[$dice.Next(2)]), (@('.4', '.6', '.85')[$dice.Next(3)]) })
+    $script:Orb = [Windows.Markup.XamlReader]::Parse($OrbLook.Replace('<!--stars-->', $stars)); $script:Panel = [Windows.Markup.XamlReader]::Parse($PanelLook)
+    $script:look = @{}; foreach ($n in 'Whole', 'Globe', 'Halo', 'Stars', 'Fall', 'Light', 'Smoke1', 'Smoke2', 'Pane1', 'Pane2', 'Pane3') { $script:look[$n] = $Orb.FindName($n) }
+    $script:ui = @{}; foreach ($n in 'Day', 'Sum', 'Shut', 'Kinds', 'Hint', 'Words', 'Save', 'Due', 'Said', 'Tabs', 'Rows', 'More', 'Open', 'Cat') { $script:ui[$n] = $Panel.FindName($n) }
+    $script:Tab = 'today'; $script:Dragging = $false; $script:Busy = $false
+
+    foreach ($k in $Kinds.Keys) {
+      $b = New-Object Windows.Controls.Button; $b.Tag = $k; $b.Margin = '3,0,3,0'; $b.Padding = '4,8'
+      $s = New-Object Windows.Controls.StackPanel; $g = New-Object Windows.Controls.TextBlock; $g.FontFamily = 'Segoe MDL2 Assets'; $g.FontSize = 17; $g.HorizontalAlignment = 'Center'; $g.Text = [string][char]$Kinds[$k][1]
+      $x = New-Object Windows.Controls.TextBlock; $x.Text = $Kinds[$k][0]; $x.FontSize = 12; $x.Margin = '0,4,0,0'; $x.HorizontalAlignment = 'Center'; $null = $s.Children.Add($g); $null = $s.Children.Add($x); $b.Content = $s
+      [Windows.Automation.AutomationProperties]::SetName($b, $Kinds[$k][0])
+      $b.Add_Click({ param($s) try { $script:Kind = $s.Tag; Say ''; Show-Kind; $null = $ui.Words.Focus() } catch { Write-Problem $_ } }); $null = $ui.Kinds.Children.Add($b)
+    }
+    foreach ($d in @('', 'No date'), @('today', 'Today'), @('tomorrow', 'Tomorrow')) {
+      $b = New-Object Windows.Controls.Button; $b.Tag = $d[0]; $b.Content = $d[1]; $b.Padding = '10,6'; $b.Margin = '0,0,4,0'; $b.FontSize = 12.5; [Windows.Automation.AutomationProperties]::SetName($b, "Due: $($d[1])")
+      $b.Add_Click({ param($s) try { $script:Due = $s.Tag; Show-Kind; $null = $ui.Words.Focus() } catch { Write-Problem $_ } }); $null = $ui.Due.Children.Add($b)
+    }
+    foreach ($t in @('today', 'Today'), @('week', 'Next 7 days'), @('tasks', 'Tasks'), @('shopping', 'To buy'), @('keep', 'Important')) {
+      $b = New-Object Windows.Controls.Button; $b.Tag = $t[0]; $b.Content = $t[1]; $b.Padding = '8,5'; $b.Margin = '0,0,2,0'; $b.FontSize = 12.5; [Windows.Automation.AutomationProperties]::SetName($b, "Show: $($t[1])")
+      $b.Add_Click({ param($s) try { $script:Tab = $s.Tag; Show-Rows } catch { Write-Problem $_ } }); $null = $ui.Tabs.Children.Add($b)
+    }
+    $ui.Words.Add_TextChanged({ $ui.Hint.Visibility = if ($ui.Words.Text) { 'Hidden' } else { 'Visible' } })
+    $ui.Words.Add_PreviewKeyDown({ param($s, $e) try { if ($e.Key -eq 'Return' -and -not ([Windows.Input.Keyboard]::Modifiers -band [Windows.Input.ModifierKeys]::Shift)) { $e.Handled = $true; Save-Words } } catch { Write-Problem $_ } })
+    $ui.Save.Add_Click({ try { Save-Words } catch { Write-Problem $_; Say 'That could not be saved. Your words are still here.' } })
+    $ui.Shut.Add_Click({ $Panel.Hide() }); $ui.Open.Add_Click({ try { Open-Page '' } catch { Write-Problem $_ } }); $ui.Cat.Add_Click({ try { Call-Cat } catch { Write-Problem $_ } })
+    $ui.More.Add_Click({ try { $script:Tab = if ($script:Tab -eq 'options') { 'today' } else { 'options' }; Show-Rows } catch { Write-Problem $_ } })
+    $Panel.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape') { $e.Handled = $true; $Panel.Hide() } })
+    $Panel.Add_Deactivated({ if (-not $script:Busy) { $Panel.Hide() } }) # what was being written is still there next time
+    $Panel.Add_SizeChanged({ if ($Panel.IsVisible) { try { Set-PanelPlace } catch { Write-Problem $_ } } })
+    $Panel.Add_Closing({ param($s, $e) $e.Cancel = $true; $Panel.Hide() }); $Orb.Add_Closing({ param($s, $e) $e.Cancel = $true })
+
+    $look.Globe.Add_MouseEnter({ Move-To $look.Whole ([Windows.UIElement]::OpacityProperty) 1; foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Move-To $Orb.FindName('Lift') $p 1.07 } })
+    $look.Globe.Add_MouseLeave({ Move-To $look.Whole ([Windows.UIElement]::OpacityProperty) .88; foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Move-To $Orb.FindName('Lift') $p 1 } })
+    $look.Globe.Add_MouseLeftButtonDown({
+      param($s, $e)
+      try {
+        $e.Handled = $true; $x = $Orb.Left; $y = $Orb.Top; $script:Dragging = $true; $Panel.Hide()
+        $Orb.DragMove() # comes back once the button is let go
+        $script:Dragging = $false
+        if ([Math]::Abs($Orb.Left - $x) + [Math]::Abs($Orb.Top - $y) -lt 4) { $Orb.Left = $x; $Orb.Top = $y; Open-Page '' } else { Set-Inside; Save-State }
+        Set-Level -Now
+      } catch { Write-Problem $_ } finally { $script:Dragging = $false }
+    })
+    $look.Globe.Add_MouseRightButtonUp({ param($s, $e) try { $e.Handled = $true; Show-Panel } catch { Write-Problem $_ } })
+
+    # Owned by a small tool window that is never shown, which keeps both out of Alt Tab.
+    $script:Owner = New-Object Windows.Window -Property @{ WindowStyle = 'ToolWindow'; ShowInTaskbar = $false; ShowActivated = $false; Width = 1; Height = 1; Left = -20000; Top = -20000; Title = 'Desktop orb' }
+    $null = (New-Object Windows.Interop.WindowInteropHelper $Owner).EnsureHandle(); $Owner.Show(); $Owner.Hide()
+    $Orb.Owner = $Owner; $Panel.Owner = $Owner; $Panel.Topmost = $true
+    $script:Handle = (New-Object Windows.Interop.WindowInteropHelper $Orb).EnsureHandle()
+    $script:Dpi = [Windows.Interop.HwndSource]::FromHwnd($Handle).CompositionTarget.TransformToDevice.M11
+    $script:Listen = New-Object Windows.Threading.DispatcherTimer; $Listen.Interval = [TimeSpan]::FromMilliseconds(120); $Listen.Add_Tick({ Receive-Answers })
+    Set-Size
+    if ($null -eq $State.x) { $a = [Windows.SystemParameters]::WorkArea; $State.x = $a.Right - 190 * $State.size; $State.y = $a.Top + 40 }
+    $Orb.Left = $State.x; $Orb.Top = $State.y; Set-Inside
+    Show-Kind; Set-Scene; Show-Sum; $Orb.Show(); Set-Level -Now
+    Get-Glance; Send-Tray
+    $script:Beat = New-Object Windows.Threading.DispatcherTimer; $Beat.Interval = [TimeSpan]::FromMilliseconds(700)
+    $script:Minute = ''
+    $Beat.Add_Tick({
+      try {
+        if (Test-Path -LiteralPath $StopFile) { $script:End = 'stop'; $Pump.InvokeShutdown(); return }
+        Set-Level
+        $m = (Get-Date).ToString('HH:mm')
+        if ($m -ne $script:Minute) { $script:Minute = $m; Set-Scene; Show-Sum; if ($script:Tray.Count) { Send-Tray } } # a new day, or a connection that came back
+        if (((Get-Date) - $script:LookedAt).TotalMinutes -ge 10) { Get-Glance }
+        if ($Trial) { Write-Trial }
+      } catch { Write-Problem $_ }
+    })
+    $Beat.Start()
+    Set-Content -LiteralPath $AwakeFile '' -Encoding Ascii
+    [Windows.Threading.Dispatcher]::Run()
+  } catch { Write-Problem $_ } finally { $Only.ReleaseMutex() }
+  if ($script:End -eq 'remove') { Uninstall }
+}
+# Only for the test: where everything is on the screen, and a chosen time of day.
+function Write-Trial {
+  $file = Join-Path $Folder 'light.txt'; if (Test-Path -LiteralPath $file) { $script:TrialLight = (Get-Content -LiteralPath $file -Raw).Trim(); Set-Scene }
+  $at = @{}
+  if ($Panel.IsVisible) {
+    $all = New-Object Collections.Queue; $all.Enqueue($Panel)
+    while ($all.Count) {
+      $v = $all.Dequeue(); for ($i = 0; $i -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($v); $i++) { $all.Enqueue([Windows.Media.VisualTreeHelper]::GetChild($v, $i)) }
+      if ($v -is [Windows.Controls.Button] -and $v.IsVisible) { $n = [Windows.Automation.AutomationProperties]::GetName($v); if (-not $n) { $n = [string]$v.Content }; $p = $v.PointToScreen((New-Object Windows.Point ($v.ActualWidth / 2), ($v.ActualHeight / 2))); $at[$n] = @([int]$p.X, [int]$p.Y) }
+    }
+  }
+  $c = $look.Globe.PointToScreen((New-Object Windows.Point 50, 50))
+  $now = @{ orb = @([int]$c.X, [int]$c.Y); open = $Panel.IsVisible; at = $at; words = $ui.Words.Text; said = $ui.Said.Text; sum = $ui.Sum.Text; above = $script:Above; tray = $script:Tray.Count; rows = $ui.Rows.Children.Count }
+  $new = Join-Path $Folder 'trial.new'; [IO.File]::WriteAllText($new, (ConvertTo-Json $now -Depth 5)); Move-Item -LiteralPath $new (Join-Path $Folder 'trial.json') -Force
+}
+
+# ---------------------------------------------------------------- Coming and going
+function Uninstall {
+  foreach ($path in $Shortcut, $KeyFile, $StateFile, $TrayFile, $Problems, $StopFile, $AwakeFile, $Installed) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
+  if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder -Force }
+}
+# Only one copy runs at a time. A new one asks the old one to stop, and waits for it.
+$Only = New-Object Threading.Mutex $false, 'LifeDashboardOrb'
+function Enter-Only([int]$wait) { try { $Only.WaitOne($wait) } catch [Threading.AbandonedMutexException] { $true } }
+function Stop-Background {
+  Set-Content -LiteralPath $StopFile '' -Encoding Ascii
+  $free = Enter-Only 15000
+  if ($free) { $Only.ReleaseMutex() }
+  if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }
+  $free
+}
+function Start-Background { Start-Process (Join-Path $PSHOME 'powershell.exe') -ArgumentList $RunArguments -WindowStyle Hidden }
+function Set-Up {
+  Write-Host ''
+  Write-Host '  Life dashboard: the orb on your desktop' -ForegroundColor Yellow
+  Write-Host ''
+  $there = Test-Path -LiteralPath $KeyFile
+  if ($there -and -not $Invite) {
+    $answer = Read-Host '  The orb is already set up here. Press Enter to update it, or type R to remove it'
+    if (-not (Stop-Background)) { Write-Host '  The old copy is still busy. Restart the computer and try again.'; return }
+    if ($answer -match '^\s*r') { Uninstall; Write-Host '  Removed. Nothing is left on this computer.'; return }
+  } elseif (-not $Invite) { Write-Host '  Copy the line from your dashboard: Connections, then Desktop orb.'; return }
+  elseif ($there -and -not (Stop-Background)) { Write-Host '  The old copy is still busy. Restart the computer and try again.'; return }
+  $done = $false
+  try {
+    $null = New-Item $Folder -ItemType Directory -Force
+    if ($Invite) {
+      $secret = New-Secret
+      if (-not (Send-Server 'orb_join' @{ invite = $Invite; secret = $secret })) { Write-Host '  That line has run out or was used already. Copy a new one from your dashboard.' -ForegroundColor Red; if ($there) { $done = $true; Start-Background }; return }
+      Save-Locked $KeyFile $secret
+    }
+    foreach ($old in $AwakeFile, $Problems) { if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force } }
+    if ($PSCommandPath -ne $Installed) { Copy-Item -LiteralPath $PSCommandPath $Installed -Force }
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
+    $link.TargetPath = Join-Path $PSHOME 'powershell.exe'; $link.Arguments = $RunArguments; $link.WindowStyle = 7; $link.Description = 'The life dashboard orb, on your desktop'
+    $link.Save()
+    Start-Background
+    Write-Host '  Starting...'
+    for ($i = 0; $i -lt 60 -and -not $done; $i++) { Start-Sleep -Milliseconds 500; $done = Test-Path -LiteralPath $AwakeFile }
+    if ($done) { Write-Host '  Ready. The orb is at the top right of your desktop. Drag it where you like, and right-click it to write something.' -ForegroundColor Green }
+    else {
+      Write-Host '  The orb did not appear, so it was taken off again.' -ForegroundColor Red
+      if (Test-Path -LiteralPath $Problems) { Get-Content -LiteralPath $Problems | Select-Object -First 12 | ForEach-Object { Write-Host "  $_" } }
+    }
+  } catch { Write-Host "  It did not work: $($_.Exception.Message)" -ForegroundColor Red }
+  finally { if (-not $done) { $null = Stop-Background; Uninstall } }
+}
+if ($Background) { Start-Orb } else {
+  try { Set-Up } catch { Write-Host "  It did not work: $($_.Exception.Message)" -ForegroundColor Red }
+  Write-Host ''; $null = Read-Host '  Press Enter to close'
+}

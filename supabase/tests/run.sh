@@ -10,3 +10,4 @@ $p -f "$here/stubs.sql"; for f in "$here"/../migrations/*.sql; do $p -f "$f"; do
 $p -f "$here/core_test.sql"; $p -f "$here/links_test.sql"
 $p -f "$here/tv_test.sql"
 $p -f "$here/player_test.sql"
+$p -f "$here/orb_test.sql"

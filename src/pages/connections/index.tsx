@@ -8,6 +8,7 @@ import { syncNow } from '../../core/sync';
 import { attempt, confirmBox, Field, PageHead, toast, Toggle } from '../../core/ui';
 import { ask, canLink, leave, signInAgain, NAMES, REDIRECT, SERVICES, status, type LinkStatus, type Service } from './data';
 import { LaptopMedia } from '../../player/connect';
+import { DesktopOrb } from '../../orb/connect';
 import { refresh, senders, startLinks, working } from './live';
 
 const ICON = 'link';
@@ -153,7 +154,7 @@ const Link = ({ service }: { service: Service }) => {
 const Page = () => (
   <>
     <PageHead title="Connections" />
-    {canLink() ? <>{SERVICES.map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}<LaptopMedia /></>
+    {canLink() ? <>{SERVICES.map(s => <Link key={`${s}${status(s)?.expires ?? ''}`} service={s} />)}<LaptopMedia /><DesktopOrb /></>
       : <p class="muted">Connections need the online dashboard. Sign in, or reconnect to the internet, to set them up.</p>}
   </>
 );
