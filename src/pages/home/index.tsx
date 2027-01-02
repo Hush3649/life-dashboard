@@ -12,7 +12,7 @@ import { addCard, arranging, cardInfo, choosingCards, isOn, removeCard, resetCar
 import { builtIn } from './builtin';
 import { scaleOf } from './layout';
 import { Slide } from './Sizes';
-import { TodayLine } from './Happening';
+import { TodayLine } from './TodayLine';
 import { Grid } from './Grid';
 import { Banner } from './Banner';
 import { addExamples, EXAMPLE } from './examples';

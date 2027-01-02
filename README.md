@@ -32,6 +32,7 @@ node tests/browser/shelves.mjs                  # books, films and music, with t
 node tests/browser/links.mjs                    # connections, and what they bring in
 node tests/browser/briefing.mjs                   # weather and the morning briefing, against a pretend forecast
 node tests/browser/player.mjs                   # laptop media; PWSH=<pwsh> also runs the real helper
+node tests/browser/orb.mjs                      # the desktop orb: setting it up, filing what it sends
 node tests/browser/capture.mjs                  # quick capture, typed and shared
 node tests/browser/cat.mjs                      # the cat: coats, roaming, giving room, being carried
 node tests/browser/review.mjs                   # the weekly review
@@ -82,6 +83,12 @@ A television is never signed in. It makes a long random key, shows six digits fo
 `src/player`: the "Now playing" home card, and connecting a laptop on the Connections page. A web page cannot see other programs, so `public/laptop-media.ps1` runs on the laptop and uses Windows' own media controls (`GlobalSystemMediaTransportControlsSessionManager`), which covers Spotify, browsers and most players without an account at any of them. It needs only the Windows PowerShell 5.1 that comes with Windows; keep the file plain ASCII. The helper has a random key, tied to the owner by a six-digit code (`player_ask`, `player_approve`, `player_beat` in `supabase/migrations/20270101110000_player.sql`). The key can only say what is playing, list the programs it may open, and collect button presses. Besides that list the server holds the present moment only, and clears it when the laptop goes quiet and the dashboard next looks. The helper looks for presses every 1.5 seconds while somebody is watching the card and every 5 otherwise. An installed helper does not update itself: after changing the script it has to be downloaded and run again, which keeps the connection.
 
 The helper also opens programs. It lists the shortcuts (`.lnk`, `.url`) in one folder on the laptop, "Life dashboard programs", and opens one when `player_press('open', name)` asks (`20270101220000_player_open.sql`). Only the person at the laptop decides what is in the folder: the server refuses names that are not listed, and the helper compares the name with the files that are there and never makes a path from it. Keep both checks.
+
+## Desktop orb
+
+`public/desktop-orb.ps1` is a glass globe on the Windows desktop: a click opens the dashboard, a right click opens a panel to write notes, tasks, diary lines and shopping, and to see what is on. `src/orb` sets it up (Connections page), files what arrives and writes the summary it shows. It is joined by a one-time link instead of a code (`orb_invite`, `orb_join` in `supabase/migrations/20270102081000_orb.sql`). Its key can read that summary and leave things in a tray, and nothing else: it never touches `records`. After each sync a signed-in dashboard takes what is in the tray, saves it through the pages' own functions, and only then says it is filed, so nothing is lost or filed twice. Ticks name a page, a day and a record, and run that page's own `toggle`.
+
+The script compiles nothing, because Smart App Control may stop that: it is XAML and Windows PowerShell 5.1, and borrows the few window calls it needs from Windows Forms. Keep it plain ASCII. Negan is called through his own helper on 127.0.0.1:47315, with `hello`, `out` and `home`. An installed orb does not update itself. `tests/desktop/orb.mjs` and `orb-setup.mjs` try it on a real Windows desktop, through `.github/workflows/desktop-orb.yml`.
 
 ## Quick links
 
