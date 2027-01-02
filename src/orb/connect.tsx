@@ -1,6 +1,8 @@
 /** Setting up the desktop orb, on the Connections page. */
 import { useEffect, useState } from 'preact/hooks';
 import { attempt, confirmBox, toast } from '../core/ui';
+import { setting } from '../core/settings';
+import { onDesk, OWN, putOnDesk, takeOffDesk, deskName } from './desk';
 import { canOrb, disconnect, invite, lookNow, orb } from './data';
 
 const FILE = 'desktop-orb.ps1';
@@ -25,6 +27,16 @@ const SetUp = () => {
     </ol>
   );
 };
+const Cards = () => {
+  const old = setting('deskReady') < 2, more = setting('desk').map(c => c.id).filter(id => !(id in OWN) && deskName(id));
+  return (
+    <fieldset class="desk-cards" disabled={old}>
+      <legend>Cards on your desktop</legend>
+      {[...Object.keys(OWN), ...more].map(id => <label key={id}><input type="checkbox" checked={onDesk(id)} onChange={e => (e.currentTarget.checked ? putOnDesk(id) : takeOffDesk(id))} /> {deskName(id)}</label>)}
+      <p class="muted">{old ? 'Update the orb first, below.' : 'Write on Diary, Quick notes, Tasks and Shopping without opening the dashboard. For other cards, right click one on Home and choose “Put on desktop”, or drag it out of the window.'}</p>
+    </fieldset>
+  );
+};
 export const DesktopOrb = () => {
   const ready = canOrb(), o = orb.value;
   useEffect(() => { if (ready) void lookNow().catch(() => {}); }, [ready]);
@@ -35,10 +47,11 @@ export const DesktopOrb = () => {
   return (
     <section class="card settings link-card" data-link="orb">
       <h2>Desktop orb {o?.on && <span class={`link-state ${o.seen < 1500 ? 'on' : ''}`}>{o.seen < 1500 ? 'Connected' : 'Asleep or off'}</span>}</h2>
-      <p>A small glass globe for your Windows desktop. Click it to open the dashboard. Right click it to write a note, a task, a diary line or something to buy, to see what is on, and to call the cat out.</p>
+      <p>A small glass globe for your Windows desktop. Click it to open the dashboard. Right click it to write a note, a task, a diary line or something to buy, to see what is on, to call the cat out, and to keep cards on the desktop that you can write on.</p>
       {!o ? <p class="muted">Looking…</p> : !o.on ? <SetUp /> : <>
-        <p class="muted">A window lights up for each thing left today, up to three. It can read a short summary of your dates, tasks, shopping list and anything you marked as important, and nothing else. What you write there is filed here when a dashboard is next open.</p>
-        <details class="link-more"><summary>Update the orb</summary><p>Paste this into Windows PowerShell. It stays connected.</p><code class="desk-line">{command('')}</code><button type="button" class="btn" onClick={() => void copy(command(''))}>Copy the line</button></details>
+        <p class="muted">A window lights up for each thing left today, up to three. It can read a short summary of your dates, tasks, shopping list, anything you marked as important and what is on the cards below, and nothing else. What you write there is filed here when a dashboard is next open.</p>
+        <Cards />
+        <details class="link-more" open={setting('deskReady') < 2}><summary>Update the orb</summary><p>{setting('deskReady') < 2 && 'Needed once, for cards on the desktop. '}Paste this into Windows PowerShell. It stays connected.</p><code class="desk-line">{command('')}</code><button type="button" class="btn" onClick={() => void copy(command(''))}>Copy the line</button></details>
         <button type="button" class="link" onClick={() => void off()}>Disconnect</button></>}
     </section>
   );

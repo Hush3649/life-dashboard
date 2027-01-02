@@ -17,7 +17,7 @@ import { TodayLine } from './TodayLine';
 import { Grid } from './Grid';
 import { flip, orderParts, partsOf, setParts } from '../../core/arranging';
 import { homeTabs, tabNow } from './tabs';
-import { TabBody, TabRow } from './Tabs';
+import { TabBody, TabRow } from './TabBar';
 import { Think } from '../../capture/Think';
 import { WeatherNow } from './WeatherNow';
 import { Banner } from './Banner';

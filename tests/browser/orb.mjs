@@ -52,6 +52,16 @@ try {
   assert(glance.tasks.some(t => t.t === 'Ring the vet') && glance.v === 1 && glance.made > 1e12, 'the summary already has the new task');
   await until(() => ['quick-note', 'todo', 'note'].every(k => pushed.some(r => r.kind === k)), 'and it goes to the other devices');
   if (shots) { await wait(600); await (await page.$('[data-link=orb]')).screenshot({ path: `${shots}/orb-connected.png` }); }
+  // Cards on the desktop: not before the orb can draw them, then from this page, a card's menu, and by dragging one out of the window
+  const box = n => page.evaluate(n => { const l = [...document.querySelectorAll('.desk-cards label')].find(x => x.textContent.trim() === n); return [l.querySelector('input').matches(':disabled'), l.querySelector('input').checked]; }, n);
+  assert.deepEqual(await box('Diary'), [true, false]); tray = [{ id: id(4), what: 'tick', text: 'desk|v|2', ...at }, { id: id(5), what: 'tick', text: 'desk|on|diary', ...at }]; await page.evaluate(() => dispatchEvent(new Event('online')));
+  await until(() => glance.cards.some(c => c.id === 'diary' && c.text === '09:30 Quiet morning'), 'what is on the diary card is sent'); assert.deepEqual(await box('Diary'), [false, true]);
+  if (shots) { await wait(400); await (await page.$('[data-link=orb]')).screenshot({ path: `${shots}/orb-cards.png` }); }
+  await page.evaluate(() => [...document.querySelectorAll('.desk-cards label')].find(x => x.textContent.trim() === 'Quick notes').querySelector('input').click()); await until(() => glance.cards.some(c => c.id === 'notes' && c.lines[0].t === 'Meter reading 20418'), 'quick notes');
+  await page.goto(`http://localhost:${SITE}/#home`); await page.waitForSelector('.home-grid.settled [data-card="today"] h2'); await wait(600);
+  await page.click('[data-card="today"] h2', { button: 'right' }); await wait(300); if (shots) await page.screenshot({ path: `${shots}/orb-menu.png` }); await click('Put on desktop'); await until(() => glance.cards.some(c => c.id === 'today' && !c.at), 'today, from its menu');
+  const head = await page.$eval('[data-card="own:next"] h2', e => { const r = e.getBoundingClientRect(); return [r.right - 6, r.top + 6]; }); await page.mouse.move(...head); await page.mouse.down(); await page.mouse.move(900, 300, { steps: 4 }); await page.mouse.move(1500, 300, { steps: 4 }); await page.mouse.up();
+  await until(() => glance.cards.some(c => c.id === 'todo' && c.at?.length === 2), 'tasks, dragged out'); assert(await page.$('[data-card="own:next"]'), 'and it stays on Home'); await page.goto(`http://localhost:${SITE}/#connections`); await page.waitForSelector('[data-link=orb] .desk-cards');
   await click('Disconnect'); await wait(200); await page.evaluate(() => [...document.querySelectorAll('dialog')].at(-1).querySelector('.danger').click());
   await until(`/Copy the set-up line/.test(document.querySelector('[data-link=orb]')?.innerText)`); assert.deepEqual(errors, []); console.log('ok');
 } finally { await browser.close(); await site.close(); api.closeAllConnections(); api.close(); }

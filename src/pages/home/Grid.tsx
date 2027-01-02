@@ -12,6 +12,7 @@ import { InCard, InView, openMenu, renameNamed, toast, type MenuItem } from '../
 import { pictureItems } from '../../shell/Pictures';
 import { arranging, cardInfo, cardsIn, changeCard, choosingCards, drawCard, emptyCards, homeShape, isChanged, moveTo, partOf, removeCard, resetCard, savePart, sizeOf, sizing, spots, viewOf, type CardInfo } from './cards';
 import { homeTabs } from './tabs';
+import { canDesk, deskFor, deskItems, putOnDesk } from '../../orb/desk';
 import { SizeBox } from './Sizes';
 import { arrange, columnsFor, GAP, heightOf, nearest, nudge, scaleOf, spotsFrom, stepsOf, widen, widths, type Box, type Way } from './layout';
 
@@ -35,6 +36,7 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
       ...(moves.length ? [{ label: 'Move', icon: 'grip', children: moves }] : []),
       ...(homeShape() === 'tabs' ? [{ label: 'Move to tab', icon: 'layout-grid', children: homeTabs().map(t => ({ label: t.name, off: partOf(spot) === t.id, run: () => moveTo([info.id], t.id) })) }] : []),
       ...(homeShape() === 'parts' ? [{ label: 'Section', icon: 'inbox', children: currentLayout().filter(g => g.id !== 'system').map(g => ({ label: groupName(g.id), off: partOf(spot) === g.id, run: () => changeCard(info.id, { part: g.id, at: undefined }) })) }] : []),
+      ...deskItems(info.id).map(m => ({ ...m, line: true })),
       { label: 'Arrange cards', icon: 'layout-grid', line: true, run: () => { arranging.value = true; } },
       { label: 'Add cards', icon: 'plus', run: () => { choosingCards.value = true; } },
       { label: 'Remove from Home', icon: 'minus', danger: true, line: true, run: () => removeCard(info.id) },
@@ -223,7 +225,10 @@ export const Grid = ({ part = '' }: { part?: string }) => {
         el.classList.remove('held');
         document.documentElement.classList.remove('is-dragging');
         swallowClick();
-        letGo(ev.type !== 'pointercancel');
+        // Let go outside the window, over the desktop: it stays where it was here, and stands there as well.
+        const out = ev.type === 'pointerup' && canDesk() && big() && (at.clientX < 0 || at.clientY < 0 || at.clientX >= innerWidth || at.clientY >= innerHeight), to = out ? deskFor(id)[0] : undefined;
+        letGo(ev.type !== 'pointercancel' && !to);
+        if (to) putOnDesk(to, [Math.round(at.screenX - 40), Math.round(at.screenY - 20)]);
       };
       addEventListener('pointermove', move, { passive: false });
       addEventListener('pointerup', end);

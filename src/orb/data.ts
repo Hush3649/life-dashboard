@@ -8,6 +8,7 @@ import { saved } from '../core/store';
 import { toast } from '../core/ui';
 import { fileItem, type Item } from './file';
 import { glance } from './glance';
+import { orbSays } from './desk';
 
 /** null: not looked up yet. `seen` is how many seconds ago the orb was last heard from. */
 export const orb = signal<{ on: boolean; seen: number } | null>(null);
@@ -45,4 +46,4 @@ export const invite = async () => {
   if (!line) throw new Error('Please sign in again first.');
   return line;
 };
-export const disconnect = async () => { await lookNow(); await orbRemove(); orb.value = { on: false, seen: 0 }; };
+export const disconnect = async () => { await lookNow(); await orbRemove(); orbSays(0); orb.value = { on: false, seen: 0 }; };
