@@ -20,6 +20,7 @@ import { Savings } from './savings';
 import { SyncLine } from '../connections/line';
 import { Plan } from './plan';
 import { TodayCard } from './TodayCard';
+import { financeAnswers } from './answers';
 import './finance.css';
 
 const TABS: [TabId, string][] = [['overview', 'Overview'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
@@ -159,6 +160,7 @@ export default definePage({
     });
     return out;
   },
+  answers: financeAnswers,
   quickAdd: [{ label: 'Add payment', run: text => quickPayment(text) }],
   addOnDay: { label: 'Planned payment', run: (title, day) => {
     const m = title.match(/£?(\d+(?:\.\d{1,2})?)/), amount = m ? parseMoney(m[1]) ?? 0 : 0;

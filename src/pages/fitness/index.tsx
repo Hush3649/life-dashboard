@@ -21,6 +21,7 @@ import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints
 import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
 import { offDays } from './nights';
 import { DOW, dowOf, nextLoad } from './plan';
+import { fitnessAnswers } from './answers';
 import { RouteShape, WorkoutView } from './track';
 import { linkOn } from '../connections/data';
 import { SyncLine } from '../connections/line';
@@ -472,6 +473,7 @@ const dates = (from: Day, to: Day): DateItem[] => {
 
 export default definePage({
   id: 'fitness', title: 'Fitness', icon: ICON, group: 'body', position: 1, keywords: 'map route forecast burnt workouts gym running steps calories food weight sleep training plan hevy garmin health', component: Page, widget: Widget,
+  answers: fitnessAnswers,
   kinds: {
     'fit-workout': { label: 'Workout', title: (d: Workout) => d.title, text: (d: Workout) => `${SPORTS[d.sport] ?? ''} ${d.notes ?? ''} ${(d.exercises ?? []).map(e => e.name).join(' ')}` },
     'fit-plan': { label: 'Training plan', title: (d: Plan) => d.name },
