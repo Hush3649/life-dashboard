@@ -35,7 +35,7 @@ export const ACTS: Act[] = [
   { id: 'hunt', weight: 2, prop: 'moth', steps: () => [['look', 1600], ['crouch', 1500], ['leap', 420], ['bat', 900], ['look', 900], ['crouch', 1100], ['leap', 420], ['idle', 900], ['wash', 900]] },
 ];
 /** Things the person can ask for from its menu. `chase` is how many dashes come first. */
-export interface Ask { id: string; label: string; prop?: Prop; chase?: number; steps: Step[]; after: string[] }
+export interface Ask { id: string; label: string; prop?: Prop; chase?: number; steps: Step[]; /** What it says at the end, one of them. */ after: string[] }
 const meal = (bites: number): Step[] => [['look', 600, 0], ['eat', 300 * bites, 0], ['eat2', 220 * bites, 0], ['eat', 300 * bites, 1], ['eat2', 220 * bites, 1], ['idle', 700, 2]];
 const lick: Step[] = [['wash', 1500], ['wash2', 1500], ['happy', 1100]];
 export const MEALS: Ask[] = [

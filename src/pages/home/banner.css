@@ -4,12 +4,16 @@
 .banner.street .banner-scene { left: calc(-76px * var(--z)); } .banner.own .banner-scene { left: 0; width: 100%; }
 .banner-scene > i { position: absolute; inset: 0; background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
 .banner.map .banner-pane { min-width: calc(var(--view) * 1px * var(--z)); } .banner.map .banner-scene { left: calc(50% - var(--wide) * .5px * var(--z)); width: calc(var(--wide) * 1px * var(--z)); }
-.banner-scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.banner-scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 /* The picture melts into the page on every side. */
 .banner-pane:has(.banner-scene > :is(i, canvas)), .banner.own .banner-pane { --fade: linear-gradient(transparent, #000 12% 84%, transparent), linear-gradient(90deg, transparent, #000 14% 86%, transparent); }
 .banner-scene > :is(i, canvas), .banner-own { -webkit-mask: var(--fade); mask: var(--fade); -webkit-mask-composite: source-in; mask-composite: intersect; }
-.banner-scene > .weather { background-size: calc(128px * var(--z)) calc(184px * var(--z)); opacity: .8; } .weather.rain { animation: fall 1.5s steps(46) infinite; } .weather.snow { animation: fall 16s steps(184) infinite; }
-@keyframes fall { to { background-position: 0 calc(184px * var(--z)); } }
+/* Dark writing places on white ground. */
+.banner[data-night=snow] .banner-places button { background: rgb(20 31 60 / .84); }
+/* What someone in the picture says when tapped. */
+.folk-says { position: absolute; z-index: 5; padding: 9px 13px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: min(var(--radius), 14px); box-shadow: var(--shine), var(--shadow); font-size: .8125rem; line-height: 1.4; }
+.folk-says b { display: block; color: var(--accent-ink); font-weight: 550; } .folk-says span { display: flex; gap: 14px; margin-top: 2px; } .folk-says .link { min-height: 30px; }
+.folk-list { position: absolute; z-index: 4; left: 50%; bottom: 8px; margin: 0; padding: 0; list-style: none; } .folk-list button { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .banner-own { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .banner-none { display: grid; place-items: center; height: 70%; }
 .banner-places button { position: absolute; z-index: 2; translate: -50% 0; display: grid; text-align: center; padding: 3px 9px 4px; background: var(--bar); backdrop-filter: blur(14px) saturate(1.6); border: 1px solid var(--line); border-radius: min(var(--radius), 12px); box-shadow: var(--shine); font-size: .875rem; font-weight: 550; line-height: 1.35; max-width: 150px; }
 .banner-places button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .banner-places button:hover span { text-decoration: underline; text-underline-offset: 3px; } .banner-places .lit { color: var(--accent-ink); }

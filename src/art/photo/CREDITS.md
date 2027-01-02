@@ -6,7 +6,11 @@ Cropped, toned to match each other and made smaller. Thank you to everyone here.
 | --- | --- | --- | --- |
 | back-dawn | Didier Baertschiger | CC0 | https://magdeleine.co/photo-didier-baertschiger-n-577/ |
 | back-rain | Gabriele Diwald | CC-BY-SA-4.0 | Ubuntu package ubuntu-mate-wallpapers-photos |
-| back-snow | Matteo Botto | CC-BY-SA-4.0 | Ubuntu package ubuntu-mate-wallpapers-photos |
+| back-snow, back-stars | Adrian Pelletier | CC0 | `stars`, blurred and recoloured |
+| back-storm | jplenio | CC0 | `city`, blurred and recoloured |
+| back-fog | Annie Spratt | CC0 | `forest`, blurred and recoloured |
+| back-autumn | Matthias Ripp | CC0 | `bokeh`, blurred and recoloured |
+| back-aurora | made for this app | | |
 | back-still | Adrian Pelletier | CC0 | https://magdeleine.co/photo-by-adrian-pelletier-n-1572/ |
 | bokeh | Matthias Ripp | CC0 | https://magdeleine.co/photo-by-matthias-ripp-n-1551/ |
 | book | DariuszSankowski | CC0 | https://pixabay.com/en/knowledge-book-library-glasses-1052010/ |

@@ -1,4 +1,5 @@
 /** Each setting is its own record, so changing the accent on one device never undoes a tab order set on another. */
+import type { NightId } from './nights';
 import { getRec, put, recordsOf } from './store';
 import { computed } from '@preact/signals';
 import { allPages, connectSettings, everyPage, GROUPS } from './registry';
@@ -35,8 +36,8 @@ export interface Settings {
   countdownView: 'grid' | 'list';
   /** Colours switched off in the key above the calendar. */
   calendarTypesOff: string[];
-  /** Which night the dark theme shows. */
-  night: 'rain' | 'snow' | 'still';
+  /** Which night the dark theme shows, or whatever the weather outside is. Read it with `night()` from core/nights.ts. */
+  night: NightId | 'real';
   banner: 'map' | 'street' | 'own' | 'none';
   /** A file id, used when `banner` is "own". */
   bannerPicture: string;

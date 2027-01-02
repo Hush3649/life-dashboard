@@ -18,10 +18,11 @@ import { AreaLine, AreaPanel } from '../pages/areas/Panel';
 import { Sheets } from '../pins/Sheets';
 import { openSheet } from '../pins/data';
 import { watchDesktop } from '../creature/desktop';
+import { Outside } from '../weather/outside';
 import { InHand, NameDialog, Roaming } from '../creature/Creature';
 import { EditSidebar } from './EditSidebar';
 import { editingSidebar, pageBack } from './sections';
-import { isPageArchived } from '../core/settings';
+import { isPageArchived, setting } from '../core/settings';
 import '../archive/menu';
 import { Capture } from '../capture/Capture';
 import { asList, pageScale, PageSize } from '../pages/home/Sizes';
@@ -67,6 +68,7 @@ export const App = () => {
       {capturing.value !== null && <Capture />}
       {/* The creature walks here on every page but home, where it lives on the banner. Clicks go through the empty parts. */}
       <div id="creature-layer">{!page.banner && <Roaming />}</div>
+      {setting('night') === 'real' && <Outside />}
       <InHand />
       <PostIts />
       <AreaPanel />

@@ -1,5 +1,6 @@
 /** Turns the appearance settings into CSS variables and attributes on the root element. Colours live in theme.css. */
 import { effect, signal } from '@preact/signals';
+import { night } from './nights';
 import { setting } from './settings';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -34,7 +35,7 @@ export const startTheme = () => effect(() => {
   const root = document.documentElement;
   const d = isDark();
   root.dataset.theme = d ? 'dark' : 'light';
-  root.dataset.night = setting('night');
+  root.dataset.night = night();
   root.dataset.font = setting('font');
   root.dataset.rows = setting('rows');
   root.dataset.contrast = setting('highContrast') ? 'high' : 'normal';
