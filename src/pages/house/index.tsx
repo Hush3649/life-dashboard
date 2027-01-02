@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import { definePage } from '../../core/registry';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import { clearFocus, go, route } from '../../core/nav';
 import { syncAvailable } from '../../core/sync';
 import { CardName, confirmBox, Dialog, Empty, Field, openMenu, PageHead, Segmented, toast, toastDeleted, Toggle, type MenuItem, renameItem } from '../../core/ui';
@@ -247,7 +248,8 @@ const Page = () => {
         </Empty>
       )}
 
-      {((connected && shown.length > 0) || (l.alexa && !isDemo)) && (
+      <Parts page="house" list={[
+      ((connected && shown.length > 0) || (l.alexa && !isDemo)) && { id: 'scenes', title: 'Scenes and routines', el:
         <section class="hs-scenes" aria-label="Scenes and routines">
           {connected && scenes().map(s => (
             <div class="hs-scene" key={s.id} onContextMenu={e => openMenu(e, sceneMenu(s), s.data.name)}>
@@ -257,12 +259,10 @@ const Page = () => {
           ))}
           {l.alexa && !isDemo && routines.all.map(r => <div class="hs-scene alexa" key={r.id} onContextMenu={e => openMenu(e, routineMenu(r), routineName(r))}><button type="button" disabled={!reach} title="Alexa routine" onClick={() => void pressRoutine(r.data.routine, routineName(r))}>{routineName(r)}<small>Alexa</small></button><button type="button" class="icon-btn" aria-label={`More for ${routineName(r)}`} onClick={e => openMenu(e, routineMenu(r), routineName(r))}><Icon of="dots" size={14} /></button></div>)}
           {connected && shown.some(d => targetsIn(d).length > 0) && <button type="button" class="chip new" onClick={() => setEdit({ row: null })}><Icon of="plus" size={12} />New scene</button>}
-        </section>
-      )}
-
-      {connected && rooms.length > 0 && (
-        <div class={`hs-rooms ${rooms.length === 1 ? 'one' : ''}`}>{rooms.map(r => <RoomView key={r.name} name={r.name} list={r.list} open={setOpen} menu={(e, d) => openMenu(e, menu(d), d.name)} />)}</div>
-      )}
+        </section> },
+      connected && rooms.length > 0 && { id: 'rooms', title: 'Rooms', el:
+        <div class={`hs-rooms ${rooms.length === 1 ? 'one' : ''}`}>{rooms.map(r => <RoomView key={r.name} name={r.name} list={r.list} open={setOpen} menu={(e, d) => openMenu(e, menu(d), d.name)} />)}</div> },
+      ]} />
       {joined && !isDemo && !all.length && !loading.value && !problem.value && !plugProblem.value && <Empty title="No devices found"><p>Your account answered, but it has no devices in it that can be shown here.</p></Empty>}
       {connected && !all.length && loading.value && <p class="muted">Looking for your devices.</p>}
       {connected && hidden.length > 0 && (

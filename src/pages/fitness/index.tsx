@@ -5,6 +5,7 @@ import { emit } from '../../core/bus';
 import { addDays, daysBetween, fmtFull, fmtShort, fmtWeekday, now, relative, relativeIn, today, weekStart, type Day } from '../../core/dates';
 import { DaysLeft } from '../../core/DaysLeft';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import { clearFocus, go, route } from '../../core/nav';
 import { getRec, revision, type Rec } from '../../core/store';
 import { CardName, confirmBox, Empty, openMenu, PageHead, Photo, Segmented, toast, toastDeleted } from '../../core/ui';
@@ -124,12 +125,11 @@ const TodayTab = ({ open, flash, setTab }: P) => {
   const next = liveSessions().filter(s => s.data.day > t && !s.data.skipped && !sessionDone(s)).sort((a, b) => a.data.day.localeCompare(b.data.day)).slice(0, 3);
   const recent = [...workouts.all].sort(byNewest).slice(0, 3);
   return (
-    <>
-      <section class="card"><div class="fit-head"><h2>Today's targets</h2><button type="button" class="link" onClick={() => open({ f: 'targets' })}>Change targets</button></div>
-        <Rings open={open} />{!targetsChosen() && <p class="muted">These are starter targets. Change them to suit you.</p>}</section>
-      <EnergyCard about={() => open({ f: 'about' })} eat={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} />
-      <Tips />
-      <div class="cards">
+    <Parts page="fitness:today" list={[
+      { id: 'targets', title: "Today's targets", el: <section class="card"><div class="fit-head"><h2>Today's targets</h2><button type="button" class="link" onClick={() => open({ f: 'targets' })}>Change targets</button></div>
+        <Rings open={open} />{!targetsChosen() && <p class="muted">These are starter targets. Change them to suit you.</p>}</section> },
+      { id: 'tips', title: 'Plan suggestions', el: <Tips /> },
+      { id: 'train', title: 'Training', el: <div class="cards">
         <section class="card"><h2>{due.length ? 'To train today' : next.length ? 'Rest day' : 'Training plan'}</h2>
           {due.length > 0 && <ul class="todos">{due.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} full />)}</ul>}
           {next.length > 0 && <><h3>Coming up</h3><ul class="todos">{next.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} />)}</ul></>}
@@ -138,8 +138,9 @@ const TodayTab = ({ open, flash, setTab }: P) => {
         </section>
         <section class="card"><div class="fit-head"><h2>Latest workouts</h2><button type="button" class="link" onClick={() => setTab('workouts')}>See all</button></div>
           {recent.length ? <ul class="todos">{recent.map(w => <WorkoutRow key={w.id} w={w} open={open} />)}</ul> : <p class="muted">No workouts yet.</p>}</section>
-      </div>
-    </>
+      </div> },
+      { id: 'energy', title: 'Calories in and out', el: <EnergyCard about={() => open({ f: 'about' })} eat={() => open({ f: 'food', day: t, meal: mealAt(new Date().getHours()) })} /> },
+    ]} />
   );
 };
 
@@ -157,17 +158,18 @@ const WorkoutsTab = ({ open, flash }: P) => {
   useEffect(() => { const i = list.findIndex(w => w.id === flash); if (i >= shown) setShown(i + 10); }, [flash]);
   if (!all.length) return <Empty title="No workouts yet"><p>Log one, or bring in your history from Hevy.</p><p class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'workout', start: blankWorkout(t) })}>Log a workout</button><button type="button" class="btn" onClick={() => open({ f: 'import' })}>Import from Hevy</button></p></Empty>;
   return (
-    <>
-      <div class="cards">
+    <Parts page="fitness:workouts" list={[
+      { id: 'charts', title: 'Charts', el: <div class="cards">
         {hours.some(b => b.value) && <section class="card"><h2>Time training each week</h2><BarChart name="Training time" bars={hours} show={n => fmtMins(n * 60)} axis={n => `${fmtNum(n, 1)}h`} /></section>}
         {km.some(b => b.value) && <section class="card"><h2>Running each week</h2><BarChart name="Distance" bars={km} show={n => `${fmtNum(n, 1)} km`} /></section>}
         {pick && <section class="card"><div class="fit-head"><h2>Strength</h2><select aria-label="Exercise" value={pick} onChange={e => setLift(e.currentTarget.value)}>{lifts.map(n => <option key={n}>{n}</option>)}</select></div>
           <p class="muted">Estimated most you could lift once.</p><LineChart key={pick} name={`${pick}, estimated best`} dots={points} show={n => `${fmtNum(n, 1)} kg`} /></section>}
-      </div>
+      </div> },
+      { id: 'log', title: 'Every workout', head: true, el: <>
       {used.length > 1 && <div class="chips fit-wrap"><button type="button" class="chip" aria-pressed={!sport} onClick={() => setSport('')}>All</button>{used.map(s => <button type="button" class="chip" key={s} aria-pressed={sport === s} onClick={() => setSport(s)}>{SPORTS[s as keyof typeof SPORTS]}</button>)}</div>}
       <ul class="todos">{list.slice(0, shown).map(w => <WorkoutRow key={w.id} w={w} open={open} flash={flash === w.id} />)}</ul>
-      {list.length > shown && <button type="button" class="btn" onClick={() => setShown(shown + 50)}>Show more ({list.length - shown} left)</button>}
-    </>
+      {list.length > shown && <button type="button" class="btn" onClick={() => setShown(shown + 50)}>Show more ({list.length - shown} left)</button>}</> },
+    ]} />
   );
 };
 
@@ -267,8 +269,9 @@ const FoodTab = ({ open, flash }: P) => {
   const add = (f: Food) => { const r = foods.add({ ...f, day, meal }); emit('activity', { type: 'fitness.food' }); toast(`${f.name} added to ${meal.toLowerCase()}`, { label: 'Undo', run: () => foods.remove(r.id) }); };
   const copyFrom = foodsOn(addDays(day, -1));
   return (
-    <>
-      <EnergyCard about={() => open({ f: 'about' })} />
+    <Parts page="fitness:food" list={[
+      { id: 'energy', title: 'Calories in and out', el: <EnergyCard about={() => open({ f: 'about' })} /> },
+      { id: 'meals', title: 'What you ate', el: <>
       <div class="cal-nav"><button type="button" class="icon-btn" aria-label="Day before" onClick={() => setDay(addDays(day, -1))}><Icon of="left" /></button><h2>{relative(day, t)}</h2>
         <button type="button" class="icon-btn" aria-label="Day after" disabled={day >= t} onClick={() => setDay(addDays(day, 1))}><Icon of="right" /></button>{day !== t && <button type="button" class="btn" onClick={() => setDay(t)}>Today</button>}</div>
       <section class="card fit-sums"><p><b>{fmtNum(sum.kcal)}</b><small>{day < t && autoKcal() ? 'kcal' : `of ${fmtNum(kcalFor(day))} kcal`}</small></p><p><b>{fmtNum(sum.protein)}g</b><small>of {fmtNum(target('protein'))}g protein</small></p><p><b>{fmtNum(sum.carbs)}g</b><small>carbs</small></p><p><b>{fmtNum(sum.fat)}g</b><small>fat</small></p></section>
@@ -285,10 +288,10 @@ const FoodTab = ({ open, flash }: P) => {
             <button type="button" class="link" onClick={() => open({ f: 'food', day, meal: m })}>Add to {m.toLowerCase()}</button></section>
         );
       })}</div>
-      {!list.length && copyFrom.length > 0 && <button type="button" class="btn" onClick={() => { const ids = copyFrom.map(f => foods.add({ ...f.data, day }).id); toast('Copied the day before', { label: 'Undo', run: () => foods.remove(...ids) }); }}>Copy everything from the day before</button>}
-      <EnergyDays />
-      <WeightForecast about={() => open({ f: 'about' })} />
-    </>
+      {!list.length && copyFrom.length > 0 && <button type="button" class="btn" onClick={() => { const ids = copyFrom.map(f => foods.add({ ...f.data, day }).id); toast('Copied the day before', { label: 'Undo', run: () => foods.remove(...ids) }); }}>Copy everything from the day before</button>}</> },
+      { id: 'days', title: 'Day by day', el: <EnergyDays /> },
+      { id: 'forecast', title: 'Weight forecast', el: <WeightForecast about={() => open({ f: 'about' })} /> },
+    ]} />
   );
 };
 
@@ -324,14 +327,16 @@ const BodyTab = ({ open }: P) => {
     <>
       <div class="fit-head"><div class="chips fit-wrap">{RANGES.map(([v, l]) => <button type="button" class="chip" key={v} aria-pressed={range === v} onClick={() => setRange(v)}>{l}</button>)}</div>
         <div class="buttons"><button type="button" class="btn" onClick={() => open({ f: 'weight', day: t })}>Log weight</button><button type="button" class="btn" onClick={() => open({ f: 'steps', day: t })}>Log steps</button></div></div>
-      <section class="card"><h2>Weight</h2>
+      <Parts page="fitness:body" list={[
+      { id: 'weight', title: 'Weight', el: <section class="card"><h2>Weight</h2>
         {from.length ? <><p class="muted">Latest {fmtNum(from.at(-1)!.value, 1)} kg.{change !== null && ` The seven-day average ${Math.abs(change) < 0.1 ? 'is steady' : `is ${change < 0 ? 'down' : 'up'} ${fmtNum(Math.abs(change), 1)} kg`} over this time.`} Each dot is one reading.</p>
           <LineChart name="Weight" dots={from} line={line} goal={aim ? { value: aim, label: `Goal ${fmtNum(aim, 1)} kg` } : undefined} show={x => `${fmtNum(x, 1)} kg`} /></> : <p class="muted">{all.length ? 'No readings in this time.' : 'Log your weight to start the chart.'}</p>}
-        <Readings what="weight" open={open} /></section>
-      <WeightForecast about={() => open({ f: 'about' })} />
-      <section class="card"><h2>Steps, last {span} days</h2>
+        <Readings what="weight" open={open} /></section> },
+      { id: 'forecast', title: 'Weight forecast', el: <WeightForecast about={() => open({ f: 'about' })} /> },
+      { id: 'steps', title: 'Steps', el: <section class="card"><h2>Steps, last {span} days</h2>
         {walked.length ? <><p class="muted">{fmtNum(walked.reduce((a, b) => a + b.value, 0) / walked.length)} a day on average, over {count(walked.length, 'logged day')}.</p><BarChart name="Steps" bars={bars} goal={{ value: target('steps'), label: `Target ${fmtNum(target('steps'))}` }} show={x => fmtNum(x)} tip={p => (p.value ? '' : 'Not logged')} /></> : <p class="muted">No steps logged in this time.</p>}
-        <Readings what="steps" open={open} /></section>
+        <Readings what="steps" open={open} /></section> },
+      ]} />
     </>
   );
 };
@@ -346,12 +351,14 @@ const SleepTab = ({ open, flash }: P) => {
     <>
       <div class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'sleep', day: t })}>Log last night</button></div>
       {!list.length && <Empty title="No sleep logged yet"><p>Log it here, or answer the morning question on your home page.</p></Empty>}
-      {list.length > 0 && <section class="card fit-sums"><Photo of="stars" /><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section>}
-      {bars.some(b => b.value) && <section class="card"><h2>Sleep, last 30 nights</h2><BarChart name="Sleep" bars={bars} goal={{ value: target('sleep'), label: `Target ${target('sleep')}h` }} show={h => fmtMins(h * 60)} axis={h => `${fmtNum(h, 1)}h`} tip={p => { const q = onDay(sleeps.all, p.day)?.data.quality; return q ? QUALITY[q] : p.value ? '' : 'Not logged'; }} /></section>}
-      {list.length > 0 && <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, 60).map(s => (
+      <Parts page="fitness:sleep" list={[
+      list.length > 0 && { id: 'sums', title: 'The last week', el: <section class="card fit-sums"><Photo of="stars" /><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section> },
+      bars.some(b => b.value) && { id: 'chart', title: 'Last 30 nights', el: <section class="card"><h2>Sleep, last 30 nights</h2><BarChart name="Sleep" bars={bars} goal={{ value: target('sleep'), label: `Target ${target('sleep')}h` }} show={h => fmtMins(h * 60)} axis={h => `${fmtNum(h, 1)}h`} tip={p => { const q = onDay(sleeps.all, p.day)?.data.quality; return q ? QUALITY[q] : p.value ? '' : 'Not logged'; }} /></section> },
+      list.length > 0 && { id: 'nights', title: 'Nights', el: <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, 60).map(s => (
         <li class={`line ${flash === s.id ? 'flash' : ''}`} id={`rec-${s.id}`} key={s.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => open({ f: 'sleep', day: s.data.day }) }, { label: 'Delete', danger: true, run: () => { sleeps.remove(s.id); toastDeleted('Sleep', s.id); } }], fmtFull(s.data.day))}><button type="button" onClick={() => open({ f: 'sleep', day: s.data.day })}><span>{fmtWeekday(s.data.day)} {fmtShort(s.data.day)}{s.data.notes && <small class="fit-block">{s.data.notes}</small>}</span>
           <span class="fit-night">{s.data.minutes ? fmtMins(s.data.minutes) : ''}{s.data.quality && <span class="fit-pips" role="img" aria-label={QUALITY[s.data.quality]}>{[1, 2, 3, 4, 5].map(q => <i key={q} class={q <= s.data.quality! ? 'on' : ''} />)}</span>}</span></button></li>
-      ))}</ul></section>}
+      ))}</ul></section> },
+      ]} />
     </>
   );
 };

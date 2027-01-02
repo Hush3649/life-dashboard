@@ -3,7 +3,7 @@ import { computed } from '@preact/signals';
 import { addDays, addMonths, daysBetween, fmtShort, fromDay, monthStart, type Day, type Repeat } from '../../core/dates';
 import type { Rec } from '../../core/store';
 import { active, nextRenewal, onTrial, renewals, subs, unpaid, yearly, type Sub } from '../subscriptions/data';
-import { between, cat, debtLeft, debts, entries, fin, fromBillsPot, goals, goalSaved, inBillsPots, incomes, isDismissed, mainPay, payPlan, planned, putBy, shopKey, spendable, totals, type Entry, type Income, type Scenario } from './data';
+import { between, cat, debtLeft, debts, entries, fin, fromBillsPot, goals, goalSaved, inBillsPots, incomes, isDismissed, mainPay, payPlan, planned, putBy, shopKey, shopOf, spendable, totals, type Entry, type Income, type Scenario } from './data';
 import { money, pounds, type Pence } from './money';
 import { challenges } from './challenge';
 import { nextExtra, nextPay, payDates, periodAt, series, type PeriodMode } from './pay';
@@ -251,7 +251,22 @@ export const tips = (t: Day): Tip[] => {
     const goal = goals.all.find(g => goalSaved(g) < g.data.target);
     out.push({ id: 'extra', text: `${fromDay(extra.month).toLocaleDateString('en-GB', { month: 'long' })} has an extra pay day worth about ${pounds(main.data.amount)}. ${goal ? `It could go towards ${goal.data.name}.` : 'Decide now what it is for.'}`, tab: 'earnings' });
   }
+  const loose = unsorted(), big = loose.slice(0, 3).reduce((n, u) => n + u.sum, 0);
+  if (big >= 10000) out.push({ id: 'unsorted', text: `${pounds(big)} of spending has no category yet. ${loose.length === 1 ? 'One answer sorts it.' : `${Math.min(3, loose.length)} answers sort it.`}`, tab: 'expenses' });
   return out.slice(0, 5);
+};
+
+/* ---------- Payments nobody has sorted ---------- */
+export interface Unsorted { key: string; name: string; n: number; sum: Pence; last: Day; /** One of its payments, to sort the rest by. */ tx: string }
+/** Money out that the bank calls "general" and nobody has given a category, one line for each shop or person, the biggest first. */
+export const unsorted = (least: Pence = 2000): Unsorted[] => {
+  const by = new Map<string, Unsorted>();
+  for (const e of entries.value) {
+    if (e.cat !== 'general' || e.amount >= 0 || e.category !== null || shopOf(e.key)?.category || isDismissed(`sort:${e.key}`)) continue;
+    const o = by.get(e.key) ?? { key: e.key, name: e.shown, n: 0, sum: 0, last: e.day, tx: e.id };
+    by.set(e.key, { ...o, n: o.n + 1, sum: o.sum - e.amount });
+  }
+  return [...by.values()].filter(u => u.sum >= least).sort((a, b) => b.sum - a.sum);
 };
 
 /* ---------- Savings goals ---------- */

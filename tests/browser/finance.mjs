@@ -64,7 +64,7 @@ try {
   await page.select('.sort-shop select', 'gifts');
   await shot('import');
   await click('Import', 'dialog');
-  await has('.stat', '£1,000.00');
+  await has('.ov-fig', '£1,000.00');
   await choose();
   assert((await texts('dialog .stat')).includes('Already here67left as they are'));
   await click('Cancel', 'dialog');
@@ -191,8 +191,7 @@ try {
   await click('Cancel', 'dialog');
   // Saving: a trim and an idea each become a goal in one tap, and a trim can be taken back.
   await go('finance');
-  await click('Overview', '.fin-tabs');
-  await page.$eval('.ways button:nth-child(2)', b => b.click());
+  await click('Save', '.fin-tabs');
   await wait(150);
   await has('.save-plan .hero', 'each pay day');
   const goalsNow = async () => (await texts('.card.goal h2'));

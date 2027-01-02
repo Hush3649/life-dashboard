@@ -60,6 +60,10 @@ export interface Settings {
   /** Cards that come with the app and were taken off the home page. */
   homeOff: string[];
   homeCheckins: boolean;
+  /** Cards on Home stand in titled sections, the same ones as the sidebar. Off is one board. */
+  homeParts: boolean;
+  /** What the briefing says is left out of the other cards on Home. */
+  homeOnce: boolean;
   /** How big the home page's cards are on a computer, as a name or a part of full size. A phone always shows them full size. */
   homeScale: 'small' | 'medium' | 'large' | number;
   /** The line on Home about what is in the calendar today. */
@@ -70,11 +74,14 @@ export interface Settings {
   pageScale: Record<string, number>;
   /** Pages whose cards are laid out as a list. */
   pageList: string[];
+  /** The sections of each page, by page and tab: see core/Parts.tsx. */
+  pageParts: Record<string, PageParts>;
   /** Offers on empty pages that were turned down. See src/offers. */
   offersOff: string[];
   /** Quick links show their names beside their logos. */
   linkNames: boolean;
 }
+export interface PageParts { order: string[]; folded: string[]; hidden: string[] }
 export interface HomeSpot {
   /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
   id: string;
@@ -88,6 +95,10 @@ export interface HomeSpot {
   view?: string;
   /** Which column it is in, by how many columns the screen has room for. */
   at?: Record<string, number>;
+  /** The section of Home it was moved to. Left out, it goes with its page. */
+  part?: string;
+  /** Its width, height and columns when Home is in sections. The ones below and above are for one board. */
+  inPart?: Pick<HomeSpot, 'size' | 'tall' | 'at'>;
   /** Added by hand, so it shows even when it has nothing in it. */
   mine?: boolean;
 }
@@ -97,7 +108,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], linkNames: true, offersOff: [],
+  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, linkNames: true, offersOff: [],
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

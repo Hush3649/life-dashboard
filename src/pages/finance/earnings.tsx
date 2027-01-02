@@ -3,13 +3,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { addDays, daysBetween, fmtFull, fmtLong, fmtMonth, fmtShort, fromDay, monthStart, relative, today, type Repeat } from '../../core/dates';
 import { Empty, Field, toast, toastDeleted, Toggle } from '../../core/ui';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
 import { emit } from '../../core/bus';
 import { cycleName } from '../subscriptions/data';
-import { dismiss, entries, incomes, mainPay, sum, txs, type Income, type Tx } from './data';
+import { debts, dismiss, entries, incomes, mainPay, sum, txs, type Income, type Tx } from './data';
 import { foundPay } from './sums';
 import { money, pounds, type Pence } from './money';
 import { nextExtra, nextPay, payMonths } from './pay';
+import { Debts } from './debt';
 import { Amount, Card, FormDialog, MoneyField, Offer, RowTools, Stat } from './parts';
 
 const CYCLES: [string, Repeat][] = [['Every 4 weeks', { every: 4, unit: 'week' }], ['Every 2 weeks', { every: 2, unit: 'week' }], ['Every week', { every: 1, unit: 'week' }], ['Every month', { every: 1, unit: 'month' }]];
@@ -67,7 +69,7 @@ export const Earnings = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
   const pay = mainPay(), found = foundPay();
   const got = entries.value.filter(e => e.kind === 'income');
   const year = got.filter(e => e.day > addDays(t, -365));
-  const next = pay && nextPay(pay.data, t);
+  const next = pay && nextPay(pay.data, t), owe = { id: 'owe', title: 'What you owe', head: true, el: <Debts /> };
   return (
     <>
       {found.length > 0 && <ul class="offers">{found.slice(0, 3).map(f => <Offer key={f.id} title={`${f.name} pays you ${cycleName(f.repeat).toLowerCase()}`} body={f.same ? `This looks like ${f.same.data.name}, which you added yourself. Joining them keeps it as one income.` : `Found ${f.times} times on your statements, last ${money(f.amount)}.`} yes={f.same ? 'Join them' : 'Use this'} run={() => f.same ? (incomes.patch(f.same.id, { shop: f.key, amount: f.amount, day: f.day }), toast('Joined')) : setEdit({ name: f.name, amount: f.amount, day: f.day, repeat: f.repeat, shop: f.key })} no={() => dismiss(f.id)} />)}</ul>}
@@ -76,8 +78,10 @@ export const Earnings = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
         <Stat label="Expected" value={money(pay.data.amount)} note={pay.data.name} />
         {year.length > 0 && <Stat label="Earned in the last year" value={pounds(sum(year))} note="from your statements" />}
       </div>}
-      {pay && <PayYear pay={pay} edit={() => setEdit(pay)} />}
-      {!incomes.all.length ? <Empty title="When do you get paid?"><p>Add your pay and the dashboard works out every pay day, including the month you are paid twice.</p><button type="button" class="btn primary" onClick={() => setEdit({})}>Add my pay</button></Empty> : (
+      <Parts page="finance:earnings" list={[
+      debts.all.length > 0 && owe,
+      pay && { id: 'year', title: 'Your year of pay days', el: <PayYear pay={pay} edit={() => setEdit(pay)} /> },
+      { id: 'income', title: 'Money coming in', head: true, el: !incomes.all.length ? <Empty title="When do you get paid?"><p>Add your pay and the dashboard works out every pay day, including the month you are paid twice.</p><button type="button" class="btn primary" onClick={() => setEdit({})}>Add my pay</button></Empty> : (
         <div class="cards">
           <Card title="Regular income" action={<button type="button" class="link" onClick={() => setEdit({ name: '', main: false })}>Add</button>}>
             <ul class="lines">{incomes.all.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{r.data.repeat ? cycleName(r.data.repeat) : 'Once'}{r.id === pay?.id ? ', main pay' : ''}</small></span><b>{money(r.data.amount)}</b></button><RowTools name={r.data.name} edit={() => setEdit(r)} remove={() => removeIncome(r)} /></li>)}</ul>
@@ -87,7 +91,9 @@ export const Earnings = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
             {!got.length && <p class="muted">Income from your statements shows here.</p>}
           </Card>
         </div>
-      )}
+      ) },
+      !debts.all.length && owe,
+      ]} />
       {edit && <IncomeEditor rec={'kind' in edit ? (edit as Rec<Income>) : undefined} from={'kind' in edit ? undefined : (edit as Partial<Income>)} close={() => setEdit(null)} />}
     </>
   );

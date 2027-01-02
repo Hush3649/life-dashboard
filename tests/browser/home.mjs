@@ -54,6 +54,11 @@ try {
   await page.waitForSelector('.hello');
   await click('Show me examples');
   await wait(500);
+  // This is about the one board. Home in sections is in arrange.mjs.
+  await click('Add cards');
+  await page.evaluate(() => [...document.querySelectorAll('dialog label')].find(l => l.textContent.startsWith('Cards in sections')).click());
+  await click('Done', 'dialog');
+  await wait(500);
   await packed();
   await shot('home');
 

@@ -40,3 +40,5 @@
   .home-scaled .checkins { gap: 14px; } .hello h1 { font-size: 2.25rem; } .hello p { font-size: 1rem; }
 }
 @media (max-width: 720px) { .wide-set { display: none; } .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }
+.home-parts { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 20px 14px; align-items: start; } .home-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .home-part.bare { position: absolute; width: 100%; height: 0; overflow: hidden; visibility: hidden; } .home-part-tools { display: flex; gap: 2px; }
+@media (max-width: 720px) { .home-parts { margin-top: 14px; } }

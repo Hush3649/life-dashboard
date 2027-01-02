@@ -3,6 +3,7 @@ import { definePage, getPage } from '../../core/registry';
 import { addDays, fmtFull, fmtShort, fmtWeekday, fromDay, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import { CardName, PageHead, Tile, toast, openMenu, renameItem, toastDeleted, type MenuItem } from '../../core/ui';
 import { tintOf } from '../../core/looks';
 import type { Rec } from '../../core/store';
@@ -151,9 +152,11 @@ const Page = () => {
           <button type="button" class="icon-btn" aria-label="Week after" disabled={week >= now} onClick={() => setWeek(next)}><Icon of="right" /></button>
         </div>
       </PageHead>
-      {mine.length > 0 && <section class="card rev-card"><header class="rev-head"><h2>{week === now ? 'Your priorities this week' : 'Your priorities that week'}</h2><span class="muted">{mine.filter(r => priorityDone(r.data)).length} of {mine.length} done</span></header><Ticks list={mine} /></section>}
-      <div class="rev-row three"><DidCard key={week} week={week} /><SpentCard week={week} /><TrainedCard week={week} /></div>
-      <div class="rev-row"><Choose week={week} when={when} /><Ahead week={week} when={when} /></div>
+      <Parts page="review" list={[
+      mine.length > 0 && { id: 'priorities', title: 'Your priorities', el: <section class="card rev-card"><header class="rev-head"><h2>{week === now ? 'Your priorities this week' : 'Your priorities that week'}</h2><span class="muted">{mine.filter(r => priorityDone(r.data)).length} of {mine.length} done</span></header><Ticks list={mine} /></section> },
+      { id: 'back', title: 'How the week went', head: true, el: <div class="rev-row three"><DidCard key={week} week={week} /><SpentCard week={week} /><TrainedCard week={week} /></div> },
+      { id: 'ahead', title: 'What comes next', head: true, el: <div class="rev-row"><Choose week={week} when={when} /><Ahead week={week} when={when} /></div> },
+      ]} />
       <footer class="rev-end">
         {done ? <p class="muted"><Icon of="check" size={16} />Reviewed on {fmtShort(toDay(new Date(done.doneAt)))}. You can still change anything here.</p>
           : t >= weekEnd(week) ? <button type="button" class="btn primary" onClick={() => { finish(week); toast('Week reviewed'); }}>Finish review</button>

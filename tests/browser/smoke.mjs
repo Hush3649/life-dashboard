@@ -38,7 +38,7 @@ try {
   await wait(100);
   const after = await texts('.checkin h3');
   assert(!after.some(t => t.includes('one thing')) && after.length < before + 1, 'answered card goes away');
-  assert((await texts('.tasks-card .three li')).some(t => t.includes('Ring mum')));
+  assert((await texts('.brief .three li')).some(t => t.includes('Ring mum')));
 
   // To do: drag, menu, delete, undo.
   await tab('todo');

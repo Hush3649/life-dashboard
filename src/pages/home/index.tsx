@@ -1,5 +1,6 @@
 import './home.css';
-import { useEffect } from 'preact/hooks';
+import '../../core/parts.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { definePage, getPage, groupName } from '../../core/registry';
 import { fmtLong, now, today } from '../../core/dates';
 import { currentLayout, setSetting, setting } from '../../core/settings';
@@ -8,12 +9,13 @@ import { go } from '../../core/nav';
 import { Icon } from '../../core/icons';
 import { Dialog, Empty, Tile, toast, Toggle } from '../../core/ui';
 import { CheckIns } from '../../shell/CheckIns';
-import { addCard, arranging, cardInfo, choosingCards, isOn, removeCard, resetCards, resetLooks } from './cards';
+import { addCard, arranging, partOf, sizeOf, spots, emptyCards, cardInfo, choosingCards, isOn, removeCard, resetCards, resetLooks } from './cards';
 import { builtIn } from './builtin';
-import { scaleOf } from './layout';
+import { columnsFor, scaleOf, spans } from './layout';
 import { Slide } from './Sizes';
 import { TodayLine } from './TodayLine';
 import { Grid } from './Grid';
+import { flip, orderParts, partsOf, setParts } from '../../core/arranging';
 import { Banner } from './Banner';
 import { addExamples, EXAMPLE } from './examples';
 
@@ -31,11 +33,38 @@ const CardChooser = () => {
         <section><h3>Overviews</h3><div>{builtIn.map(c => <Choice key={c.id} id={`own:${c.id}`} />)}<Choice id="today" />{groups.filter(g => g.id !== 'system').map(g => <Choice key={g.id} id={`group:${g.id}`} />)}</div></section>
         {groups.map(g => <section key={g.id}><h3>{groupName(g.id)}</h3><div>{g.tabs.map(t => <Choice key={t} id={`page:${t}`} />)}</div></section>)}
       </div>
+      <Toggle label="Cards in sections" hint="Under the same names as the sidebar" on={setting('homeParts')} set={v => setSetting('homeParts', v)} />
+      <Toggle label="Say each thing once" hint="What the briefing shows is left out of Today and To do" on={setting('homeOnce')} set={v => setSetting('homeOnce', v)} />
       <Toggle label="Daily questions" hint="Above the cards" on={setting('homeCheckins')} set={v => setSetting('homeCheckins', v)} />
       <Toggle label="What is in the calendar today" hint="One line above the cards, when there is something" on={setting('homeEvents')} set={v => setSetting('homeEvents', v)} />
       <footer><button type="button" class="btn" onClick={resetLooks}>Reset sizes and views</button><button type="button" class="btn" onClick={resetCards}>Put back the first layout</button><button type="button" class="btn primary" onClick={() => { choosingCards.value = false; }}>Done</button></footer>
     </Dialog>
   );
+};
+/** The cards under the names of the sidebar's sections, in an order of their own. Small sections share a row. Folding is remembered apart for the phone. */
+const Sections = () => {
+  const box = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0), big = innerWidth > 720;
+  useLayoutEffect(() => {
+    let frame = 0;
+    const see = () => setWidth(box.current!.clientWidth), o = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(see); });
+    see(); o.observe(box.current!);
+    return () => { cancelAnimationFrame(frame); o.disconnect(); };
+  }, []);
+  const key = big ? 'home' : 'home:phone', { order } = partsOf('home'), { folded } = partsOf(key), cards = spots(), none = emptyCards.value;
+  const used = currentLayout().map(g => g.id).filter(id => cards.some(s => partOf(s) === id)), ids = orderParts(used, order);
+  const move = (id: string, by: number) => { const next = ids.filter(x => x !== id); next.splice(ids.indexOf(id) + by, 0, id); setParts('home', { order: next }); };
+  const cols = columnsFor(width, big ? scaleOf(setting('homeScale')) : 1), at = ids.map(id => cards.filter(s => partOf(s) === id && !none.includes(s.id)).map(sizeOf));
+  const seen = ids.map((_, i) => i).filter(i => at[i].length), wide = spans(seen.map(i => ({ need: at[i].reduce((a, b) => a + b, 0), widest: Math.max(...at[i]) })), cols);
+  return <div class="home-parts" ref={box} style={{ '--cols': cols }}>{width > 0 && ids.map((id, i) => {
+    const mine = cards.filter(s => partOf(s) === id), shut = folded.includes(id), name = groupName(id);
+    return (
+      <section class={`home-part ${mine.every(s => none.includes(s.id)) && !shut ? 'bare' : ''}`} key={id} data-part={id} aria-label={name} style={{ gridColumn: `span ${seen.includes(i) ? wide[seen.indexOf(i)] : cols}` }}>
+        <h2 class="pg-head"><button type="button" class="pg-fold" aria-expanded={!shut} title={shut ? 'Show this section' : 'Fold this section'} onClick={() => setParts(key, { folded: flip(folded, id) })}>{name}<Icon of={shut ? 'right' : 'down'} size={14} /></button>
+          {arranging.value && <span class="home-part-tools"><button type="button" class="icon-btn pg-up" aria-label={`Move ${name} up`} disabled={!i} onClick={() => move(id, -1)}><Icon of="down" size={16} /></button><button type="button" class="icon-btn" aria-label={`Move ${name} down`} disabled={i === ids.length - 1} onClick={() => move(id, 1)}><Icon of="down" size={16} /></button></span>}</h2>
+        {!shut && <Grid part={id} />}
+      </section>
+    );
+  })}</div>;
 };
 const Page = () => {
   useEffect(() => () => { arranging.value = choosingCards.value = false; }, []);
@@ -54,7 +83,7 @@ const Page = () => {
       {setting('homeCheckins') && <CheckIns />}
       {!mine.length && <Empty title="This is your dashboard"><p>Start with a task, or see it filled in first.</p><p><button type="button" class="btn primary" onClick={() => go('todo')}>Add a task</button> <button type="button" class="btn" onClick={addExamples}>Show me examples</button></p></Empty>}
       {examples.length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { purge(...examples.map(r => r.id)); toast('Examples removed'); }}>Remove the examples</button></p>}
-      <Grid />
+      {setting('homeParts') ? <Sections /> : <Grid key="all" />}
       </div>
       {choosingCards.value && <CardChooser />}
     </>

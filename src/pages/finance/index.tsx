@@ -18,7 +18,6 @@ import { Earnings, openIncome } from './earnings';
 import { Expenses, TxEditor } from './expenses';
 import { Savings } from './savings';
 import { SyncLine } from '../connections/line';
-import { Debts } from './debt';
 import { Plan } from './plan';
 import { TodayCard } from './TodayCard';
 import './finance.css';
@@ -62,7 +61,7 @@ const Page = () => {
         <Empty title="Let's see where you stand"><p>Import a statement from Monzo or any other bank. Nothing leaves your own dashboard.</p>
           <p><button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> <button type="button" class="btn" onClick={() => setAccOpen('new')}>Type my balance</button> <button type="button" class="btn" onClick={addFinanceExamples}>Show me examples</button></p></Empty>
       ))}
-      {now === 'earnings' && <><Earnings open={r => setTx(r ?? 'new')} /><h2 class="part">What you owe</h2><Debts /></>}
+      {now === 'earnings' && <Earnings open={r => setTx(r ?? 'new')} />}
       {now === 'expenses' && <Expenses open={r => setTx(r ?? 'new')} />}
       {now === 'savings' && <Savings />}
       {now === 'plan' && <Plan />}
