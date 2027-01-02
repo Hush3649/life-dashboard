@@ -4,11 +4,11 @@ import { emit } from '../../core/bus';
 import { addDays, today, type Day } from '../../core/dates';
 import { getRec, patchMany, purge, recordsOf, trash, type Rec } from '../../core/store';
 import { toast } from '../../core/ui';
-import { autoKcal, burns, foods, goals, plans, profile, sessions, sleeps, steps, target, weights, workouts, type Plan, type Session, type Workout } from './data';
-import { needFor, type Facts } from './energy';
+import { autoKcal, burns, foods, goals, plans, profile, sessions, sleeps, steps, target, tracks, weights, workouts, type Plan, type Session, type Workout } from './data';
+import { needFor, topRate, type Facts } from './energy';
 import { reachedOn, type Log } from './goals';
 import { offDays } from './nights';
-import { matchSessions, tipsFor, type Tip } from './plan';
+import { besideDays, matchSessions, tipsFor, type Tip } from './plan';
 
 /** Sessions of a deleted plan go with it, and come back if the plan is restored. */
 export const liveSessions = () => { const on = new Set(plans.all.map(p => p.id)); return sessions.all.filter(s => !s.data.plan || on.has(s.data.plan)); };
@@ -45,12 +45,20 @@ export const allTips = (t: Day): { plan: Rec<Plan>; tip: Tip }[] => {
   const on = activePlans(t);
   if (!on.length) return [];
   const off = offDays(t, on.map(p => p.data.end).sort().at(-1)!);
-  return on.flatMap(plan => tipsFor(plan, liveSessions(), matches(), workouts.all, sleeps.all, t, off).map(tip => ({ plan, tip })));
+  const top = topRate(profile(), Math.max(0, ...tracks.all.map(r => r.data.hrMax ?? 0)), t);
+  return on.flatMap(plan => tipsFor(plan, liveSessions(), matches(), workouts.all, sleeps.all, t, off, top).map(tip => ({ plan, tip })));
 };
 export const applyTip = (plan: Rec<Plan>, tip: Tip) => {
   const old = [...tip.changes.map(c => ({ id: c.id, data: { ...getRec(c.id)!.data } })), { id: plan.id, data: { ...plan.data } }];
   patchMany([...tip.changes, ...(tip.planData ? [{ id: plan.id, data: tip.planData as Record<string, unknown> }] : [])]);
   toast('Plan updated', { label: 'Undo', run: () => patchMany(old) });
+};
+/** A running plan under way with no strength training beside it, and the days that would suit some. */
+export const wantsStrength = (t: Day): { plan: Rec<Plan>; days: number[]; end: Day } | null => {
+  const on = activePlans(t), plan = on.find(p => p.data.aim === 'run'), end = plan && addDays(plan.data.end, plan.data.raceKm ? -7 : 0);
+  if (!plan || !end || on.some(p => p.data.aim !== 'run') || plan.data.aside?.includes('strength') || end < addDays(t, 14)) return null;
+  const days = besideDays(plan.data.weekdays, liveSessions().filter(s => s.data.plan === plan.id && s.data.day >= t).map(s => s.data));
+  return days.length ? { plan, days, end } : null;
 };
 /** A suggestion turned down stays down, on every device. */
 export const putAside = (plan: Rec<Plan>, tip: Tip) => plans.patch(plan.id, { aside: [...(plan.data.aside ?? []), tip.key].slice(-50), ...(tip.planData?.reviewed ? { reviewed: tip.planData.reviewed } : {}) });

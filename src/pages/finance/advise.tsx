@@ -7,11 +7,12 @@ import { Icon } from '../../core/icons';
 import type { Part } from '../../core/Parts';
 import { advice, goalFromCut, goalFromHabit, grow, hasHabitGoal, ideas, places, startGoal, type Advice, type Cut, type Habit, type Level } from './advice';
 import { challenges, saved, whole } from './challenge';
-import { dismiss, goals, incomes, payPlan, putBy } from './data';
+import { dismiss, fin, goals, incomes, payPlan, putBy } from './data';
 import { money, pounds } from './money';
 import { nextExtra } from './pay';
 import { Blocks, Card, importing, tab } from './parts';
 import { BalanceChart } from './charts';
+import { splitPart } from './split-view';
 
 const level = signal<Level>('steady');
 const LEVELS: { value: Level; label: string }[] = [{ value: 'easy', label: 'Easy' }, { value: 'steady', label: 'Steady' }, { value: 'bold', label: 'Bold' }];
@@ -70,7 +71,7 @@ export const useAdvice = (): Part[] => {
   const [all, setAll] = useState(false);
   const challenge: Part[] = challenges(t).length ? [{ id: 'challenge', title: '1p savings challenge', el: <ChallengeCard /> }] : [];
   if (!a) return [{ id: 'more', title: 'How much could you save?', el: <Card title="How much could you save?"><p class="muted">{incomes.all.length ? 'This needs at least four weeks of payments, so it can learn what is usual for you.' : 'Add your pay first, so there is something to plan with.'}</p>
-      <p>{incomes.all.length ? <button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> : <button type="button" class="btn primary" onClick={() => { tab.value = 'earnings'; }}>Set my pay</button>}</p></Card> }, ...challenge];
+      <p>{incomes.all.length ? <button type="button" class="btn primary" onClick={() => { importing.value = true; }}>Import a statement</button> : <button type="button" class="btn primary" onClick={() => { tab.value = 'earnings'; }}>Set my pay</button>}</p></Card> }, ...(goals.all.length || incomes.all.length ? [splitPart()] : []), ...challenge];
   const start = putBy(), now = grow(t, start, 0), then = grow(t, start, a.each), extra = payPlan() && nextExtra(payPlan()!, t);
   const spots = places(a.spend), list = ideas(t, a);
   return [
@@ -78,7 +79,7 @@ export const useAdvice = (): Part[] => {
         <header><h2>How much could you save?</h2><Segmented label="How hard to try" value={level.value} options={LEVELS} set={v => { level.value = v; }} /></header>
         {a.each > 0 ? <p class="hero">{pounds(a.each)} <span class="hero-note">each {a.unit}</span></p> : <p class="hero">Nothing yet</p>}
         <p>{a.each > 0 ? <>That is about <b>{pounds(a.best)} a month</b>, or <b>{pounds(a.each * a.payDays)} in a year</b>, on top of what you save now. {a.free < 0 ? `You spend about ${pounds(-a.free)} a month more than comes in, so the first part of any trimming closes that gap.` : a.free < a.trim ? 'Nearly all of it comes from trimming, as little is spare now.' : `About ${pounds(a.free)} a month is already spare.`}</> : a.free < 0 ? <>About {pounds(-a.free)} a month more goes out than comes in. Trimming {pounds(a.trim)} {a.trim ? 'helps, but does not close the gap yet.' : 'is not possible from everyday spending at this level.'} Try a bolder level, or look at your bills.</> : 'Little is spare at this level. Try a bolder one.'}</p>
-        <p class="muted small">{SAYS[level.value]}</p>
+        <p class="muted small">{SAYS[level.value]}{fin('split') && ` ${money(fin('split')!.amount)} of it has a place in your plan below.`}</p>
         {extra && <p class="muted small">You are also paid twice in {fmtMonth(extra.month)}. That extra pay is spread through the year here.</p>}
         <Sums a={a} />
       </section> },
@@ -93,6 +94,7 @@ export const useAdvice = (): Part[] => {
           <p class="muted small">These are already inside the amounts to trim.</p>
         </Card>
       </div> },
+      splitPart(),
       ...challenge,
       ...(a.each > 0 ? [{ id: 'future', title: 'What it could become', head: true, el: <div class="cards">
         <Card title="What that looks like">

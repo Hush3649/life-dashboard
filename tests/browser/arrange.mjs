@@ -37,13 +37,13 @@ try {
 
   // Moving, folding and hiding, kept after leaving the page.
   await go('finance');
-  assert.deepEqual(await parts(), ['tips', 'soon', 'period', 'accounts', 'detail']);
+  assert.deepEqual(await parts(), ['tips', 'power', 'goals', 'soon', 'period', 'accounts', 'detail']);
   await click('Arrange this page'); await shot('arrange');
   await click('Move Accounts and pots up'); await click('Move Accounts and pots up'); await click('Hide The detail'); await click('Fold Coming up'); await click('Done', '.pg-arrange');
-  assert.deepEqual(await parts(), ['tips', 'accounts', 'soon', 'period']);
+  assert.deepEqual(await parts(), ['tips', 'power', 'goals', 'accounts', 'soon', 'period']);
   assert.equal(await page.$('[data-part=soon] .card'), null);
   await go('todo'); await go('finance');
-  assert.deepEqual(await parts(), ['tips', 'accounts', 'soon', 'period']);
+  assert.deepEqual(await parts(), ['tips', 'power', 'goals', 'accounts', 'soon', 'period']);
   await click('Coming up'); assert(await page.$('[data-part=soon] .card'));
   // Dragging one in the list.
   await click('Arrange this page');
@@ -52,7 +52,7 @@ try {
   await click('Done', '.pg-arrange');
   assert.equal((await parts())[0], 'period');
   await click('Arrange this page'); await click('Reset'); await click('Done', '.pg-arrange');
-  assert.deepEqual(await parts(), ['tips', 'soon', 'period', 'accounts', 'detail']);
+  assert.deepEqual(await parts(), ['tips', 'power', 'goals', 'soon', 'period', 'accounts', 'detail']);
 
   // Payments nobody sorted, and moves between pots.
   await click('Spending'); await shot('spending');

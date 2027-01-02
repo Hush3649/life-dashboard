@@ -502,7 +502,7 @@ function Show-Card($c, [string]$title) {
 function Show-Cards {
   $want = @(Get-Desk); $ids = @($want | ForEach-Object { $_.id })
   foreach ($id in @($script:Cards.Keys)) { if ($id -notin $ids) { Close-Card $id } }
-  foreach ($w in @($want | Sort-Object { -not (Get-Sent $_.id).at })) { # those with a place of their own first, so that the rest keep clear of them
+  foreach ($w in (@($want | Where-Object { (Get-Sent $_.id).at }) + @($want | Where-Object { -not (Get-Sent $_.id).at }))) { # those with a place of their own first, so that the rest keep clear of them
     $sent = Get-Sent $w.id
     if (-not $script:Cards.ContainsKey($w.id)) { New-Card $w.id $sent }
     elseif ($sent -and $sent.at -and $State.cards[$w.id].drop -ne "$($sent.at)") { Move-Card $script:Cards[$w.id] $sent.at } # dropped there again
@@ -559,12 +559,14 @@ function Set-CardInside($c) {
 function Move-Card($c, $at) { $c.win.Left = $at[0]; $c.win.Top = $at[1]; Set-CardInside $c; Save-Card $c; $State.cards[$c.id].drop = "$at"; Save-State }
 # Down the right-hand side, clear of the orb and the other cards, then in the next column.
 function Set-FreePlace($c) {
-  $a = Get-Area ($Orb.Left + 75) ($Orb.Top + 75); $w = $c.win.Width; $h = $c.win.Height; $size = 150 * $State.size
+  $a = Get-Area ($Orb.Left + 75) ($Orb.Top + 75); $w = $c.win.Width; $size = 150 * $State.size
   $taken = @(@{ x = $Orb.Left; y = $Orb.Top; w = $size; h = $size }) + @($script:Cards.Values | Where-Object { $_.id -ne $c.id } | ForEach-Object { @{ x = $_.win.Left; y = $_.win.Top; w = $_.win.Width; h = $_.win.Height } })
+  foreach ($h in $c.win.Height, 190) { # shorter when there is no room at its full height
+    for ($x = $a.r - $w; $x -ge $a.l; $x -= $w) { for ($y = $a.t; $y + $h -le $a.b; $y += 10) {
+      if (-not @($taken | Where-Object { $x -lt $_.x + $_.w -and $_.x -lt $x + $w -and $y -lt $_.y + $_.h -and $_.y -lt $y + $h }).Count) { $c.win.Left = $x; $c.win.Top = $y; $c.win.Height = $h; return }
+    } }
+  }
   $n = 36 * ($script:Cards.Count - 1); $c.win.Left = $a.r - $w - $n; $c.win.Top = $a.t + $n # with no room left, one a little below the other
-  for ($x = $a.r - $w; $x -ge $a.l; $x -= $w) { for ($y = $a.t; $y + $h -le $a.b; $y += 10) {
-    if (-not @($taken | Where-Object { $x -lt $_.x + $_.w -and $_.x -lt $x + $w -and $y -lt $_.y + $_.h -and $_.y -lt $y + $h }).Count) { $c.win.Left = $x; $c.win.Top = $y; return }
-  } }
 }
 
 # ---------------------------------------------------------------- The cat, if his own helper is here

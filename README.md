@@ -20,9 +20,12 @@ node tests/browser/home-pages.mjs               # countdowns, wishlist, maintena
 node tests/browser/renewals.mjs                 # renewals: MOT, insurance, passport
 node tests/browser/joined-up.mjs                # tasks on Home, today's three, goals that fill by themselves, offers
 node tests/browser/goals-areas.mjs              # goals, bucket list, not to do, life areas
+node tests/browser/money-goals.mjs              # Money goals in Finance, tabs on Big goals
 node tests/browser/island.mjs                   # the island, areas on other pages, To do by area
 node tests/browser/paths.mjs                    # milestones inside milestones, moving tasks, stickies and pins
 node tests/browser/fitness.mjs                  # fitness and sleep
+node tests/browser/evening.mjs                  # the evening look back, notes that mention a goal
+node tests/browser/compare.mjs                  # comparing runs, lifts and months, strength beside a running plan
 node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
@@ -57,6 +60,16 @@ TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phon
 
 `src/pages/energy` shows what the smart meter measured beside what was paid to the supplier. `bright.ts` in the links function reads Bright (Hildebrand's free app for any UK supplier), which [documents this for individuals](https://docs.glowmarkt.com/GlowmarktAPIDataRetrievalDocumentationIndividualUserForBright.pdf). There is no key, so the Bright email and password are kept in `private.links`. Readings are late and can have gaps: `slots` says how many of a day's 48 half-hours have arrived, and only whole days count towards averages.
 
+## Fitness comparisons and plans
+
+`src/pages/fitness/compare.ts` has the sums, with no storage in it, and `against.tsx` shows them.
+
+- **A run against others:** earlier runs within a fifth of its distance, at most five. Reasons are only offered from what is logged (sleep, training before it, weight, effort, rest, weather, treadmill or outdoors) and are worded as clues. Climb is shown and never given as a reason, because the watch takes it from GPS. To add a reason, push a `Clue` in `against()`.
+- **A month against another:** four whole weeks against the four before, 12 weeks back or 52 weeks back. To add a measure, add an entry in `measures()`; it must return null when there is too little to go on.
+- **Running fitness** is heartbeats a kilometre. It stands in for VO2 max, which Garmin does not share on this route.
+- **Past weather** (`air.ts`) asks Open-Meteo about the town chosen for the forecast and the day. It never sends the route.
+- **Strength beside a running plan** is a second plan, so changing either one leaves the other alone. What a week suggests is in `tipsFor` in `plan.ts`, and nothing changes until it is accepted.
+
 ## Weather and morning briefing
 
 Two home page cards with no page of their own, listed in `src/pages/home/builtin.ts`. `src/weather` gets the forecast from Open-Meteo (free for personal use, no key, credit link required) straight from the browser; only the chosen town's position is sent, and the last forecast is kept on the device. `src/briefing` reads everything from other pages' `dates`. A calendar event counts as a shift when it was added from the card or its title says so (`soundsLikeShift`). Training plans keep night shifts and the day each one finishes free (`src/pages/fitness/nights.ts`).
@@ -65,6 +78,7 @@ Two home page cards with no page of their own, listed in `src/pages/home/builtin
 
 - **Today's three** (`src/today`) are not records. A task or milestone is one of them while its `top` is that day. Draw them anywhere with `<TodayThree day={day} />`; `topFor(day)` lists them.
 - **Goals that fill by themselves.** A goal or milestone can have a `measure`: a pot, a savings goal, a training plan, a fitness goal, a habit, workouts a week or protein. `src/pages/goals/measure.ts` works it out each time, and `progress()` and `part()` use it in place of ticks. To add a kind, give `Measure` and `reading()` a case.
+- **Goals on other pages.** `goalsFor(page)` in `src/pages/goals/Glance.tsx` lists the open goals a page should show: those of the life area it belongs to, and those it fills. `<GoalsHere page="fitness" />` draws them. Finance reads `moneyGoals()` in `life-goals.ts`; a goal with `saving` set and that `fin-goal` are one thing, so draw it once.
 - **Everyday XP** (`src/pages/goals/everyday.ts`) is one `xp:day:<day>` record, worked out again for the last week, so nothing has to award it.
 - **Offers** (`src/offers`) say what an empty page could be filled with. Nothing is added without a tap, and a no is kept in the `offersOff` setting.
 - **Sleep.** Hours typed before the watch sent any give way to it. Hours changed after it did are marked `fixed` and stay (`20270102080000_sleep_from_watch.sql`).
@@ -142,6 +156,8 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 
 Give a page with more than one part to it `<Parts page="finance:overview" list={[{ id, title, el }]} />` (`src/core/Parts.tsx`). Its heading then shows Arrange, and each part can be moved, folded and hidden, kept in the `pageParts` setting. Add `head: true` to show the title with a line beside it, and leave it out when the card inside has a heading. Keep the `id`s: saved choices use them. New parts go after the one they follow in the list. Figures that matter most stay above, outside `Parts`. Finance's `.stats` is the strip for those.
 
+Finance holds one pay period up to another in `finance/compare.ts`: a running period is cut at the same day on both sides, and days from before the payments start are missing, never zero. `finance/split.ts` shares money between a buffer, debts, goals and savings. The split in use is a setting (`fin('split')`), counted in every forecast, and each amount ticked off as moved is a `fin-move`.
+
 Payments nobody has given a category (`unsorted()` in `finance/sums.ts`) are asked about once for each shop on the Spending tab. Moves between a person's own pots are behind a button in the list of payments, never in what was spent.
 
 ## Trackers, questions in search, and long lists
@@ -187,6 +203,10 @@ Rules that keep it working:
 
 **Notes as a second brain.** A `note` or `quick-note` has `tags`: ids of any record, `page:<id>`, or `#word`; a #word written in the text counts too, and a word that is the name of an area, goal or page points at it. `notesAbout(id)` in `src/pages/notes/tags.ts` gives the notes on anything, with an area including its goals. `<TaggedNotes id />` shows them, and every page shows those tagged `page:<its id>` at its foot. `SECTIONS` in `notes/data.ts` are the ready-made sections anyone can add to one note or to the format; their ids must never change.
 
+Older notes that only mention a goal or an area are offered under `<TaggedNotes>`: `mentionsOf(id)` looks for every telling word of its name (`PLAIN` lists the words that tell nothing). "Add here" tags the note; "Not about this" puts the id in the note's `not`.
+
+**The evening look back.** `src/today/EveningCard.tsx` is on Home from six in the evening until it is finished (`eveningDone`) or the day ends. It lists what was done (`didOn`), adds a line to the day's diary, and picks tomorrow's first task by giving it tomorrow as its `top`, so it leads Today's three in the morning.
+
 A note kept in a life area (`area-note`) is listed with the others under All, tagged with its area, and opens in the area.
 
 **Post-its and important things.** Both are pins (`src/pins/Float.tsx`), on the made-up pages `screen` and `important`, so any record can be one. A post-it's place is a share of the free space, which keeps it on screen at any size. The paper look and the colours are in `src/pins/paper.tsx`: a sticky keeps its colour in `tint` (a name from `PAPERS` or any `#rrggbb`), and anything else on the screen keeps one with its place.
@@ -197,4 +217,4 @@ A note kept in a life area (`area-note`) is listed with the others under All, ta
 
 **Habits.** `src/pages/habits/data.ts`. A `habit-mark` is one habit on one day, with the id `habit-mark:<habit>:<day>`, so a tick made in a note, on Home or on the page is the same record. Draw a day's ticks anywhere with `<HabitTicks day />`. Automatic ticks (a run, a diary entry, a task for a goal) are never stored: `autoDays` works them out from the other pages' records, and a mark made by hand wins. To add a new kind, extend `Auto`, `autoDays`, `autoText` and the editor. `keeping.ts` measures everything kept up week by week, habits or not: add a line with `add(...)` in `allTracks`.
 
-Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `travel-stop`, `energy-day`, `review`, `priority`, `habit`, `habit-mark`, `keeping`.
+Kind names in use: `goal-path`, `reminder`, `pin`, `todo`, `todo-list`, `event`, `quick-note`, `quick-link`, `file`, `setting`, `name`, `card-picture`, `checkin`, `notice-state`, `countdown`, `wish`, `maintenance`, `maintenance-log`, `renewal`, `recipe`, `shopping-item`, `goal`, `milestone`, `quest`, `xp`, `bucket-item`, `not-todo`, `not-todo-slip`, `area`, `area-note`, `area-file`, `area-pulse`, `note`, `note-format`, `list`, `list-item`, `media`, `media-shelf`, `bookmark`, `bookmark-folder`, `fit-workout`, `fit-food`, `fit-weight`, `fit-steps`, `fit-sleep`, `fit-goal`, `fit-plan`, `fit-session`, `fit-target`, `fit-burn`, `fit-track`, `fit-profile`, `research-project`, `research-block`, `subscription`, `fin-account`, `fin-transaction`, `fin-shop`, `fin-category`, `fin-income`, `fin-goal`, `fin-goal-entry`, `fin-move`, `fin-debt`, `fin-debt-payment`, `fin-planned`, `fin-scenario`, `fin-dismissed`, `fin-setting`, `house-device`, `house-scene`, `house-routine`, `house-link`, `google-event`, `link-status`, `travel-stop`, `energy-day`, `review`, `priority`, `habit`, `habit-mark`, `keeping`.

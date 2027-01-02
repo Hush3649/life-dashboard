@@ -14,9 +14,9 @@ export type Value = string | number | Check[] | Song | Picks | null;
 export type Parts = Record<string, Value>;
 
 /** Daily and diary notes. */
-export interface Note { type: 'daily' | 'diary'; day: Day; title: string; parts: Parts; /** See tags.ts. */ tags?: string[] }
+export interface Note { type: 'daily' | 'diary'; day: Day; title: string; parts: Parts; /** See tags.ts. */ tags?: string[]; /** What it mentions and was said not to be about. */ not?: string[] }
 /** Quick notes. They also show in the inbox until cleared from it. */
-export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean; /** The record this sticky is attached to. */ on?: string | null; tint?: string; tags?: string[]; /** Saved from the one box and not sorted yet. */ sort?: boolean; /** What it was made into when it was sorted. The note keeps the words as they were written. */ made?: { page: string; id: string } | null }
+export interface QuickNote { text: string; read: boolean; snoozedUntil: Day | null; parts?: Parts; pinned?: boolean; cleared?: boolean; /** The record this sticky is attached to. */ on?: string | null; tint?: string; tags?: string[]; not?: string[]; /** Saved from the one box and not sorted yet. */ sort?: boolean; /** What it was made into when it was sorted. The note keeps the words as they were written. */ made?: { page: string; id: string } | null }
 export const notes = collection<Note>('note');
 export const quickNotes = collection<QuickNote>('quick-note');
 
