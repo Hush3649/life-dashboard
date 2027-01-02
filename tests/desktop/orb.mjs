@@ -84,11 +84,11 @@ try {
   await page.bringToFront(); await until('five cards, soon after the dashboard is in front', () => Object.keys(now().cards).length === 5, 20000); await wait(900); assert(Math.abs(card('page:countdowns').head[0] - 60) < 60, 'where it was dropped');
   await bare(); await until('cards in sight on the bare desktop', () => card('notes').above); await wait(700); await photo('14-cards');
   await inCard('notes', 'A thought, a number, anything'); await type('Left unfinished'); await inCard('shopping', 'Done: Oat milk'); await until('the tick arrives', () => got.some(i => i.text === 'shopping||s'));
+  await inCard('today', 'Take off the desktop'); await until('taken off', () => !card('today') && got.some(i => i.text === 'desk|off|today'));
   const from = card('notes').head, over = [from[0] - 330, from[1] + 30]; await do_('move', ...from); await wait(100); await do_('press'); await wait(100); for (let i = 1; i <= 12; i++) { await do_('move', Math.round(from[0] + (over[0] - from[0]) * i / 12), Math.round(from[1] + (over[1] - from[1]) * i / 12)); await wait(25); } await do_('release');
   await until('the card was moved', () => Math.abs(card('notes').head[0] - over[0]) < 12);
   const c = card('notes').corner, h = card('notes').h; await do_('move', ...c); await wait(100); await do_('press'); for (const n of [20, 40, 60]) { await do_('move', c[0] + n, c[1] + n); await wait(40); } await do_('release'); await until('and resized', () => card('notes').h > h + 40);
   await wait(900); await photo('15-moved'); const stood = card('notes').head;
-  await do_('move', ...stood); await wait(400); await inCard('today', 'Take off the desktop'); await until('taken off', () => !card('today') && got.some(i => i.text === 'desk|off|today'));
   writeFileSync(join(box, 'stop'), ''); await new Promise(r => { if (orb.exitCode !== null) r(); orb.on('exit', r); }); rmSync(join(box, 'trial.json')), last = null; for (const f of ['drafts.txt', 'state.json']) assert(!/unfinished|canal/.test(readFileSync(join(box, f), 'utf8')), f); orb = start();
   await until('they come back', () => card('notes')?.words === 'Left unfinished', 40000); await wait(900); assert(Math.abs(card('notes').head[0] - stood[0]) < 4 && Math.abs(card('notes').head[1] - stood[1]) < 4 && !card('today'));
   // A click brings the dashboard that is already open to the front, and it goes beneath that
