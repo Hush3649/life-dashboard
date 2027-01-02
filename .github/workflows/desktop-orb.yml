@@ -13,5 +13,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: node tests/desktop/orb.mjs pictures
+        shell: cmd
         env: { PRINT_PICTURES: 1 }
-      - run: node tests/desktop/orb-setup.mjs
+      - if: always()
+        run: node tests/desktop/orb-setup.mjs
+        shell: cmd
