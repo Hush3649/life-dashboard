@@ -140,8 +140,8 @@ const Page = () => {
       <section class="card settings"><h2>Layout</h2>
         <Field label="Your name"><input value={setting('name')} placeholder="Used in the greeting" onChange={e => setSetting('name', e.currentTarget.value.trim())} /></Field>
         <Field label="Page to open on start"><select value={setting('startPage')} onChange={e => setSetting('startPage', e.currentTarget.value)}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
-        <fieldset><legend>Phone bar</legend><div class="row">{pins.map((id, i) => (
-          <select key={i} aria-label={`Phone bar, place ${i + 1}`} value={id} onChange={e => { const v = e.currentTarget.value, next = [...pins]; const j = next.indexOf(v); if (j >= 0) next[j] = id; next[i] = v; setSetting('pins', next); }}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
+        <fieldset><legend>Pages within reach</legend><p class="muted small">All four are at the top of the sidebar. The bar on a phone has the first three, then Find and All pages.</p><div class="row">{pins.map((id, i) => (
+          <select key={i} aria-label={`Within reach, place ${i + 1}`} value={id} onChange={e => { const v = e.currentTarget.value, next = [...pins]; const j = next.indexOf(v); if (j >= 0) next[j] = id; next[i] = v; setSetting('pins', next); }}>{allPages().map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
         ))}</div></fieldset>
         <div class="set"><span>Sidebar<small>Sections, order and size</small></span><button type="button" class="btn" onClick={() => { editingSidebar.value = true; }}>Edit the sidebar</button></div>
       </section>

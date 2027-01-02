@@ -53,13 +53,13 @@ try {
   await page.waitForSelector('.sidebar');
 
   // Pages and sections.
-  await menuOn('.tab', 'Shopping list');
+  await menuOn('.pin', 'Shopping list');
   await rename('Groceries');
-  assert(await has('.tab', 'Groceries') && !await has('.tab', 'Shopping list'), 'the sidebar shows the new name');
+  assert(await has('.pin', 'Groceries') && !await has('.pin', 'Shopping list'), 'the sidebar shows the new name');
   await go('shopping');
   assert.equal((await texts('h1'))[0], 'Groceries');
   assert.equal(await page.title(), 'Groceries · Life');
-  await menuOn('.group-head', 'Notes and ideas');
+  await menuOn('.group-head', 'Notes');
   await shot('menu');
   await rename('My brain');
   assert(await has('.group-head', 'My brain'));
@@ -74,6 +74,7 @@ try {
   await fill('Quick note', 'Ring the vet');
   await click('Save note');
   await go('home');
+  await page.click('[data-tab=more]'); await wait(200);
   await menuOn('[data-card="page:inbox"] .card');
   await rename('Post');
   assert(await has('[data-card="page:inbox"] h2', 'Post'));
@@ -190,7 +191,7 @@ try {
   await wait(300);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing hangs off the side');
   await shot('phone-house');
-  await click('More');
+  await click('All pages');
   await menuOn('.app-tile', 'Bookmarks');
   await shot('phone-menu');
   await rename('Saved links');

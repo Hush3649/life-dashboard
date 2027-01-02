@@ -2,6 +2,7 @@
 import { createServer } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2], PORT = 4275;
 process.env.VITE_SUPABASE_URL = '';
@@ -14,7 +15,7 @@ try {
   page.on('pageerror', e => errors.push(String(e)));
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(`http://localhost:${PORT}/`);
-  await page.waitForSelector('.app', { timeout: 60000 });
+  await page.waitForSelector('.app', { timeout: 60000 }); await oneBoard(page); await page.waitForSelector('.app');
   await page.evaluate(async () => {
     (await import('/src/pages/finance/examples.ts')).addFinanceExamples();
     const D = await import('/src/core/dates.ts'), F = await import('/src/pages/fitness/data.ts'), T = await import('/src/pages/todo/data.ts'), N = await import('/src/pages/notes/data.ts'), t = D.today.value;

@@ -62,6 +62,16 @@ export interface Settings {
   homeCheckins: boolean;
   /** Cards on Home stand in titled sections, the same ones as the sidebar. Off is one board. */
   homeParts: boolean;
+  /** Home shows one tab of cards at a time. Off goes by `homeParts`. */
+  homeTabbed: boolean;
+  /** Home's tabs in order, once one was added, renamed, moved or removed. Empty means the ones it comes with: see pages/home/tabs.ts. */
+  homeTabs: HomeTab[];
+  /** Tabs that are longer than the screen on purpose. */
+  homeLong: string[];
+  /** The banner at its full height, as it was before Home had tabs. */
+  bannerTall: boolean;
+  /** Six lines that open one at a time, or every page in one long list. */
+  sidebarShape: 'short' | 'long';
   /** What the briefing says is left out of the other cards on Home. */
   homeOnce: boolean;
   /** How big the home page's cards are on a computer, as a name or a part of full size. A phone always shows them full size. */
@@ -83,6 +93,7 @@ export interface Settings {
   /** Quick links show their names beside their logos. */
   linkNames: boolean;
 }
+export interface HomeTab { id: string; name: string }
 export interface PageParts { order: string[]; folded: string[]; hidden: string[] }
 export interface HomeSpot {
   /** `own:<id>`, `today`, `page:<id>`, `group:<id>` or `pin:<page>:<id>`. */
@@ -101,16 +112,20 @@ export interface HomeSpot {
   part?: string;
   /** Its width, height and columns when Home is in sections. The ones below and above are for one board. */
   inPart?: Pick<HomeSpot, 'size' | 'tall' | 'at'>;
+  /** The tab of Home it was moved to. Left out, it has a usual one. */
+  tab?: string;
+  /** Its width, height and columns when Home is in tabs. */
+  inTab?: Pick<HomeSpot, 'size' | 'tall' | 'at'>;
   /** Added by hand, so it shows even when it has nothing in it. */
   mine?: boolean;
 }
 export const DEFAULTS: Settings = {
   mode: 'dark', accent: '', font: 'clean', textSize: 100, corners: 14, reduceMotion: false, highContrast: false,
-  startPage: 'home', pins: ['home', 'todo', 'calendar', 'inbox'], starred: [], layout: [], closedGroups: [],
+  startPage: 'home', pins: ['home', 'todo', 'shopping', 'calendar'], starred: [], layout: [], closedGroups: [],
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
+  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeTabbed: true, homeTabs: [], homeLong: [], bannerTall: false, sidebarShape: 'short', homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

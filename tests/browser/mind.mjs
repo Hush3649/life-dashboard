@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 import { writeFileSync } from 'node:fs';
 
 const shots = process.argv[2];
@@ -38,6 +39,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 900 });
   await page.goto('http://localhost:4229/');
+  await page.waitForSelector('.hello, .app'); await oneBoard(page);
   await page.waitForSelector('.hello');
 
   // A daily note saves as it is written, and keeps the last words when the page is left at once.

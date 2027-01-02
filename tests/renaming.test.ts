@@ -19,7 +19,7 @@ test('pages and sections take a new name and can have the first one back', () =>
   expect(allPages().map(p => p.id)).toEqual(['aa', 'bb']);
   setName('page:aa', 'Apples', 'Apples');
   setName('group:mind', '', firstName('group:mind'));
-  expect([getPage('aa')!.title, groupName('mind'), named('page:aa')]).toEqual(['Apples', 'Notes and ideas', undefined]);
+  expect([getPage('aa')!.title, groupName('mind'), named('page:aa')]).toEqual(['Apples', 'Notes', undefined]);
 });
 
 test('a shop can be renamed without fixing its category', () => {

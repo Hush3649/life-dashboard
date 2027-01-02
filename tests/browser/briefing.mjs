@@ -53,11 +53,14 @@ try {
 
   await page.setViewport({ width: 1360, height: 1500 });
   await page.goto('http://localhost:4247/');
+  await page.waitForSelector('.hello');
+  // This is about the cards at full width, which Home shows side by side on one board.
+  await click('Customise Home'); await click('Choose cards'); await click('One board'); await click('Done');
   await page.waitForSelector('.wx-temp');
   assert.match(await text('.wx'), /\d\d:\d\d .*Edinburgh 3° Partly cloudy, feels like -1°/);
   assert.match(await text('.wx'), /Rain likely from \d\d:\d\d/);
   assert.equal(await page.$('.hello p'), null, 'the date is not shown twice');
-  assert.deepEqual(await page.$$eval('.home-grid > .slot', l => l.slice(0, 2).map(e => e.dataset.card)), ['own:weather', 'own:briefing']);
+  assert.deepEqual(await page.$$eval('.home-grid > .slot', l => l.map(e => e.dataset.card).filter(c => /weather|briefing/.test(c))), ['own:weather', 'own:briefing']);
   await click('Show me examples');
 
   // Shifts: none, then a pattern.

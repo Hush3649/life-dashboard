@@ -70,8 +70,8 @@ try {
   for (const id of ['goals', 'habits', 'review', 'subscriptions']) { await go(id); assert((await parts()).length, id); assert(await page.$('.head-arrange'), id); }
   await go('todo'); assert.equal(await page.$('.head-arrange'), null);
 
-  // Home in sections: each thing once, folding, moving a section and a card, and back to one board.
-  await go('home'); await wait(500);
+  // Home in sections (in tabs it is in everyday.mjs): each thing once, folding, moving a section and a card, and back to one board.
+  await page.evaluate(() => window.set('homeTabbed', false)); await go('home'); await wait(500);
   const home = await parts(); assert.equal(home[0], 'today'); assert(home.includes('money')); await shot('home');
   assert(await has('[data-card="own:briefing"]', 'Ring the dentist'));
   assert(!(await has('[data-card=today]', 'Ring the dentist'))); assert(!(await has('[data-card="page:todo"]', 'Ring the dentist')));

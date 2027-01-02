@@ -2,12 +2,18 @@
 import { brief } from '../../briefing/data';
 import { today } from '../../core/dates';
 import { setting } from '../../core/settings';
-import { taskParts, topFor } from '../../today/data';
+import { nextUp, taskParts, topFor } from '../../today/data';
 
 /** cards.tsx says whether a card is on Home with its contents showing. Asked this way round, a card can use this without loading the whole page. */
 let showing: (id: string) => boolean = () => false;
 export const connectHome = (f: typeof showing) => { showing = f; };
 const NONE: ReadonlySet<string> = new Set();
+/** What the Next three card shows now. */
+export const saidNext = (): ReadonlySet<string> => {
+  if (!setting('homeOnce') || !showing('own:next')) return NONE;
+  const { top, rest } = nextUp(today.value);
+  return new Set([...top, ...rest].map(x => x.id));
+};
 /** The ids the briefing is showing now. Empty when it is not on Home, is only a heading, or things may repeat. */
 export const saidAlready = (): ReadonlySet<string> => {
   const t = today.value;

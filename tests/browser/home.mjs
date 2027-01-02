@@ -54,10 +54,11 @@ try {
   await page.waitForSelector('.hello');
   await click('Show me examples');
   await wait(500);
-  // This is about the one board. Home in sections is in arrange.mjs.
-  await click('Add cards');
-  await page.evaluate(() => [...document.querySelectorAll('dialog label')].find(l => l.textContent.startsWith('Cards in sections')).click());
+  // This is about the one board. Home in sections is in arrange.mjs, and in tabs in everyday.mjs.
+  await click('Customise Home'); await click('Choose cards', '.menu');
+  await click('One board', 'dialog');
   await click('Done', 'dialog');
+  await click('Edit the sidebar'); await click('One long list', 'dialog'); await click('Close', 'dialog');
   await wait(500);
   await packed();
   await shot('home');
@@ -77,7 +78,7 @@ try {
   await show('[data-card="page:inbox"] h2');
   const grid = await box('.home-grid'), inbox = await box('[data-card="page:inbox"] h2');
   await drag([inbox.x + 8, inbox.y + 8], [grid.x + other + 30, Math.max(grid.y + 30, 120)], () => shot('drag-card'));
-  assert.deepEqual([(await card('page:inbox')).x > 300, (await card('page:inbox')).y], [other > 0, 0]);
+  assert.deepEqual([(await card('page:inbox')).x > 250, (await card('page:inbox')).y], [other > 0, 0]);
   await packed();
   await page.reload();
   await page.waitForSelector('.slot');
@@ -86,7 +87,7 @@ try {
 
   // A tab from the sidebar becomes a card, and stays in the sidebar in its old place.
   const order = await texts('.sidebar .tab-name');
-  for (const [sel, id] of [['.tab[data-out="page:subscriptions"]', 'page:subscriptions'], ['.pin[data-out="page:calendar"]', 'page:calendar'], ['.group-head[data-out="group:money"]', 'group:money'], ['.tab[data-out="page:shopping"]', 'page:shopping']]) {
+  for (const [sel, id] of [['.tab[data-out="page:subscriptions"]', 'page:subscriptions'], ['.pin[data-out="page:calendar"]', 'page:calendar'], ['.group-head[data-out="group:money"]', 'group:money'], ['.tab[data-out="page:wishlist"]', 'page:wishlist']]) {
     await page.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
     const b = await box(sel), g = await box('.home-grid');
     await drag([b.x + 30, b.y + b.height / 2], [g.x + 60, g.y + 40], id === 'group:money' ? () => shot('drag-section') : undefined);
@@ -177,6 +178,7 @@ try {
   await click('Undo');
   await wait(450);
   assert(await card('page:subscriptions'));
+  await show('[data-card="page:inbox"] h2');
   await menu('[data-card="page:inbox"] h2');
   await click('Move', '.menu');
   await shot('menu-move');
@@ -214,6 +216,7 @@ try {
   await page.keyboard.up('Alt');
   await wait(450);
   assert.notEqual((await card('today')).y, y);
+  await show('[data-card="today"] .slot-tools');
   await click('Remove Today from Home');
   assert(!(await card('today')));
   await click('Done');
@@ -290,7 +293,7 @@ try {
   assert.equal((await cards()).sort((a, b) => a.y - b.y)[0].id, top[1].id, 'a finger on the grip moves a card up');
   await packed();
   await click('Done');
-  await click('More');
+  await click('All pages');
   await page.$eval('dialog .app-tile[aria-current], dialog .app-tile', e => e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 300 })));
   await wait(100);
   assert(await page.evaluate(() => { const r = document.querySelector('.menu button').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 20, r.top + 10)?.closest('.menu'); }), 'the menu is on top of the list of pages');

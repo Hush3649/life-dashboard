@@ -42,6 +42,9 @@ try {
   await click('Show me examples');
   await wait(400);
 
+  // This is about the long list. The short one is in everyday.mjs.
+  await click('Edit the sidebar'); await click('One long list', 'dialog'); await click('Close', 'dialog');
+
   // A section of one's own: added, moved to the top, renamed, filled.
   await click('Edit the sidebar');
   await page.type('[aria-label="New section"]', 'Work');
@@ -126,10 +129,10 @@ try {
   await wait(300);
   assert.equal((await heads())[0], 'Office');
 
-  // The same on a phone, from More.
+  // The same on a phone, from All pages.
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await wait(200);
-  await click('More');
+  await click('All pages');
   assert((await page.$eval('.all-pages', e => e.textContent)).startsWith('Office'));
   await click('Arrange');
   await click('Edit the sidebar');

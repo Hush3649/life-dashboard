@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const PORT = +(process.env.PORT ?? 4261), SITE = PORT - 1, shots = process.argv[2], PWSH = process.env.PWSH;
 const user = { id: '00000000-0000-0000-0000-00000000000a', email: 'me@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2027-01-01T00:00:00Z' };
@@ -120,6 +121,7 @@ try {
   await shot('connected', '[data-link=laptop]');
 
   await page.evaluate(() => { location.hash = 'home'; });
+  await oneBoard(page);
   await page.waitForSelector('.np img');
   assert.match(await page.$eval('.np', e => e.innerText.replace(/\s+/g, ' ')), /Now playing Spotify Night Drive Home The Quiet Lamps 1:\d\d 3:44 How canals work – a history Chrome/);
   await shot('card', '.np');

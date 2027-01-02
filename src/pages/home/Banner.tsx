@@ -16,7 +16,7 @@ const px = (n: number) => `calc(${n}px * var(--z))`;
 const feet = ([x, y]: [number, number], far: boolean) => ({ left: px(x), bottom: `calc(${HEIGHT - y}px * var(--z) - 4px * var(--s))`, far });
 
 // The street's own pixels. Labels: middle and top. Creature: where its feet go.
-const STREET = { labels: [[116, 152], [220, 152], [313, 152], [381, 152], [440, 152]], spots: [[330, 134], [175, 134], [430, 134], [250, 134], [385, 134]] as [number, number][] };
+const STREET = { labels: [[116, 152], [220, 152], [313, 152], [381, 152], [440, 152]], spots: [[330, 142], [175, 142], [430, 142], [250, 142], [385, 142]] as [number, number][] };
 const STREET_SPOTS = STREET.spots.map(s => feet(s, s[0] > 460)), OWN_SPOTS = [30, 60, 45, 76, 16].map(x => ({ left: `${x}%`, bottom: '64px', far: x > 50 }));
 
 const Label = ({ p, at }: { p: Place; at?: { x: number; y: number } }) => (
@@ -47,7 +47,7 @@ export const Banner = () => {
   const weather = time !== 'dawn' && <i class={`weather ${time}`} style={{ backgroundImage: picture(`w-${time}`) }} />;
   const street = kind === 'street' ? streetPlaces() : [];
   return (
-    <section class={`banner ${kind}`} ref={pane} aria-label="Your places" data-night={time} style={kind === 'map' ? { '--wide': at.width, '--view': at.view } : undefined}>
+    <section class={`banner ${kind} ${setting('bannerTall') ? '' : 'short'}`} ref={pane} aria-label="Your places" data-night={time} style={kind === 'map' ? { '--wide': at.width, '--view': at.view } : undefined}>
       <div class="banner-pane">
         <div class="banner-scene">
           {kind === 'own' && (setting('bannerPicture') ? <FileImage id={setting('bannerPicture')} alt="" class="banner-own" /> : <p class="banner-none"><button type="button" class="link" onClick={() => go('preferences')}>Choose a picture in Settings</button></p>)}

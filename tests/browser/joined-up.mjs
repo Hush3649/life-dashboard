@@ -2,6 +2,7 @@
 import { createServer } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
@@ -28,6 +29,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 1500 });
   await page.goto('http://localhost:4291/');
+  await page.waitForSelector('.hello'); await oneBoard(page);
   await page.waitForSelector('.brief');
   await page.evaluate(async () => {
     const { put } = await import('/src/core/store.ts'), { addDays, today } = await import('/src/core/dates.ts');

@@ -68,3 +68,12 @@ export const taskParts = (t: Day): { due: Rec<Task['data']>[]; starred: Rec<Task
   const starred = open.filter(r => r.data.starred && !due.includes(r)), undated = open.filter(r => !r.data.due && !r.data.starred);
   return { due, starred, undated, later: open.length - due.length - starred.length - undated.length };
 };
+
+/* ---------- The next three ---------- */
+export const NEXT = 3;
+/** Today's three first, then what is due, starred, and has no date yet. Ticking one off lets the next move up. */
+export const nextUp = (t: string): { top: Top[]; rest: { id: string; text: string; due: string | null }[]; more: number } => {
+  const top = topFor(t).filter(x => !x.done), p = taskParts(t), all = [...p.due, ...p.starred, ...p.undated].map(r => ({ id: r.id, text: r.data.text, due: r.data.due }));
+  const rest = all.slice(0, Math.max(0, NEXT - top.length));
+  return { top: top.slice(0, NEXT), rest, more: all.length + p.later - rest.length };
+};

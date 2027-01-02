@@ -2,6 +2,7 @@
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
+import { oneBoard } from './one-board.mjs';
 
 const shots = process.argv[2];
 process.env.VITE_SUPABASE_URL = '';
@@ -27,6 +28,7 @@ try {
 
   await page.setViewport({ width: 1360, height: 860 });
   await page.goto('http://localhost:4231/');
+  await page.waitForSelector('.hello, .app'); await oneBoard(page);
   await page.waitForSelector('.hello');
   await click('Show me examples');
   await shot('home');
@@ -160,7 +162,7 @@ try {
     assert(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth), `${p} is too wide for a phone`);
     await shot(`phone-${p}`);
   }
-  await click('More');
+  await click('All pages');
   await shot('phone-more');
   assert.deepEqual(errors.filter(e => !/ERR_INTERNET_DISCONNECTED/.test(e)), []);
   console.log('ok');

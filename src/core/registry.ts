@@ -119,8 +119,8 @@ export const GROUPS = [
   { id: 'grow', name: 'Goals' },
   { id: 'money', name: 'Money' },
   { id: 'body', name: 'Health' },
-  { id: 'home', name: 'Home' },
-  { id: 'mind', name: 'Notes and ideas' },
+  { id: 'home', name: 'House' },
+  { id: 'mind', name: 'Notes' },
   { id: 'system', name: 'System' },
 ] as const;
 /** Sections of the sidebar made by hand are kept in settings, with the name they started with. */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { definePage } from '../../core/registry';
+import { definePage, kindInfo } from '../../core/registry';
 import { Icon } from '../../core/icons';
-import { newId, patchMany, type Rec } from '../../core/store';
+import { getRec, newId, patchMany, type Rec } from '../../core/store';
 import { addDays, fmtFull, fmtLong, fmtShort, isDay, now, relative, relativeIn, toDay, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { saveFile } from '../../core/download';
@@ -221,6 +221,8 @@ const QuickEditor = ({ rec, close }: { rec: Rec<QuickNote>; close: () => void })
     </Dialog>
   );
 };
+/** What a sorted thought became, while that is still there. */
+const made = (r: Rec<QuickNote>) => { const m = r.data.made, to = m && getRec(m.id); return to && !to.deletedAt && !to.purged ? `Made into: ${kindInfo(to.kind)?.label ?? 'something'}` : ''; };
 const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | null) => void }) => {
   const [text, setText] = useState('');
   const list = [...quickNotes.all].sort((a, b) => +!!b.data.pinned - +!!a.data.pinned || b.createdAt - a.createdAt);
@@ -247,7 +249,8 @@ const Quick = ({ open, setOpen }: { open: string | null; setOpen: (id: string | 
           <li key={r.id} data-rec={r.id} class={r.data.pinned ? 'pinned' : ''} onContextMenu={e => openMenu(e, menu(r), r.data.text)}>
             <button type="button" class="sticky-text" onClick={() => setOpen(r.id)}>{r.data.text || 'Empty note'}{extra && <small>{extra}</small>}{song && <small class="note-tags"><span><Icon of={SONG} size={12} />{songName(song)}</span></small>}</button>
             {tagsOf(r).some(tagName) && <div class="tag-row">{tagsOf(r).filter(tagName).map(t => <Tag key={t} tag={t} />)}</div>}
-            <footer><small>{r.data.pinned ? 'Pinned, ' : ''}{relativeIn(toDay(new Date(r.createdAt)), today.value)}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
+            {made(r) && <button type="button" class="link-quiet sticky-made" onClick={() => go(r.data.made!.page, r.data.made!.id)}>{made(r)}</button>}
+            <footer><small>{r.data.sort ? 'To sort, ' : ''}{r.data.pinned ? 'Pinned, ' : ''}{relativeIn(toDay(new Date(r.createdAt)), today.value)}</small><button type="button" class="icon-btn" aria-label={`More for ${r.data.text.slice(0, 60)}`} onClick={e => openMenu(e, menu(r), r.data.text)}><Icon of="dots" size={16} /></button></footer>
           </li>
         );
       })}</ul>

@@ -10,6 +10,8 @@ import type { Rec } from '../../core/store';
 import { money, pounds } from '../finance/money';
 import { fmtMins, fmtNum } from '../fitness/data';
 import { ahead, didIn, finish, freeSlot, ideas, priorities, prioritiesFor, priorityDone, reviewed, savePriority, setPriorityDone, SLOTS, spentIn, trainedIn, waiting, weekEnd, type Priority } from './data';
+import { SortSection } from '../../capture/Pile';
+import { toSort } from '../../capture/sort';
 import './style.css';
 
 const range = (week: Day) => {
@@ -155,6 +157,7 @@ const Page = () => {
       <Parts page="review" list={[
       mine.length > 0 && { id: 'priorities', title: 'Your priorities', el: <section class="card rev-card"><header class="rev-head"><h2>{week === now ? 'Your priorities this week' : 'Your priorities that week'}</h2><span class="muted">{mine.filter(r => priorityDone(r.data)).length} of {mine.length} done</span></header><Ticks list={mine} /></section> },
       { id: 'back', title: 'How the week went', head: true, el: <div class="rev-row three"><DidCard key={week} week={week} /><SpentCard week={week} /><TrainedCard week={week} /></div> },
+      toSort().length > 0 && { id: 'sort', title: 'Thoughts still to sort', el: <SortSection title="Thoughts still to sort" /> },
       { id: 'ahead', title: 'What comes next', head: true, el: <div class="rev-row"><Choose week={week} when={when} /><Ahead week={week} when={when} /></div> },
       ]} />
       <footer class="rev-end">

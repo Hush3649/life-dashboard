@@ -6,6 +6,7 @@ import { inboxReminders, setNotice, type InboxItem } from '../../core/feed';
 import { addDays, fmtStamp, relative, toDay, today, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
 import { CardName, confirmBox, Empty, openMenu, type MenuItem, PageHead, Segmented, Tile, toast } from '../../core/ui';
+import { SortSection } from '../../capture/Pile';
 import { addTodo } from '../todo/data';
 import { homePins } from '../../pins/Pins';
 import { addReminder, openSheet, reminders, setReminderDone, type Reminder } from '../../pins/data';
@@ -105,6 +106,7 @@ const Page = () => {
       <form class="add-bar" onSubmit={e => { e.preventDefault(); if (text.trim()) { addNote(text); setText(''); } }}>
         <input aria-label="Quick note" placeholder="Jot something down" value={text} onInput={e => setText(e.currentTarget.value)} /><button class="btn primary">Save note</button>
       </form>
+      <SortSection title="Thoughts to sort" />
       <Segmented label="Show" value={show} set={setShow} options={[{ value: 'all', label: `All ${all.length}` }, { value: 'unread', label: `Unread ${all.filter(e => !e.read).length}` }]} />
       {[fresh, old].map((l, i) => l.length > 0 && <section class="mail-group" key={i} aria-label={i ? 'Read' : 'Not read yet'}>
         <h2>{i ? 'Read' : 'Not read yet'}<span>{l.length}</span></h2><ul class="mails">{l.map(e => <Row key={e.key} e={e} />)}</ul>
