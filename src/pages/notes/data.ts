@@ -140,6 +140,11 @@ export const appendDiary = (day: Day, line: string, id: string = newId()): (() =
     if (old) writeNote(at, 'diary', day, { parts: { [part]: was ?? '' } }); else notes.remove(at);
   };
 };
+/** What a day's first diary entry says, where appendDiary writes. */
+export const diaryText = (day: Day): string => {
+  const v = notes.all.find(r => r.data.type === 'diary' && r.data.day === day)?.data.parts[formatOf('diary').find(p => p.type === 'long' && !p.off)?.id ?? 'story'];
+  return typeof v === 'string' ? v.trim() : '';
+};
 /** Adds a line to the first paragraph section of today's note. */
 export const appendDaily = (day: Day, text: string) => {
   let part = formatOf('daily').find(p => p.type === 'long' && !p.off);

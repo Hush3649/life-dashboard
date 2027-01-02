@@ -6,6 +6,7 @@ import { go, route } from '../core/nav';
 import { Dialog, extrasFor, openMenu, toast, type MenuItem } from '../core/ui';
 import { arranging, choosingCards, homeItem } from '../pages/home/cards';
 import { sizingPage } from '../pages/home/Sizes';
+import { deskItems } from '../orb/desk';
 import { adding } from './adding';
 import { pictureItems, PictureChooser } from './Pictures';
 import { newLink } from './QuickLinks';
@@ -22,6 +23,7 @@ const pageItems = (): MenuItem[] => {
       { label: 'Add cards', icon: 'plus', run: () => { choosingCards.value = true; } },
       { label: arranging.peek() ? 'Finish arranging' : 'Arrange cards', icon: 'layout-grid', run: () => { arranging.value = !arranging.peek(); } },
     ] : [...tabMenu(p).map((m, i) => ({ ...m, line: !i && !!p.quickAdd?.length })), ...(innerWidth > 720 ? [{ label: 'Size of this page', icon: 'maximize', run: () => { sizingPage.value = p.id; } }] : [])]),
+    ...deskItems(p.id === 'home' ? '' : `page:${p.id}`),
     search,
     { label: 'Settings', icon: 'gear', run: () => go('preferences') },
   ];

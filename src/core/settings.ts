@@ -92,6 +92,10 @@ export interface Settings {
   offersOff: string[];
   /** Quick links show their names beside their logos. */
   linkNames: boolean;
+  /** Cards standing on the Windows desktop (see orb/desk.ts), and where one was dropped there, in the screen's own units. */
+  desk: { id: string; at?: [number, number] }[];
+  /** The version of the orb on the laptop, once it has said so. */
+  deskReady: number;
 }
 export interface HomeTab { id: string; name: string }
 export interface PageParts { order: string[]; folded: string[]; hidden: string[] }
@@ -125,7 +129,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeTabbed: true, homeTabs: [], homeLong: [], bannerTall: false, sidebarShape: 'short', homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
+  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeTabbed: true, homeTabs: [], homeLong: [], bannerTall: false, sidebarShape: 'short', homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [], desk: [], deskReady: 0,
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

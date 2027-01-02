@@ -8,3 +8,4 @@
 .key-form .field { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 4px; } .key-form input, .key-form select { width: 100%; }
 .link-card fieldset .toggle { min-height: 44px; margin: 0; padding: 2px 0; }
 .sync-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -4px 0 12px; color: var(--muted); font-size: .875rem; } .sync-line .btn { min-height: 34px; padding: 2px 12px; font-size: inherit; } .sync-line.wait { color: var(--ink); background: var(--raised); border: 1px solid var(--warn); border-radius: var(--radius); padding: 8px 14px; }
+.desk-cards label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-right: 18px; } .desk-cards:disabled label { opacity: .5; }
