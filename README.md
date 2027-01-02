@@ -24,6 +24,7 @@ node tests/browser/money-goals.mjs              # Money goals in Finance, tabs o
 node tests/browser/island.mjs                   # the island, areas on other pages, To do by area
 node tests/browser/paths.mjs                    # milestones inside milestones, moving tasks, stickies and pins
 node tests/browser/fitness.mjs                  # fitness and sleep
+node tests/browser/evening.mjs                  # the evening look back, notes that mention a goal
 node tests/browser/compare.mjs                  # comparing runs, lifts and months, strength beside a running plan
 node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
@@ -199,6 +200,10 @@ Rules that keep it working:
 **Paths and pins.** A goal has a main path and any others (`goal-path`). A `milestone` sits on a path or, with `parent`, inside another milestone. Tasks are always `todo` records: `at` is the goal, path, milestone or area they belong to, so they show in To do and on the calendar too. `placeOf(id)` in `src/pages/goals/data.ts` says where an id points. `src/pins` hangs stickies (`quick-note`), checklists (`list`) and reminders (`reminder`) on any record through their `on`, and pins any record to the top of a page or to Home. Give a row `id="rec-<id>"` or `data-rec="<id>"` and its right-click menu gets those choices; `<ClipChips id />` shows what hangs on it.
 
 **Notes as a second brain.** A `note` or `quick-note` has `tags`: ids of any record, `page:<id>`, or `#word`; a #word written in the text counts too, and a word that is the name of an area, goal or page points at it. `notesAbout(id)` in `src/pages/notes/tags.ts` gives the notes on anything, with an area including its goals. `<TaggedNotes id />` shows them, and every page shows those tagged `page:<its id>` at its foot. `SECTIONS` in `notes/data.ts` are the ready-made sections anyone can add to one note or to the format; their ids must never change.
+
+Older notes that only mention a goal or an area are offered under `<TaggedNotes>`: `mentionsOf(id)` looks for every telling word of its name (`PLAIN` lists the words that tell nothing). "Add here" tags the note; "Not about this" puts the id in the note's `not`.
+
+**The evening look back.** `src/today/EveningCard.tsx` is on Home from six in the evening until it is finished (`eveningDone`) or the day ends. It lists what was done (`didOn`), adds a line to the day's diary, and picks tomorrow's first task by giving it tomorrow as its `top`, so it leads Today's three in the morning.
 
 A note kept in a life area (`area-note`) is listed with the others under All, tagged with its area, and opens in the area.
 

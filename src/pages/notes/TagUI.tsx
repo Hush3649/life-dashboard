@@ -1,14 +1,15 @@
 /** Choosing what a note is about, and the notes about something wherever that something is shown. */
+import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { Icon } from '../../core/icons';
-import { getRec } from '../../core/store';
+import { getRec, patchMany } from '../../core/store';
 import { kindInfo } from '../../core/registry';
 import { relative, today } from '../../core/dates';
 import { go } from '../../core/nav';
 import { openMenu, toast, toastDeleted, type MenuItem } from '../../core/ui';
 import { addQuick, TYPE_NAMES, quickNotes, notes, snippet, type Note } from './data';
 import { areaNotes } from '../areas/data';
-import { dayOf, inArea, isQuick, partsOf, notesAboutRecs, setTags, slug, suggest, tagIcon, tagKind, tagName, tagsOf, type AnyNote } from './tags';
+import { dayOf, inArea, isQuick, partsOf, mentionsOf, notesAboutRecs, setTags, slug, suggest, tagIcon, tagKind, tagName, tagsOf, type AnyNote } from './tags';
 import './tags.css';
 
 /** Opens what a tag points at, or every note with that word. */
@@ -56,7 +57,7 @@ export const TagBar = ({ tags, inline = [], set, self }: { tags: string[]; /** W
 
 export const noteTitle = (r: AnyNote) => (isQuick(r) ? r.data.text.split('\n')[0] || 'Empty note' : inArea(r) ? r.data.title || r.data.text.split('\n')[0] || 'Empty note' : (r.data as Note).title || TYPE_NAMES[(r.data as Note).type]);
 const rest = (r: AnyNote) => (isQuick(r) ? [r.data.text.split('\n').slice(1).join(' '), snippet(r.data.parts)].filter(Boolean).join(' ') : inArea(r) ? (r.data.title ? r.data.text : r.data.text.split('\n').slice(1).join(' ')) : snippet(partsOf(r)));
-export const NoteLine = ({ r, hide, press }: { r: AnyNote; /** The tag already being looked at. */ hide?: string; press?: (tag: string) => void }) => {
+export const NoteLine = ({ r, hide, press, also }: { r: AnyNote; also?: ComponentChildren; /** The tag already being looked at. */ hide?: string; press?: (tag: string) => void }) => {
   const open = () => go(inArea(r) ? 'areas' : 'notes', r.id);
   const t = today.value, tags = tagsOf(r).filter(x => x !== hide && tagName(x));
   const menu = (): MenuItem[] => [
@@ -68,7 +69,21 @@ export const NoteLine = ({ r, hide, press }: { r: AnyNote; /** The tag already b
     <li class="note-line" data-rec={r.id} onContextMenu={e => openMenu(e, menu(), noteTitle(r))}>
       <button type="button" class="note-line-open" onClick={open}><span><b>{noteTitle(r)}</b><small>{relative(dayOf(r), t)}</small></span>{rest(r) && <p>{rest(r)}</p>}</button>
       {tags.length > 0 && <div class="tag-row">{tags.slice(0, 6).map(x => <Tag key={x} tag={x} press={press && (() => press(x))} />)}</div>}
+      {also}
     </li>
+  );
+};
+
+/** Older notes that mention a goal or an area without being tagged. Folded, because some will only share a word. */
+const Mentions = ({ id, list }: { id: string; list: AnyNote[] }) => {
+  const [max, setMax] = useState(5), name = tagName(id);
+  const add = (r: AnyNote) => { const was = r.data.tags ?? []; setTags(r.id, [...was, id]); toast(`Added to ${name}`, { label: 'Undo', run: () => setTags(r.id, was) }); };
+  const no = (r: AnyNote) => { const was = r.data.not ?? []; const put = (not: string[]) => patchMany([{ id: r.id, data: { not } }]); put([...was, id]); toast('Left out here. The note is still there', { label: 'Undo', run: () => put(was) }); };
+  return (
+    <details class="mentions"><summary>{list.length === 1 ? '1 other note mentions' : `${list.length} other notes mention`} this</summary>
+      <ul class="note-lines">{list.slice(0, max).map(r => <NoteLine key={r.id} r={r} also={<div class="mention-do"><button type="button" class="btn" aria-label={`Add to ${name}: ${noteTitle(r)}`} onClick={() => add(r)}>Add here</button><button type="button" class="link" aria-label={`Not about ${name}: ${noteTitle(r)}`} onClick={() => no(r)}>Not about this</button></div>} />)}</ul>
+      {list.length > max && <button type="button" class="link" onClick={() => setMax(max + 20)}>Show {list.length - max} more</button>}
+    </details>
   );
 };
 
@@ -76,14 +91,15 @@ export const NoteLine = ({ r, hide, press }: { r: AnyNote; /** The tag already b
 export const TaggedNotes = ({ id, quiet, heading = 'Notes about this' }: { id: string; quiet?: boolean; heading?: string }) => {
   const [text, setText] = useState('');
   const [max, setMax] = useState(5);
-  const list = notesAboutRecs(id);
-  if (quiet && !list.length) return null;
+  const list = notesAboutRecs(id), more = mentionsOf(id);
+  if (quiet && !list.length && !more.length) return null;
   const save = () => { if (text.trim()) { addQuick(text, { tags: [id], read: true, cleared: true }); setText(''); } };
   return (
     <section class="tagged" aria-label={heading}>
       <h3>{heading}{list.length > 0 && <small>{list.length}</small>}</h3>
       {list.length > 0 && <ul class="note-lines">{list.slice(0, max).map(r => <NoteLine key={r.id} r={r} hide={id} />)}</ul>}
       {list.length > max && <button type="button" class="link" onClick={() => setMax(max + 20)}>Show {list.length - max} more</button>}
+      {more.length > 0 && <Mentions id={id} list={more} />}
       <form onSubmit={e => { e.preventDefault(); save(); }}><input aria-label={`Write a note about ${tagName(id) ?? 'this'}`} placeholder="Write a note about this" value={text} onInput={e => setText(e.currentTarget.value)} />{text.trim() && <button class="btn">Save</button>}</form>
     </section>
   );

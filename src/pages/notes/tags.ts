@@ -56,6 +56,25 @@ export const notesAboutRecs = (id: string): AnyNote[] => {
   // An area already lists the notes kept in it.
   return allNotes().filter(r => r.id !== id && !(inArea(r) && r.data.area === id) && tagsOf(r).some(t => keys.includes(t) || names.includes(t) || under(t, id)));
 };
+/** Words that say nothing about what a goal is about. */
+const PLAIN = new Set('a an and the to of in on at for from with my our your me i is be it its this that by or up out off into onto over more less some any all new first next per each every day days week weeks month months year years do get go make start stop keep finish learn save read run try build buy become have take reach complete improve better best good great least most than once twice under about'.split(' '));
+const words = (s: string) => (s.toLowerCase().replace(/['\u2019]/g, '').match(/[\p{L}\p{N}]+/gu) ?? []).map(w => (w.length > 3 ? w.replace(/(?<!s)s$/, '') : w));
+/** What a note must contain to be about a name: all of its telling words, in any order. A name with one short telling word must be there whole. */
+const mentionOf = (name: string): ((text: string[]) => boolean) => {
+  const whole = words(name), telling = whole.filter(w => !PLAIN.has(w) && !/^\d+$/.test(w));
+  if (!whole.length) return () => false;
+  if (telling.length > 1 || (telling.length === 1 && telling[0].length > 4)) return text => telling.every(w => text.includes(w));
+  return text => text.some((_, i) => whole.every((w, j) => text[i + j] === w));
+};
+const wordsIn = new WeakMap<object, string[]>();
+const textOf = (r: AnyNote) => { let w = wordsIn.get(r.data); if (!w) wordsIn.set(r.data, (w = words(wordsOf(r)))); return w; };
+/** Notes that name a goal or an area in their words and were never tagged with it. Ones turned down stay out. */
+export const mentionsOf = (id: string): AnyNote[] => {
+  const name = areas.get(id)?.data.name ?? goals.get(id)?.data.title;
+  if (!name) return [];
+  const has = mentionOf(name), known = new Set(notesAboutRecs(id).map(r => r.id));
+  return allNotes().filter(r => !known.has(r.id) && !(inArea(r) && r.data.area === id) && !r.data.not?.includes(id) && has(textOf(r)));
+};
 export interface About { id: string; kind: string; day: Day; title: string; text: string }
 /** Notes tagged with a record, a page (`page:<id>`) or a `#word`, newest first. For other pages to use. */
 export const notesAbout = (id: string): About[] => notesAboutRecs(id).map(r => ({ id: r.id, kind: r.kind, day: dayOf(r), title: titleOf(r), text: isQuick(r) || inArea(r) ? r.data.text : snippet(r.data.parts) }));

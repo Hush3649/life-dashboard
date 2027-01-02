@@ -12,7 +12,7 @@ export interface Area extends Ordered {
   /** Pages chosen to belong to it. Left out, its icon suggests them: see due.ts. */
   pages?: string[];
 }
-export interface AreaNote { area: string; title: string; text: string; pinned: boolean; /** What it is about besides its area. */ tags?: string[] }
+export interface AreaNote { area: string; title: string; text: string; pinned: boolean; /** What it is about besides its area. */ tags?: string[]; /** What it mentions and was said not to be about. */ not?: string[] }
 /** Its id is `area-file:<file id>`, so the file can still be found once this record has been emptied. */
 export interface AreaFile { area: string; file: string; name: string; type: string; size: number }
 /** One answer to "how does this feel", 1 to 5. One per area and day. */

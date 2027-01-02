@@ -36,15 +36,15 @@ export const typeTop = (typed: string, day: Day): boolean => {
 export const tickTop = (t: Top, done: boolean) => (t.kind === 'todo' ? setDone : setMilestoneDone)(t.id, done);
 
 export interface Idea { key: string; text: string; why: string; pick: (day: Day) => void }
-/** What could be one of the three: yesterday's left over, this week's priorities, what is due, what is starred, then what has waited longest. */
-export const topIdeas = (day: Day, count = 4): Idea[] => {
+/** What could be one of the three: yesterday's left over, this week's priorities, what is due, what is starred, then what has waited longest. `said` is the day the reasons are worded for, when that is not the day itself. */
+export const topIdeas = (day: Day, count = 4, said = day): Idea[] => {
   const mine = new Set(topFor(day).map(t => t.id)), seen = new Set<string>(), out: Idea[] = [];
   const add = (id: string, text: string, why: string, pick = (d: Day) => { pickTop(id, d); }) => {
     if (out.length >= count || mine.has(id) || seen.has(id) || !text.trim()) return;
     seen.add(id);
     out.push({ key: id, text, why, pick });
   };
-  for (const t of topFor(addDays(day, -1))) if (!t.done) add(t.id, t.text, "Yesterday's three");
+  for (const t of topFor(addDays(day, -1))) if (!t.done) add(t.id, t.text, said === day ? "Yesterday's three" : "From today's three");
   for (const p of prioritiesFor(weekStart(day))) {
     if (priorityDone(p.data)) continue;
     const from = p.data.from && (todos.get(p.data.from) ?? milestones.get(p.data.from)) ? p.data.from : null;
@@ -52,10 +52,10 @@ export const topIdeas = (day: Day, count = 4): Idea[] => {
     add(from ?? p.id, p.data.text, "This week's priority", d => { const id = from ?? addTodo(p.data.text).id; if (!from) priorities.patch(p.id, { from: id }); pickTop(id, d); });
   }
   const open = openTodos();
-  for (const r of open.filter(x => x.data.due && x.data.due <= day).sort((a, b) => a.data.due!.localeCompare(b.data.due!))) add(r.id, r.data.text, r.data.due === day ? 'Due today' : `Was due ${relative(r.data.due!, day).toLowerCase()}`);
+  for (const r of open.filter(x => x.data.due && x.data.due <= day).sort((a, b) => a.data.due!.localeCompare(b.data.due!))) add(r.id, r.data.text, r.data.due! >= said ? `Due ${relative(r.data.due!, said).toLowerCase()}` : `Was due ${relative(r.data.due!, said).toLowerCase()}`);
   for (const r of milestones.all.filter(x => !x.data.done && x.data.due && x.data.due <= day && live(x.id))) add(r.id, r.data.title, goals.get(r.data.goal)!.data.title);
   for (const r of open.filter(x => x.data.starred)) add(r.id, r.data.text, 'Starred');
-  for (const r of [...open].sort((a, b) => a.data.movedAt - b.data.movedAt)) add(r.id, r.data.text, r.data.due ? relative(r.data.due, day) : 'No date yet');
+  for (const r of [...open].sort((a, b) => a.data.movedAt - b.data.movedAt)) add(r.id, r.data.text, r.data.due ? relative(r.data.due, said) : 'No date yet');
   return out;
 };
 
