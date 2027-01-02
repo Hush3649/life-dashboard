@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { addDays, daysBetween, fmtFull, fmtMonth, fmtShort, monthStart, today } from '../../core/dates';
 import { Field, openMenu, RepeatField, Segmented, toast, toastDeleted, renameItem } from '../../core/ui';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
 import { active, cycleName, yearly } from '../subscriptions/data';
 import { fin, planned, payPlan, scenarios, setFin, type Planned, type Scenario } from './data';
@@ -61,12 +62,16 @@ export const Plan = () => {
         <Stat label="Lowest point" value={pounds(then.low.balance)} note={fmtFull(then.low.day)} tone={then.low.balance < 0 ? 'bad' : undefined} />
         {e && <Stat label="Everyday spending" value={`${pounds(e.perDay * 30.44)} a month`} note={e.set ? 'set by you' : `average of your last ${e.days} days`} />}
       </div>
-      <Card title="Your balance ahead" action={<Segmented label="Look ahead" value={months} options={[{ value: '3', label: '3 months' }, { value: '6', label: '6' }, { value: '12', label: '12' }]} set={setMonths} />}>
+      <Parts page="finance:plan" list={[
+      { id: 'balance', title: 'Your balance ahead', el: <Card title="Your balance ahead" action={<Segmented label="Look ahead" value={months} options={[{ value: '3', label: '3 months' }, { value: '6', label: '6' }, { value: '12', label: '12' }]} set={setMonths} />}>
         <BalanceChart label={`Expected balance for the next ${months} months`} from={t} marks={marks} lines={[{ name: on ? 'What if' : 'As planned', points: then.points.map(p => p.balance) }, ...(on ? [{ name: 'As planned', points: base.points.map(p => p.balance) }] : [])]} />
         <details class="done-list"><summary>Month by month</summary><table><thead><tr><th>Month</th><th>In</th><th>Planned out</th><th>Balance at the end</th></tr></thead><tbody>{table.map(r => <tr key={r.m}><td>{fmtMonth(r.m)}{extra.has(r.m) && <em class="tag">Extra pay</em>}</td><td>{money(r.in)}</td><td>{money(r.out)}</td><td class={r.end < 0 ? 'late' : ''}>{money(r.end)}</td></tr>)}</tbody></table></details>
-      </Card>
-      <div class="cards">
-        <Card title="What if..." action={on && <button type="button" class="link" onClick={() => setW(NOTHING)}>Reset</button>}>
+      </Card> },
+      { id: 'soon', title: 'One-offs coming up', el: <Card title="One-offs coming up" action={<button type="button" class="link" onClick={() => setEdit('new')}>Plan something</button>}>
+            <ul class="lines">{list.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{fmtShort(r.data.day)}{r.data.repeat && `, ${cycleName(r.data.repeat).toLowerCase()}`}</small></span><Amount p={r.data.amount} /></button><RowTools name={r.data.name} edit={() => setEdit(r)} remove={() => removePlan(r)} /></li>)}</ul>
+            {!list.length && <p class="muted">One-offs that statements cannot know about, such as a car service, a holiday or a bonus.</p>}
+          </Card> },
+      { id: 'what-if', title: 'What if...', el: <Card title="What if..." action={on && <button type="button" class="link" onClick={() => setW(NOTHING)}>Reset</button>}>
           <div class="choices" role="group" aria-label="Try one">
             {trimPct < 0 && <button type="button" class="chip" aria-pressed={w.everydayPct === trimPct} onClick={() => set({ everydayPct: w.everydayPct === trimPct ? 0 : trimPct })}>Spend like my quieter weeks</button>}
             <button type="button" class="chip" aria-pressed={w.payPct === 5} onClick={() => set({ payPct: w.payPct === 5 ? 0 : 5 })}>A 5% pay rise</button>
@@ -81,18 +86,12 @@ export const Plan = () => {
           </div>
           {on && <button type="button" class="btn" onClick={() => setNaming('')}><Icon of="save" size={14} />Keep this what if</button>}
           {scenarios.all.length > 0 && <ul class="lines">{scenarios.all.map(r => <li class="line" key={r.id}><button type="button" onClick={() => load(r)}><span>{r.data.name}</span><small>{signed(forecast(t, days, r.data).end - base.end)}</small></button><button type="button" class="icon-btn shrink" aria-label={`More for ${r.data.name}`} onClick={x => openMenu(x, [{ label: 'Use it', run: () => load(r) }, renameItem(r.data.name, name => scenarios.patch(r.id, { name })), { label: 'Change it to what is set above', off: !on, run: () => { const was = r.data; scenarios.patch(r.id, { ...w }); toast(`${r.data.name} changed`, { label: 'Undo', run: () => scenarios.patch(r.id, was) }); } }, { label: 'Delete', danger: true, run: () => { scenarios.remove(r.id); toastDeleted('What if', r.id); } }], r.data.name)}><Icon of="dots" size={16} /></button></li>)}</ul>}
-        </Card>
-        <div class="stack">
-          <Card title="Coming up" action={<button type="button" class="link" onClick={() => setEdit('new')}>Plan something</button>}>
-            <ul class="lines">{list.map(r => <li class="line" key={r.id} id={`rec-${r.id}`}><button type="button" onClick={() => setEdit(r)}><span>{r.data.name}<small class="block">{fmtShort(r.data.day)}{r.data.repeat && `, ${cycleName(r.data.repeat).toLowerCase()}`}</small></span><Amount p={r.data.amount} /></button><RowTools name={r.data.name} edit={() => setEdit(r)} remove={() => removePlan(r)} /></li>)}</ul>
-            {!list.length && <p class="muted">One-offs that statements cannot know about, such as a car service, a holiday or a bonus.</p>}
-          </Card>
-          <Card title="Forecast settings">
+        </Card> },
+      { id: 'settings', title: 'Forecast settings', el: <Card title="Forecast settings"><div class="row">
             <MoneyField label="Everyday spending a month" value={fin('everyday')} set={p => setFin('everyday', p === null ? null : Math.max(0, p))} placeholder={e && !e.set ? (e.perDay * 30.44 / 100).toFixed(0) : ''} hint="Food, travel, fun: anything that is not a bill. Leave it empty to use your average." />
-            <MoneyField label="Always keep back" value={fin('cushion') || null} set={p => setFin('cushion', Math.max(0, p ?? 0))} hint="Left out of what is safe to spend." />
-          </Card>
-        </div>
-      </div>
+            <MoneyField label="Always keep back" value={fin('cushion') || null} set={p => setFin('cushion', Math.max(0, p ?? 0))} hint="Left out of what is safe to spend." /></div>
+          </Card> },
+      ]} />
       {edit && <PlannedEditor rec={edit === 'new' ? undefined : edit} close={() => setEdit(null)} />}
       {naming !== null && <FormDialog title="Keep this what if" close={() => setNaming(null)} save={() => { if (!naming.trim()) return; scenarios.add({ name: naming.trim(), ...w }); setNaming(null); toast('Kept'); }}><Field label="Name"><input required autofocus value={naming} placeholder="Move to four days a week" onInput={x => setNaming(x.currentTarget.value)} /></Field></FormDialog>}
     </>

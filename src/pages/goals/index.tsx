@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { definePage, type Answer } from '../../core/registry';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
 import { addDays, fmtShort, today } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
@@ -176,8 +177,10 @@ const Page = () => {
   return (
     <>
       <PageHead title="Goals" />
-      <div class="game"><QuestDeck shown={quest} /><LevelCard /></div>
-      <GoalBoard heading="Big goals" focus={goal} />
+      <Parts page="goals" list={[
+        { id: 'game', title: 'Side quests and level', el: <div class="game"><QuestDeck shown={quest} /><LevelCard /></div> },
+        { id: 'goals', title: 'Big goals', el: <GoalBoard heading="Big goals" focus={goal} /> },
+      ]} />
     </>
   );
 };

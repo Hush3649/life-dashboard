@@ -119,6 +119,8 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 ## Home and menus
 
 - `src/pages/home`: `cards.tsx` says what can be a card (built-in ones in `builtin.ts`, page widgets, sidebar sections, pinned things), `layout.ts` packs them into columns, `Grid.tsx` moves them. A widget that returns nothing is hidden, unless the card was added by hand: then a plain card for that page shows.
+- Home in sections (`homeParts`, the usual way) gives each sidebar section its own `Grid`; `partOf` says which one a card is in and `spans` lets small sections share a row. Widths, heights and columns chosen there are kept in `inPart`, apart from those of the one board. `spots()` always gives the ones in use, so save through `saveSpots`, `savePart` or `changeCard`.
+- Each thing once (`homeOnce`): what the briefing shows is in `saidAlready()` (`once.ts`). Leave those ids out of any other card that lists tasks or dates.
 - The `homeScale` setting, and `scale` on one card, size cards as a whole with CSS `zoom` (computers only), so build cards at normal size. A card can be half a column wide (`layout.ts` counts in half columns) or given a height by hand, where it scrolls inside itself. Every look is in the card's `HomeSpot` and can be reset.
 - Views: list more ways of showing a card in `views` (on the page for its `widget`, or on a `HomeCard`), and read the chosen one in the card with `useCardView()`. "Just the heading" comes by itself, and so does "List" for pages with records or dates.
 - Any other page can be shown smaller, bigger or as a list (`pageScale`, `pageList`, `Sizes.tsx`). `getBoundingClientRect` gives screen pixels there; divide by `currentCSSZoom` before writing them back into a style.
@@ -130,6 +132,12 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Sidebar: sections, their order and what is in them are settings (`layout`, `sections`, `sectionsOff`). `currentLayout()` is what shows, `fullLayout()` also has what is archived: change the order with that one. A tab is a page id or `rec:<record id>`, so check `getPage(tab)`. Steps that can be undone are in `src/shell/sections.ts`.
 - Archive: `archive(id, along)` in `core/store.ts` hides a record everywhere by treating it as deleted, marked `_archived` so that it is never cleared away. Any row with `data-rec` offers it if its kind is in `src/archive/menu.ts` or says `archive: true`. An archived page drops out of `allPages()`, so its dates, reminders and cards go quiet; `everyPage()` still has it.
 - `data-out="<card id>"` inside the sidebar lets a thing be dragged onto the home page.
+
+## Sections on a page
+
+Give a page with more than one part to it `<Parts page="finance:overview" list={[{ id, title, el }]} />` (`src/core/Parts.tsx`). Its heading then shows Arrange, and each part can be moved, folded and hidden, kept in the `pageParts` setting. Add `head: true` to show the title with a line beside it, and leave it out when the card inside has a heading. Keep the `id`s: saved choices use them. New parts go after the one they follow in the list. Figures that matter most stay above, outside `Parts`. Finance's `.stats` is the strip for those.
+
+Payments nobody has given a category (`unsorted()` in `finance/sums.ts`) are asked about once for each shop on the Spending tab. Moves between a person's own pots are behind a button in the list of payments, never in what was spent.
 
 ## Add a page
 

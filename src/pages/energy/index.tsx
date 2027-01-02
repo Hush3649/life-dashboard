@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { addDays, fmtMonth, fmtShort, relative, today } from '../../core/dates';
 import { go } from '../../core/nav';
+import { Parts } from '../../core/Parts';
 import { definePage } from '../../core/registry';
 import { CardName, Empty, PageHead, Segmented } from '../../core/ui';
 import { status } from '../connections/data';
@@ -56,21 +57,23 @@ const Page = () => {
             {now && (now.elec ?? now.gas) !== null && <Stat label="This month so far" value={now.cost === null ? kwh((now.elec ?? 0) + (now.gas ?? 0)) : money(now.cost)} note={now.cost === null ? undefined : kwh((now.elec ?? 0) + (now.gas ?? 0))} />}
             {course !== null && <Stat label="On course for" value={pounds(course)} note="this month, going by the last four weeks" />}
           </div>
-          <Card title="Each day" action={<div class="energy-pick">
+          <Parts page="energy" list={[
+          { id: 'days', title: 'Each day', el: <Card title="Each day" action={<div class="energy-pick">
             {have.length > 1 && <Segmented label="Fuel" value={fuel} options={have.map(value => ({ value, label: FUEL[value] }))} set={setFuel} />}
             {priced && <Segmented label="Show" value={unit} options={[{ value: 'cost', label: 'Cost' }, { value: 'kwh', label: 'kWh' }]} set={setUnit} />}
           </div>}>
             <BarChart name={`${FUEL[fuel]} ${showCost ? 'cost' : 'used'}`} bars={bars} show={showCost ? money : kwh} axis={showCost ? (Math.max(...bars.map(b => b.value)) < 300 ? money : pounds) : n => String(n)}
               tip={p => { const d = byDay.get(p.day); return !d ? 'No readings' : !whole(d) ? (p.day === t ? 'So far' : 'Some readings missing') : showCost ? kwh(d.kwh) : ''; }} />
-          </Card>
-          <Hours list={list} fuel={fuel} />
-          <Card title={paid ? 'Use beside your bills' : 'Each month'}>
+          </Card> },
+          { id: 'hours', title: 'Through the day', el: <Hours list={list} fuel={fuel} /> },
+          { id: 'months', title: 'Month by month', el: <Card title={paid ? 'Use beside your bills' : 'Each month'}>
             <div class="energy-table"><table>
               <thead><tr><th>Month</th>{have.map(f => <th key={f}>{FUEL[f]}</th>)}<th>Estimated cost</th>{paid && <th>Paid</th>}</tr></thead>
               <tbody>{months.map(m => <tr key={m.month}><td>{fmtMonth(m.month)}{m.missing > 2 && <small class="block muted">{m.missing} days missing</small>}</td>{have.map(f => <td key={f}>{m[f] === null ? '–' : kwh(m[f]!)}</td>)}<td>{m.cost === null ? '–' : money(m.cost)}</td>{paid && <td>{m.paid === null ? '–' : money(m.paid)}</td>}</tr>)}</tbody>
             </table></div>
             <p class="muted">The cost is Bright's estimate from the tariff it holds, and may not count the standing charge the way your bill does.{paid && ' Paid is what left your bank that month. A fixed direct debit usually runs ahead of use in summer and behind it in winter.'}</p>
-          </Card>
+          </Card> },
+          ]} />
         </>
       )}
     </>

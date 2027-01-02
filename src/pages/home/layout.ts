@@ -97,6 +97,41 @@ export const spotsFrom = (boxes: readonly Box[], cols: number, old: readonly Hom
   old.forEach((s, i) => { if (!now.some(n => n.id === s.id)) now.splice(i ? now.findIndex(n => n.id === old[i - 1].id) + 1 : 0, 0, s); });
   return now;
 };
+/**
+ * Home in sections keeps its own widths, heights and columns, so the one board is as it was left when going back to it.
+ * These two turn a saved card into the one to show, and back.
+ */
+const LOOK = ['size', 'tall', 'at'] as const;
+const bare = (s: HomeSpot): HomeSpot => { const { size: _s, tall: _t, at: _a, ...rest } = s; return rest; };
+export const asPart = (s: HomeSpot): HomeSpot => ({ ...bare(s), ...s.inPart });
+export const fromPart = (s: HomeSpot, was?: HomeSpot): HomeSpot => {
+  const pick = (x?: HomeSpot) => Object.fromEntries(LOOK.filter(k => x?.[k] !== undefined).map(k => [k, x![k]])), look = pick(s);
+  const { inPart: _, ...rest } = bare(s);
+  return { ...rest, ...pick(was), ...(Object.keys(look).length ? { inPart: look } : {}) };
+};
+/**
+ * How many columns each section gets when small ones stand side by side. `need` is how wide all its cards are together, `widest` the widest one.
+ * A section joins the row if at least half of it fits beside the others.
+ */
+export const spans = (parts: readonly { need: number; widest: number }[], cols: number): number[] => {
+  let left = cols;
+  return parts.map(p => {
+    const want = Math.max(1, Math.min(cols, Math.ceil(p.need)));
+    if (left < Math.max(Math.ceil(p.widest), Math.ceil(want / 2), 1) || want >= cols) left = cols;
+    const got = Math.min(want, left);
+    left -= got;
+    if (left <= 0) left = cols;
+    return got;
+  });
+};
+/** Puts one section's cards back among all of them: they share out the places they had, and new ones follow the last. */
+export const mergeSpots = (all: readonly HomeSpot[], part: readonly HomeSpot[]): HomeSpot[] => {
+  const mine = new Set(part.map(s => s.id)), left = [...part], out = all.map(s => (mine.has(s.id) ? left.shift()! : s));
+  if (!left.length) return out;
+  const last = out.findLastIndex(s => mine.has(s.id));
+  out.splice(last < 0 ? out.length : last + 1, 0, ...left);
+  return out;
+};
 /** Saved cards that still exist, then the ones that come with the app and were not taken off. */
 export const spotsNow = (saved: readonly HomeSpot[], off: readonly string[], known: (id: string) => boolean, standard: readonly string[]): HomeSpot[] => {
   const kept = saved.filter((s, i) => known(s.id) && saved.findIndex(x => x.id === s.id) === i);

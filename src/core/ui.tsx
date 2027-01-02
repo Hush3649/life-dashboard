@@ -4,6 +4,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons';
 import { route } from './nav';
+import { arrangingParts, partsHere } from './arranging';
 import { photoOf, tintOf } from './looks';
 import { usePicture } from './pictures';
 import { dragOut } from './drag';
@@ -344,7 +345,7 @@ export const Tile = ({ icon, page, tint, size = 18 }: { icon: string; page?: str
 /** The top of a page, with that page's symbol and photo from core/looks.ts. */
 export const PageHead = ({ title, children }: { title: string; children?: ComponentChildren }) => {
   const id = route.value.page, pic = photoOf(id), page = getPage(id);
-  return <header class="page-head">{pic && <Photo of={pic} name={`page:${id}`} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{named(`page:${id}`) ?? title}</h1></div><div class="actions">{children}</div></header>;
+  return <header class="page-head">{pic && <Photo of={pic} name={`page:${id}`} />}<div>{pic && page && <Tile page={id} icon={page.icon} size={24} />}<h1>{named(`page:${id}`) ?? title}</h1></div><div class="actions">{children}{partsHere.value > 0 && <button type="button" class={`btn head-arrange ${arrangingParts.value ? 'primary' : ''}`} aria-pressed={arrangingParts.value} aria-label="Arrange this page" title="Move, fold or hide its sections" onClick={() => { arrangingParts.value = !arrangingParts.value; }}><Icon of={arrangingParts.value ? 'check' : 'layout-grid'} size={14} /><span>{arrangingParts.value ? 'Done' : 'Arrange'}</span></button>}</div></header>;
 };
 /** Shows a saved picture by its file id. */
 export const FileImage = ({ id, alt, class: cls }: { id: string; alt: string; class?: string }) => {

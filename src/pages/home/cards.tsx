@@ -13,7 +13,8 @@ import { Icon } from '../../core/icons';
 import { named } from '../../core/names';
 import { CardName, openMenu, Tile, toast, useCardView } from '../../core/ui';
 import { builtIn } from './builtin';
-import { spotsNow } from './layout';
+import { asPart, fromPart, mergeSpots, spotsNow } from './layout';
+import { connectHome, saidAlready } from './once';
 
 const open = (i: FeedItem) => (i.open ? i.open() : go(i.page.id, i.id));
 const Line = ({ i, when }: { i: FeedItem; when?: string }) => (
@@ -29,9 +30,9 @@ const Line = ({ i, when }: { i: FeedItem; when?: string }) => (
 const keyOf = (i: FeedItem) => `${i.page.id}${i.id}${i.day}`;
 
 const Today = () => {
-  const t = today.value, short = useCardView() === 'now';
-  const late = datesBetween(addDays(t, -366), addDays(t, -1)).filter(i => i.mustDo && !i.done);
-  const items = byDay(datesBetween(addDays(t, -366), t).filter(i => (i.endDay ?? i.day) >= t), t, t).get(t) ?? [];
+  const t = today.value, short = useCardView() === 'now', said = saidAlready();
+  const late = datesBetween(addDays(t, -366), addDays(t, -1)).filter(i => i.mustDo && !i.done && !said.has(i.id));
+  const items = byDay(datesBetween(addDays(t, -366), t).filter(i => (i.endDay ?? i.day) >= t && !said.has(i.id)), t, t).get(t) ?? [];
   const done = items.filter(i => i.done).length;
   const soon = datesBetween(addDays(t, 1), addDays(t, 7)).filter(i => !i.done).slice(0, 5);
   return (
@@ -39,7 +40,7 @@ const Today = () => {
       <h2><CardName>Today</CardName></h2>
       {items.length > 0 && <div class="meter" role="img" aria-label={`${done} of ${items.length} done`}>{items.map((_, n) => <i key={n} class={n < done ? 'on' : ''} />)}</div>}
       <ul class="lines">{late.map(i => <Line key={keyOf(i)} i={i} when={`Due ${relativeIn(i.day, t)}`} />)}{items.map(i => <Line key={keyOf(i)} i={i} />)}</ul>
-      {!items.length && !late.length && <p class="muted">Nothing planned. A clear day.</p>}
+      {!items.length && !late.length && <p class="muted">{said.size ? 'Nothing beyond your briefing.' : 'Nothing planned. A clear day.'}</p>}
       {!short && soon.length > 0 && <><h3>Coming up</h3><ul class="lines">{soon.map(i => <Line key={keyOf(i)} i={i} when={relative(i.day, t)} />)}</ul></>}
     </section>
   );
@@ -114,12 +115,15 @@ export const cardInfo = (id: string): CardInfo | undefined => {
   return info && mine ? { ...info, title: mine, first: info.title } : info;
 };
 const standard = () => [...builtIn.map(c => `own:${c.id}`), 'today', ...pins().map(c => `pin:${c.page.id}:${c.id}`), ...allPages().filter(p => p.widget).map(p => `page:${p.id}`)];
-export const spots = (): HomeSpot[] => spotsNow(setting('homeCards'), setting('homeOff'), id => !!cardInfo(id), standard());
+export const spots = (): HomeSpot[] => { const all = spotsNow(setting('homeCards'), setting('homeOff'), id => !!cardInfo(id), standard()); return setting('homeParts') ? all.map(asPart) : all; };
+/** Every change to the cards is saved through here. */
+const store = (list: HomeSpot[]) => { const was = setting('homeCards'); setSetting('homeCards', JSON.parse(JSON.stringify(setting('homeParts') ? list.map(s => fromPart(s, was.find(w => w.id === s.id))) : list))); };
 
 export const sizeOf = (s: HomeSpot) => s.size ?? cardInfo(s.id)?.size ?? 1;
 /** Cards that are on the page but have nothing in them today, so they are not seen. */
 export const emptyCards = signal<readonly string[]>([]);
 export const isOn = (id: string) => spots().some(s => s.id === id) && !emptyCards.value.includes(id);
+connectHome(id => isOn(id) && spots().find(s => s.id === id)?.view !== 'title');
 export const arranging = signal(false);
 export const choosingCards = signal(false);
 /** The card whose size is being chosen. */
@@ -129,9 +133,19 @@ const keep = () => {
   const cards = setting('homeCards'), off = setting('homeOff'), scale = setting('homeScale');
   return () => { setSetting('homeCards', cards); setSetting('homeOff', off); if (setting('homeScale') !== scale) setSetting('homeScale', scale); };
 };
+/** Which section of Home a card stands in: where it was moved to, or the sidebar section its page is in. */
+export const partOf = (s: HomeSpot): string => {
+  const all = currentLayout(), has = (id?: string) => !!id && all.some(g => g.id === id);
+  if (has(s.part)) return s.part!;
+  if (s.id.startsWith('group:') && has(s.id.slice(6))) return s.id.slice(6);
+  const page = cardInfo(s.id)?.page;
+  return (page && all.find(g => g.tabs.includes(page))?.id) || (has('today') ? 'today' : all[0]?.id ?? 'system');
+};
+/** Saves the cards of one section, with the others left as they are. */
+export const savePart = (list: HomeSpot[], mine?: string) => saveSpots(mergeSpots(spots(), list), mine);
 /** Saves the cards as given. `mine` was just added by hand. */
 export const saveSpots = (list: HomeSpot[], mine?: string) => {
-  setSetting('homeCards', list.map(s => (s.id === mine ? { ...s, mine: true } : s)));
+  store(list.map(s => (s.id === mine ? { ...s, mine: true } : s)));
   if (mine && setting('homeOff').includes(mine)) setSetting('homeOff', setting('homeOff').filter(x => x !== mine));
 };
 export const addCard = (id: string) => {
@@ -145,19 +159,19 @@ export const removeCard = (id: string) => {
   if (!info) return;
   if (info.remove) return info.remove();
   const undo = keep();
-  setSetting('homeCards', spots().filter(s => s.id !== id));
+  store(spots().filter(s => s.id !== id));
   if (standard().includes(id)) setSetting('homeOff', [...setting('homeOff').filter(x => x !== id), id]);
   toast(`${info.title} taken off Home`, { label: 'Undo', run: undo });
 };
 /** Changes how a card looks. Something set to undefined goes back to how it came. */
-export const changeCard = (id: string, x: Partial<HomeSpot>) => setSetting('homeCards', spots().map(s => (s.id === id ? JSON.parse(JSON.stringify({ ...s, ...x })) : s)));
+export const changeCard = (id: string, x: Partial<HomeSpot>) => store(spots().map(s => (s.id === id ? { ...s, ...x } : s)));
 const PLAIN = { size: undefined, scale: undefined, tall: undefined, view: undefined };
 export const isChanged = (s: HomeSpot) => s.size !== undefined || s.scale !== undefined || s.tall !== undefined || !!s.view;
 export const resetCard = (id: string) => { const undo = keep(); changeCard(id, PLAIN); toast(`${cardInfo(id)!.title} looks as it came`, { label: 'Undo', run: undo }); };
 /** Every card back to its first size and view. They stay where they are. */
 export const resetLooks = () => {
   const undo = keep();
-  setSetting('homeCards', spots().map(s => JSON.parse(JSON.stringify({ ...s, ...PLAIN }))));
+  store(spots().map(s => ({ ...s, ...PLAIN })));
   setSetting('homeScale', 'medium');
   toast('Every card is back to its first size and view', { label: 'Undo', run: undo });
 };

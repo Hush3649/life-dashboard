@@ -4,6 +4,7 @@ import { daysBetween, fmtFull, fmtMonth, fmtShort, relative, today } from '../..
 import { go } from '../../core/nav';
 import { confirmBox, Field, Segmented, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
+import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
 import { accounts, balanceOf, between, entries, fin, importsDone, inBillsPots, isBillsPot, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
 import { afterNextMonth, byCategory, everyday, forecast, history, nextSubRenewals, safeToSpend, tips } from './sums';
@@ -83,10 +84,10 @@ export const Overview = () => {
         {after && <Fig label="Left after next month's bills" value={money(after.leftAfterUsual)} bad={after.leftAfterUsual < 0} note={`on ${fmtShort(after.end)}`} />}
       </section>
       {stale !== null && stale > 7 && <p class="notice">Your balance was last updated {stale} days ago, so these numbers may be off. <button type="button" class="link" onClick={() => { importing.value = true; }}>Import a statement</button>{importsDone().length === 0 && accounts.all[0] && <> or <button type="button" class="link" onClick={() => setEditing(accounts.all[0])}>type the balance</button></>}</p>}
-      {said.length > 0 && <ul class="tips ov-tips">{said.map(s => <li key={s.id}><button type="button" onClick={() => (s.page ? go(s.page) : (tab.value = (s.tab ?? 'overview') as TabId))}><Icon of="right" size={12} /><span>{s.text}</span></button></li>)}</ul>}
+      <Parts page="finance:overview" list={[
+      said.length > 0 && { id: 'tips', title: 'Worth knowing', el: <ul class="tips ov-tips">{said.map(s => <li key={s.id}><button type="button" onClick={() => (s.page ? go(s.page) : (tab.value = (s.tab ?? 'overview') as TabId))}><Icon of="right" size={12} /><span>{s.text}</span></button></li>)}</ul> },
 
-      <h2 class="ov-part">Coming up</h2>
-      <div class="ov-row">
+      { id: 'soon', title: 'Coming up', head: true, el: <div class="ov-row">
         {soon.length > 0 && <Card title="Going out soon" action={<button type="button" class="link" onClick={() => go('subscriptions')}>All</button>}>
           <ul class="lines">{soon.map(({ rec, day }) => <li class="line" key={rec.id}><button type="button" onClick={() => go('subscriptions', rec.id)}><span>{rec.data.name}</span><small>{relative(day, t)}</small><b>{money(rec.data.price)}</b></button></li>)}</ul>
         </Card>}
@@ -94,33 +95,31 @@ export const Overview = () => {
           <BalanceChart height={170} label="Expected balance for the next 60 days" from={t} lines={[{ name: 'Balance', points: f.points.map(p => p.balance) }]} marks={pays.map(d => ({ at: daysBetween(t, d), name: 'Pay day' })).filter(m => m.at <= SPAN)} />
           <p class="muted small">Lowest: {money(f.low.balance)} on {fmtShort(f.low.day)}. Circles are pay days. {inBillsPots() ? 'Your bills pot is counted in. ' : ''}{e ? `Counts about ${pounds(e.perDay * 7)} a week of everyday spending${e.set ? ', as you set it' : ''}.` : 'Everyday spending is not included until there are two weeks of statements.'}</p>
         </Card>
-      </div>
+      </div> },
 
-      <h2 class="ov-part">{period.label}{plan && <Segmented label="Show by" value={mode} options={[{ value: 'month', label: 'Month' }, { value: 'pay', label: 'Pay period' }]} set={m => setFin('period', m)} />}</h2>
-      <div class="ov-row">
+      { id: 'period', title: period.label, head: true, action: plan && <Segmented label="Show by" value={mode} options={[{ value: 'month', label: 'Month' }, { value: 'pay', label: 'Pay period' }]} set={m => setFin('period', m)} />, el: <div class="ov-row">
         <Card title="In and out">
           <dl class="sum"><div><dt>Money in</dt><dd>{money(now.in)}</dd></div><div><dt>Money out</dt><dd>{money(now.out)}</dd></div>{now.saved !== 0 && <div><dt>Moved to savings</dt><dd>{money(now.saved)}</dd></div>}<div class="total"><dt>Difference</dt><dd>{money(now.in - now.out)}</dd></div></dl>
         </Card>
         <Card title="Where it went" class="ov-wide" action={<button type="button" class="link" onClick={() => open('expenses')}>All spending</button>}>
           {cats.length ? <ul class="ov-cats">{cats.map(c => <li key={c.id}><span>{c.name}</span><span class="track"><i style={{ width: `${(c.spent / most) * 100}%` }} /></span><b>{money(c.spent)}</b></li>)}</ul> : <p class="muted">Nothing spent in this time.</p>}
         </Card>
-      </div>
+      </div> },
 
-      <h2 class="ov-part">Accounts and pots<button type="button" class="link" onClick={() => setEditing('new')}>Add</button></h2>
-      <section class="card fin-card">
+      { id: 'accounts', title: 'Accounts and pots', head: true, action: <button type="button" class="link" onClick={() => setEditing('new')}>Add</button>, el: <section class="card fin-card ov-slim">
         <ul class="ov-accounts">{shownAccounts.map(row)}</ul>
         {empty.length > 0 && <details><summary>{empty.length} {empty.length === 1 ? 'pot' : 'pots'} with under £1</summary><ul class="ov-accounts">{empty.map(row)}</ul></details>}
         {!accounts.all.length && <p class="muted">Add an account, or import a statement and one is made for you.</p>}
-      </section>
+      </section> },
 
-      <h2 class="ov-part">The detail</h2>
-      <div class="ov-row">
+      { id: 'detail', title: 'The detail', head: true, el: <div class="ov-row">
         <LeftAfter />
         {past.length > 1 && <Card title="Month by month" class="ov-wide">
           <InOutChart bars={past.map(p => ({ label: mode === 'pay' ? fmtShort(p.from) : fmtMonth(p.from).slice(0, 3), full: p.label, in: p.in, out: p.out }))} />
           <details class="done-list"><summary>Show as a table</summary><table><thead><tr><th>{mode === 'pay' ? 'Pay period' : 'Month'}</th><th>In</th><th>Out</th><th>Difference</th></tr></thead><tbody>{[...past].reverse().map(p => <tr key={p.from}><td>{p.label}</td><td>{money(p.in)}</td><td>{money(p.out)}</td><td>{money(p.in - p.out)}</td></tr>)}</tbody></table></details>
         </Card>}
-      </div>
+      </div> },
+      ]} />
       {entries.value.length > 0 && <p class="muted small">Newest payment: {fmtFull(entries.value[0].day)}.</p>}
       {editing && <AccountEditor rec={editing === 'new' ? undefined : editing} close={() => setEditing(null)} />}
     </>

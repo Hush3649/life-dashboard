@@ -5,11 +5,12 @@ import { dropZone, swallowClick } from '../../core/drag';
 import { Icon } from '../../core/icons';
 import { go } from '../../core/nav';
 import { usePicture } from '../../core/pictures';
-import { setting, type HomeSpot } from '../../core/settings';
+import { currentLayout, setting, type HomeSpot } from '../../core/settings';
+import { groupName } from '../../core/registry';
 import { revision } from '../../core/store';
 import { InCard, InView, openMenu, renameNamed, toast, type MenuItem } from '../../core/ui';
 import { pictureItems } from '../../shell/Pictures';
-import { arranging, cardInfo, changeCard, choosingCards, drawCard, emptyCards, isChanged, removeCard, resetCard, saveSpots, sizeOf, sizing, spots, viewOf, type CardInfo } from './cards';
+import { arranging, cardInfo, changeCard, choosingCards, drawCard, emptyCards, isChanged, partOf, removeCard, resetCard, savePart, sizeOf, sizing, spots, viewOf, type CardInfo } from './cards';
 import { SizeBox } from './Sizes';
 import { arrange, columnsFor, GAP, heightOf, nearest, nudge, scaleOf, spotsFrom, stepsOf, widen, widths, type Box, type Way } from './layout';
 
@@ -31,6 +32,7 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
       ...(big() ? [{ label: 'Size', icon: 'gear', run: () => { sizing.value = info.id; } }] : []),
       ...(isChanged(spot) ? [{ label: 'Reset its size and view', icon: 'refresh-cw', run: () => resetCard(info.id) }] : []),
       ...(moves.length ? [{ label: 'Move', icon: 'grip', children: moves }] : []),
+      ...(setting('homeParts') ? [{ label: 'Section', icon: 'inbox', children: currentLayout().filter(g => g.id !== 'system').map(g => ({ label: groupName(g.id), off: partOf(spot) === g.id, run: () => changeCard(info.id, { part: g.id, at: undefined }) })) }] : []),
       { label: 'Arrange cards', icon: 'layout-grid', line: true, run: () => { arranging.value = true; } },
       { label: 'Add cards', icon: 'plus', run: () => { choosingCards.value = true; } },
       { label: 'Remove from Home', icon: 'minus', danger: true, line: true, run: () => removeCard(info.id) },
@@ -53,8 +55,15 @@ const Slot = ({ info, spot, api }: { info: CardInfo; spot: HomeSpot; api: Api })
 /** What is in the air: where it is held, and which card's place it would take. */
 interface Held { id: string; x: number; y: number; order: Box[]; fresh: boolean }
 
-export const Grid = () => {
-  const list = spots();
+/** Every grid on the page by its section, so that a tab dropped from the sidebar goes to the right one. */
+type Zone = NonNullable<typeof dropZone.current>;
+const zones = new Map<string, Zone>();
+const zoneFor = (card: string) => zones.get(partOf(spots().find(s => s.id === card) ?? { id: card })) ?? [...zones.values()][0];
+const shared = (): Zone | null => (zones.size ? { el: [...zones.values()][0].el, over: (c, x, y) => zoneFor(c)?.over(c, x, y), end: (c, d) => zoneFor(c)?.end(c, d) } : null);
+
+/** `part` is the section whose cards these are. Without it they all are. */
+export const Grid = ({ part = '' }: { part?: string }) => {
+  const list = spots().filter(s => !part || partOf(s) === part);
   const grid = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
   const now = useRef({ list, boxes: [] as Box[], cols: 1, /** Steps in a column, and steps across the page. */ per: 1, steps: 1, step: 0, sizing: null as { id: string; size: number; tall: number | null } | null, held: null as Held | null, auto: new Map<string, number>(), key: '', frame: 0 });
   now.current.list = list;
@@ -98,16 +107,17 @@ export const Grid = () => {
     if (s.sizing) s.boxes = widen(s.boxes, s.sizing.id, s.sizing.size, s.steps, s.per);
     for (const p of arrange(s.boxes, s.steps, GAP, s.per)) s.auto.set(p.id, p.col);
     const empty = all.filter(b => !b.h).map(b => b.id);
-    if (empty.join() !== emptyCards.peek().join()) emptyCards.value = empty;
+    const were = emptyCards.peek(), next = [...were.filter(id => !s.list.some(x => x.id === id)), ...empty];
+    if (next.length !== were.length || next.some(id => !were.includes(id))) emptyCards.value = next;
     draw();
   };
   const soon = () => { cancelAnimationFrame(now.current.frame); now.current.frame = requestAnimationFrame(measure); };
 
-  const save = (order: Box[], mine?: string) => saveSpots(spotsFrom(order, now.current.steps, now.current.list, now.current.per), mine);
+  const save = (order: Box[], mine?: string) => savePart(spotsFrom(order, now.current.steps, now.current.list, now.current.per), mine);
   /** A new width, and a height if one is given, with every other card left in its column. */
   const resize = (id: string, steps: number, tall?: number | null) => {
     const s = now.current;
-    saveSpots(spotsFrom(widen(s.boxes, id, steps, s.steps, s.per), s.steps, s.list, s.per)
+    savePart(spotsFrom(widen(s.boxes, id, steps, s.steps, s.per), s.steps, s.list, s.per)
       .map(x => (x.id !== id ? x : JSON.parse(JSON.stringify({ ...x, size: steps / s.per, ...(tall !== undefined && { tall: tall ?? undefined }) })))));
   };
   const fixed = () => { const s = now.current, at = arrange(s.boxes, s.steps, GAP, s.per); return s.boxes.map(b => ({ ...b, col: at.find(p => p.id === b.id)!.col })); };
@@ -233,7 +243,7 @@ export const Grid = () => {
     root.addEventListener('pointerdown', down);
     root.addEventListener('keydown', key);
     root.addEventListener('dragstart', noNative);
-    dropZone.current = {
+    zones.set(part, {
       el: root,
       over: (card, x, y) => { if (!cardInfo(card)) return; const r = root.getBoundingClientRect(); hold(card, x - r.left - 40, y - r.top - 20, true); },
       end: (card, drop) => {
@@ -242,7 +252,8 @@ export const Grid = () => {
         letGo(drop && !!info, card);
         if (drop && info) toast(`${info.title} is on your home page`);
       },
-    };
+    });
+    dropZone.current = shared();
     return () => {
       clearTimeout(settle);
       cancelAnimationFrame(now.current.frame);
@@ -251,7 +262,8 @@ export const Grid = () => {
       root.removeEventListener('pointerdown', down);
       root.removeEventListener('keydown', key);
       root.removeEventListener('dragstart', noNative);
-      dropZone.current = null;
+      zones.delete(part);
+      dropZone.current = shared();
     };
   }, []);
 
@@ -261,7 +273,7 @@ export const Grid = () => {
     <div class={`home-grid ${arranging.value ? 'arranging' : ''}`} ref={grid}>
       {list.map(s => { const info = cardInfo(s.id)!; return <Slot key={s.id} info={info} spot={s} api={api} />; })}
       <div class="drop-ghost" ref={ghost} key="ghost" hidden />
-      {sizing.value && <SizeBox key={`size:${sizing.value}`} id={sizing.value} cols={now.current.cols} width={api.width(sizing.value)} resize={size => api.resize(sizing.peek()!, size)} tallNow={() => now.current.boxes.find(b => b.id === sizing.peek())?.h ?? 200} />}
+      {sizing.value && list.some(s => s.id === sizing.value) && <SizeBox key={`size:${sizing.value}`} id={sizing.value} cols={now.current.cols} width={api.width(sizing.value)} resize={size => api.resize(sizing.peek()!, size)} tallNow={() => now.current.boxes.find(b => b.id === sizing.peek())?.h ?? 200} />}
     </div>
   );
 };
