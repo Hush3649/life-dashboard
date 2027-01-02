@@ -132,6 +132,15 @@ const strengthDay = (key: string, aim: Aim, n: number, f: Facts, eq: Equipment, 
   return { title: light ? `${title}, lighter week` : title, sport: 'strength', effort: light ? 'easy' : 'steady', note: light ? 'Same weights, fewer sets. Leave feeling fresh.' : '', km: null, minutes: null, exercises };
 };
 
+/** Two weekdays for strength beside a running plan: none the run already uses, and kept off the day before a long or hard run. */
+export const besideDays = (runDays: readonly number[], coming: readonly Session[], n = 2): number[] => {
+  const tired = new Set(coming.filter(s => s.sport === 'run' && tough(s)).map(s => (dowOf(s.day) + 6) % 7)), free = [0, 1, 2, 3, 4, 5, 6].filter(d => !runDays.includes(d));
+  const gap = (a: number, b: number) => Math.min((a - b + 7) % 7, (b - a + 7) % 7);
+  const sets = n === 1 || free.length < 2 ? free.map(d => [d]) : free.flatMap((a, i) => free.slice(i + 1).map(b => [a, b]));
+  const cost = (l: number[]) => l.filter(d => tired.has(d)).length * 3 + (l.length > 1 && gap(l[0], l[1]) < 2 ? 2 : 0);
+  return sets.sort((a, b) => cost(a) - cost(b))[0] ?? [];
+};
+
 /* ---------- The plan ---------- */
 export interface Ask { name: string; aim: Aim; start: Day; end: Day | null; weekdays: number[]; time: string | null; raceKm: number | null; equipment: Equipment }
 export interface Built { weeks: number; end: Day; sessions: Session[]; notes: string[]; realistic: boolean; earliest: Day | null }
@@ -316,7 +325,7 @@ export const nextLoad = (e: PlannedExercise, list: readonly Rec<Workout>[]): Loa
 export interface Tip { key: string; title: string; why: string; yes: string; changes: { id: string; data: Partial<Session> }[]; planData?: Partial<Plan> }
 export const isDone = (s: Rec<Session>, m: Map<string, unknown>) => s.data.done || m.has(s.id);
 
-export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<string, Rec<Workout>>, list: readonly Rec<Workout>[], sleeps: readonly Rec<Sleep>[], t: Day, off: Off = new Map()): Tip[] => {
+export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<string, Rec<Workout>>, list: readonly Rec<Workout>[], sleeps: readonly Rec<Sleep>[], t: Day, off: Off = new Map(), top: number | null = null): Tip[] => {
   const mine = all.filter(s => s.data.plan === plan.id).sort((a, b) => a.data.day.localeCompare(b.data.day));
   const open = (s: Rec<Session>) => !isDone(s, m) && !s.data.skipped;
   const ahead = mine.filter(s => s.data.day >= t && open(s));
@@ -368,6 +377,26 @@ export const tipsFor = (plan: Rec<Plan>, all: readonly Rec<Session>[], m: Map<st
       const move = mine.filter(s => s.data.day >= addDays(monday, -7) && open(s));
       out.push({ key: `hold:${plan.id}:${monday}`, title: 'Move the plan back a week?', why, yes: 'Move it back', planData: { reviewed: monday, end: addDays(plan.data.end, 7) }, changes: move.map(s => ({ id: s.id, data: { day: addDays(s.data.day, 7), week: s.data.week + 1 } })) });
     }
+  }
+
+  // Everything done last week and then some: a little more on this week's easy runs, which leaves the long run's build alone.
+  const ran = was.filter(s => s.data.sport === 'run' && s.data.km), planned = ran.reduce((n, s) => n + s.data.km!, 0);
+  const actual = list.filter(w => w.data.sport === 'run' && w.data.day >= addDays(monday, -7) && w.data.day < monday).reduce((n, w) => n + (w.data.km ?? 0), 0);
+  const runsNow = mine.filter(s => s.data.sport === 'run' && s.data.km && !s.data.skipped && s.data.day >= monday && s.data.day < addDays(monday, 7)), easy = runsNow.filter(s => s.data.effort === 'easy' && s.data.day >= t && open(s));
+  const week = runsNow.reduce((n, s) => n + s.data.km!, 0), more = easy.map(s => ({ s, km: r1(s.data.km! * 1.15) })).filter(x => x.km > x.s.data.km!), extra = more.reduce((n, x) => n + x.km - x.s.data.km!, 0);
+  if (!held && ran.length >= 2 && ran.every(s => isDone(s, m)) && actual >= planned * 1.1 && more.length && week + extra <= actual * 1.1 && daysBetween(t, plan.data.end) > 21) {
+    out.push({
+      key: `more:${plan.id}:${monday}`, title: 'Add a little this week?', why: `You did every run last week, and ${r1(actual)} km where ${r1(planned)} was planned. This adds ${r1(extra)} km to your easy running.`, yes: 'Add it', planData: { reviewed: monday },
+      changes: more.map(x => ({ id: x.s.id, data: { km: x.km } })),
+    });
+  }
+
+  // Easy runs that are not easy on the heart. Said once for each run.
+  const calm = mine.filter(s => s.data.sport === 'run' && (s.data.effort === 'easy' || s.data.effort === 'long') && m.get(s.id)?.data.hr && daysBetween(s.data.day, t) <= 10).at(-1), did = calm && m.get(calm.id)!.data;
+  const next = ahead.filter(s => s.data.sport === 'run' && (s.data.effort === 'easy' || s.data.effort === 'long') && daysBetween(t, s.data.day) <= 10);
+  if (did && top && did.hr! > top * 0.82 && pace(did) && next.length) {
+    const slower = `Around ${fmtP(pace(did)! * 1.08)} to ${fmtP(pace(did)! * 1.15)} per km. Your last one was quick for an easy run, so keep it slow enough to chat.`;
+    out.push({ key: `slow:${calm.id}`, title: 'Slow your easy runs down?', why: `${did.title} averaged ${did.hr} bpm, about ${Math.round((did.hr! / top) * 100)}% of your highest. Easy runs build more when they stay easy.`, yes: 'Slow them down', changes: next.map(s => ({ id: s.id, data: { note: slower } })) });
   }
 
   // One missed session this week: the next free day.

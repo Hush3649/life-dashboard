@@ -19,16 +19,17 @@ import { addExamples, exampleRecords, removeExamples } from './examples';
 import { blankSession, blankWorkout, DayForm, FoodForm, GoalForm, ImportForm, PlanForm, QUALITY, sessionFrom, SessionForm, sessionLine, SleepForm, TargetForm, WorkoutForm } from './forms';
 import { GoalsHere } from '../goals/Glance';
 import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints } from './goals';
-import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
+import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, wantsStrength, watch } from './live';
 import { offDays } from './nights';
 import { DOW, dowOf, nextLoad } from './plan';
+import { anyChanges, changedCard, CompareTab } from './against';
 import { fitnessAnswers } from './answers';
 import { RouteShape, WorkoutView } from './track';
 import { linkOn } from '../connections/data';
 import { SyncLine } from '../connections/line';
 
 const ICON = 'dumbbell';
-const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Calories'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
+const TABS = [['today', 'Today'], ['workouts', 'Workouts'], ['compare', 'Compare'], ['plan', 'Plan'], ['goals', 'Goals'], ['food', 'Calories'], ['body', 'Body'], ['sleep', 'Sleep']] as const;
 type Tab = (typeof TABS)[number][0];
 type Form =
   | { f: 'workout'; rec?: Rec<Workout>; start: Workout } | { f: 'food'; rec?: Rec<Food>; day: Day; meal: Meal } | { f: 'weight' | 'steps' | 'sleep'; day: Day }
@@ -200,6 +201,7 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
     <section id={`rec-${p.id}`} class={`card ${flash === p.id ? 'flash' : ''}`} onContextMenu={e => openMenu(e, menu, d.name)}><Photo of="road" top />
       <div class="fit-head"><h2><button type="button" class="fit-name" onClick={edit}>{d.name}</button></h2><button type="button" class="icon-btn" aria-label={`More for ${d.name}`} onClick={e => openMenu(e, menu, d.name)}><Icon of="dots" size={16} /></button></div>
       <div class="fit-row"><p class="muted">{fmtShort(d.start)} to {fmtFull(d.end)}. {past.length ? `${done.length} of ${past.length} sessions done so far.` : `${count(mine.length, 'session')}.`}</p>{d.end >= t && <DaysLeft to={d.end} from={d.start} />}</div>
+      <LastWeek mine={mine} />
       <ol class="fit-path" aria-label="Weeks">{weeks.map((w, i) => {
         const l = mine.filter(s => weekStart(s.data.day) === w && !s.data.skipped), n = l.filter(sessionDone).length;
         const state = l.length > 0 && n === l.length ? 'done' : w === here ? 'now' : w < here ? (n ? 'part' : 'miss') : '';
@@ -212,6 +214,23 @@ const PlanCard = ({ p, open, flash }: { p: Rec<Plan>; open: Open; flash: string 
     </section>
   );
 };
+/** Offers strength training beside a plan that is only running. */
+const Beside = ({ open }: { open: Open }) => {
+  const want = wantsStrength(today.value);
+  if (!want) return null;
+  const { plan, days, end } = want;
+  return (
+    <div class="stuck fit-tipbox"><Icon of="dumbbell" /><span><b>Add strength beside {plan.data.name}?</b> {days.map(d => DOW[d]).join(' and ')} would suit, clear of your runs. {workouts.all.some(w => w.data.exercises.length) ? 'It uses the exercises you already log.' : 'Import your Hevy file first and it uses the exercises and weights you already log.'}</span>
+      <span class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'plan', preset: { aim: 'strength', weekdays: days, end, name: `Strength beside ${plan.data.name}`, beside: plan.data.name } })}>Choose the days</button><button type="button" class="btn" onClick={() => plans.patch(plan.id, { aside: [...(plan.data.aside ?? []), 'strength'].slice(-50) })}>Leave it</button></span></div>
+  );
+};
+/** What was planned last week and what was done. */
+const LastWeek = ({ mine }: { mine: Rec<Session>[] }) => {
+  const monday = weekStart(today.value), was = mine.filter(s => s.data.day >= addDays(monday, -7) && s.data.day < monday && !s.data.skipped);
+  if (!was.length) return null;
+  const km = was.reduce((n, s) => n + (s.data.km ?? 0), 0), ran = was.reduce((n, s) => n + (s.data.km ? matches().get(s.id)?.data.km ?? 0 : 0), 0);
+  return <p class="muted">Last week you did {was.filter(sessionDone).length} of {was.length}{km > 0 && `, and ${fmtNum(ran, 1)} of ${fmtNum(km, 1)} km`}.</p>;
+};
 const PlanTab = ({ open, flash }: P) => {
   const t = today.value, on = activePlans(t), old = plans.all.filter(p => !on.includes(p)).sort((a, b) => b.data.end.localeCompare(a.data.end));
   const loose = sessions.all.filter(s => !s.data.plan).sort((a, b) => a.data.day.localeCompare(b.data.day));
@@ -220,6 +239,7 @@ const PlanTab = ({ open, flash }: P) => {
     <>
       <div class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'plan' })}><Icon of="plus" size={12} />New plan</button><button type="button" class="btn" onClick={() => open({ f: 'session', start: blankSession(t) })}>Plan one workout</button></div>
       <Tips />
+      <Beside open={open} />
       {!on.length && !soon.length && <Empty title="No plan running"><p>Choose an aim and the days you can train. The plan starts from your own log.</p></Empty>}
       {on.map(p => <PlanCard key={p.id} p={p} open={open} flash={flash} />)}
       {soon.length > 0 && <section class="card"><h2>One-off workouts</h2><ul class="todos">{soon.map(s => <SessionRow key={s.id} s={s} open={open} flash={flash === s.id} />)}</ul></section>}
@@ -397,6 +417,7 @@ const Page = () => {
     if (!focus) return;
     clearFocus();
     if (focus === 'tips') { setTab('plan'); return; }
+    if (focus === 'compare') { setView(null); setTab('compare'); return; }
     const r = getRec(focus), to = r && KIND_TAB[r.kind];
     if (!to) return;
     setView(null);
@@ -405,7 +426,7 @@ const Page = () => {
     setTimeout(() => document.getElementById(`rec-${focus}`)?.scrollIntoView({ block: 'center' }), 80);
     setTimeout(() => setFlash(''), 1800);
   }, [focus]);
-  const View = { today: TodayTab, workouts: WorkoutsTab, plan: PlanTab, goals: GoalsTab, food: FoodTab, body: BodyTab, sleep: SleepTab }[tab];
+  const View = { today: TodayTab, workouts: WorkoutsTab, compare: CompareTab, plan: PlanTab, goals: GoalsTab, food: FoodTab, body: BodyTab, sleep: SleepTab }[tab];
   revision.value;
   const seen = view ? workouts.get(view) : undefined;
   return (
@@ -421,7 +442,7 @@ const Page = () => {
       <nav class="fit-tabs" aria-label="Fitness sections"><Segmented label="Show" value={tab} options={TABS.map(([value, label]) => ({ value, label }))} set={id => { setView(null); setTab(id); }} /></nav>
       {isEmpty() && <div class="notice"><p>Nothing here yet. Log something, import your Hevy history, or look around with made-up data first.</p><button type="button" class="link" onClick={addExamples}>Show me examples</button></div>}
       {exampleRecords().length > 0 && <p class="notice">Some of this is made-up example data. <button type="button" class="link" onClick={() => { removeExamples(); toast('Examples removed'); }}>Remove the examples</button></p>}
-      {seen ? <WorkoutView key={seen.id} w={seen} back={() => setView(null)} edit={() => setForm({ f: 'workout', rec: seen, start: seen.data })} /> : <View key={tab} open={open} flash={flash} setTab={setTab} />}
+      {seen ? <WorkoutView key={seen.id} w={seen} back={() => setView(null)} see={setView} edit={() => setForm({ f: 'workout', rec: seen, start: seen.data })} /> : <View key={tab} open={open} flash={flash} setTab={setTab} />}
       <Forms form={form} close={() => setForm(null)} made={() => setTab('plan')} />
     </div>
   );
@@ -474,8 +495,8 @@ const dates = (from: Day, to: Day): DateItem[] => {
 };
 
 export default definePage({
-  id: 'fitness', title: 'Fitness', icon: ICON, group: 'body', position: 1, keywords: 'map route forecast burnt workouts gym running steps calories food weight sleep training plan hevy garmin health', component: Page, widget: Widget,
-  answers: fitnessAnswers,
+  id: 'fitness', title: 'Fitness', icon: ICON, group: 'body', position: 1, keywords: 'compare better worse progress map route forecast burnt workouts gym running steps calories food weight sleep training plan hevy garmin health', component: Page, widget: Widget,
+  answers: fitnessAnswers, homeCards: () => (anyChanges() ? [changedCard] : []),
   kinds: {
     'fit-workout': { label: 'Workout', title: (d: Workout) => d.title, text: (d: Workout) => `${SPORTS[d.sport] ?? ''} ${d.notes ?? ''} ${(d.exercises ?? []).map(e => e.name).join(' ')}` },
     'fit-plan': { label: 'Training plan', title: (d: Plan) => d.name },

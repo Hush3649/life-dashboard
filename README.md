@@ -24,6 +24,7 @@ node tests/browser/money-goals.mjs              # Money goals in Finance, tabs o
 node tests/browser/island.mjs                   # the island, areas on other pages, To do by area
 node tests/browser/paths.mjs                    # milestones inside milestones, moving tasks, stickies and pins
 node tests/browser/fitness.mjs                  # fitness and sleep
+node tests/browser/compare.mjs                  # comparing runs, lifts and months, strength beside a running plan
 node tests/browser/research.mjs                 # research space
 node tests/browser/finance.mjs                  # finance and subscriptions
 node tests/browser/house.mjs                    # smart home, against a pretend Smart Life
@@ -57,6 +58,16 @@ TP-Link plugs (Kasa and Tapo) come through TP-Link's own cloud, the way its phon
 ## Energy
 
 `src/pages/energy` shows what the smart meter measured beside what was paid to the supplier. `bright.ts` in the links function reads Bright (Hildebrand's free app for any UK supplier), which [documents this for individuals](https://docs.glowmarkt.com/GlowmarktAPIDataRetrievalDocumentationIndividualUserForBright.pdf). There is no key, so the Bright email and password are kept in `private.links`. Readings are late and can have gaps: `slots` says how many of a day's 48 half-hours have arrived, and only whole days count towards averages.
+
+## Fitness comparisons and plans
+
+`src/pages/fitness/compare.ts` has the sums, with no storage in it, and `against.tsx` shows them.
+
+- **A run against others:** earlier runs within a fifth of its distance, at most five. Reasons are only offered from what is logged (sleep, training before it, weight, effort, rest, weather, treadmill or outdoors) and are worded as clues. Climb is shown and never given as a reason, because the watch takes it from GPS. To add a reason, push a `Clue` in `against()`.
+- **A month against another:** four whole weeks against the four before, 12 weeks back or 52 weeks back. To add a measure, add an entry in `measures()`; it must return null when there is too little to go on.
+- **Running fitness** is heartbeats a kilometre. It stands in for VO2 max, which Garmin does not share on this route.
+- **Past weather** (`air.ts`) asks Open-Meteo about the town chosen for the forecast and the day. It never sends the route.
+- **Strength beside a running plan** is a second plan, so changing either one leaves the other alone. What a week suggests is in `tipsFor` in `plan.ts`, and nothing changes until it is accepted.
 
 ## Weather and morning briefing
 
