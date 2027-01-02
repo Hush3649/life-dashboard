@@ -6,6 +6,7 @@
 import type { ComponentType } from 'preact';
 import type { Day } from './dates';
 import type { Rec } from './store';
+import type { Ask, Reply } from './ask';
 import { signal } from '@preact/signals';
 import { named } from './names';
 
@@ -107,6 +108,8 @@ export interface PageDef {
   badge?: () => number;
   /** "Add ..." choices in search, given what was typed. */
   quickAdd?: { label: string; run: (text: string) => void }[];
+  /** Answers to a question typed into search, such as "how much did I spend on food last month". None when it is not about this page. */
+  answers?: (q: Ask) => Reply[];
   /** Lets the calendar add something on a day. */
   addOnDay?: { label: string; run: (title: string, day: Day) => void };
 }

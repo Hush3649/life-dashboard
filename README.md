@@ -139,6 +139,14 @@ Give a page with more than one part to it `<Parts page="finance:overview" list={
 
 Payments nobody has given a category (`unsorted()` in `finance/sums.ts`) are asked about once for each shop on the Spending tab. Moves between a person's own pots are behind a button in the list of payments, never in what was spent.
 
+## Trackers, questions in search, and long lists
+
+**Trackers** (`src/pages/trackers`) keeps whatever a person wants to write down: a number, a yes or no, a score, money or words. A `tracker` says what it is and a `tracker-entry` is one answer on one day. With `adds` on, a day's entries are added up; otherwise the latest counts. A day with nothing written down is a gap, never a zero. Each tracker can have a card on Home and a daily question, and can be saved as a spreadsheet.
+
+**Questions in search.** `src/core/ask.ts` reads which days a question names and which words are left. A page answers for its own records with `answers` in its `definePage`, returning nothing when the question is not for it; `src/shell/Search.tsx` adds dates from every page ("when is the MOT", "what is due this week"). Each answer says what it was worked out from. Typing a tracker's name and a value ("mood 4") writes it down.
+
+**Long lists** are one surface with lines between the rows (`rows` in settings: Compact or Roomy). The **Inbox** shows what has not been read first. What was unread on arrival stays where it is until the page is opened again. In **Keeping up**, a bar's colour means how it is going, not which page it came from.
+
 ## Add a page
 
 Make `src/pages/<id>/index.tsx` that default-exports `definePage({...})`. Nothing else needs editing, so pages can be built side by side. `src/core/registry.ts` documents every option and `src/pages/todo` is a full example.

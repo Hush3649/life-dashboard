@@ -36,6 +36,7 @@ export const startTheme = () => effect(() => {
   root.dataset.theme = d ? 'dark' : 'light';
   root.dataset.night = setting('night');
   root.dataset.font = setting('font');
+  root.dataset.rows = setting('rows');
   root.dataset.contrast = setting('highContrast') ? 'high' : 'normal';
   root.dataset.motion = motionReduced() ? 'reduced' : 'full';
   root.style.setProperty('--radius', `${setting('corners')}px`);

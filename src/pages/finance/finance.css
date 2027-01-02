@@ -76,3 +76,5 @@ svg .bar-in { fill: var(--green); } svg .bar-out { fill: color-mix(in srgb, var(
 .sort-rows { display: grid; margin: 0; padding: 0; list-style: none; } .sort-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 190px; align-items: center; gap: 14px; padding: 7px 0; } .sort-row + .sort-row { border-top: 1px solid var(--raised); } .sort-row small { display: block; color: var(--muted); } .sort-row > b { font-variant-numeric: tabular-nums; } .sort-row select { width: 100%; }
 .pots-chip { justify-self: start; }
 @media (max-width: 720px) { .sort-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .sort-row select { grid-column: 1 / -1; } }
+
+@media (max-width: 720px) { :has(> .pay-first) { flex-wrap: wrap; grid-template-columns: minmax(0, 1fr); } .pay-first { flex: 1 1 100%; } }

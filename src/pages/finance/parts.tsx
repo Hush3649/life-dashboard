@@ -13,6 +13,8 @@ import { money, moneyInput, parseMoney, type Pence } from './money';
 export type TabId = 'overview' | 'expenses' | 'savings' | 'plan' | 'earnings';
 export const tab = signal<TabId>('overview');
 /** Dialogs that more than one tab can open. */
+/** A shop to show every payment for, set from outside the Spending tab. */
+export const finding = signal('');
 export const importing = signal(false);
 
 /** Typing money. `set` gets null while it is empty or cannot be read. */

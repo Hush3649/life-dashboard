@@ -50,5 +50,23 @@
   .add-bar { flex-wrap: wrap; } .add-bar input:first-child { flex: 1 1 60%; } .add-bar input[type=date] { order: 3; flex: 1 1 40%; } .add-bar select { order: 3; flex: 1 1 40%; }
   .grid-month { gap: 2px; } .grid-month .cell { min-height: 54px; padding: 3px; align-items: center; } .grid-month .pip { width: 7px; height: 7px; padding: 0; border-radius: 4px; background: var(--tint, var(--muted)); font-size: 0; } .grid-month .pip.more { display: none; } .grid-month .cell { flex-flow: row wrap; align-content: flex-start; justify-content: center; } .grid-month .cell b { width: 100%; justify-content: center; }
   .grid-week { grid-template-columns: minmax(0, 1fr); } .grid-week .cell { min-height: 48px; } .grid-week .cell b { justify-content: flex-start; gap: 8px; }
-  .mail { flex-wrap: wrap; } .mail-actions { width: 100%; justify-content: flex-end; margin-top: -8px; } .slide { width: 100%; }
+  .mail-actions > :not(:first-child, .mail-more) { display: none; } .mail-actions > .mail-more { display: grid; } .slide { width: 100%; }
 }
+
+/* ---------- Long lists: one surface with lines between the rows. Settings, Lists, Roomy gives each row its own card. ---------- */
+:root[data-rows='compact'] :is(.todos, .mark-rows):not(:empty) { gap: 0; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shine); }
+:root[data-rows='compact'] :is(.todos > .todo, .mark-rows > .mark-row) { align-items: center; padding: 0 4px 0 14px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root[data-rows='compact'] :is(.todos > .todo + .todo, .mark-rows > .mark-row + .mark-row) { border-top: 1px solid var(--line); }
+:root[data-rows='compact'] :is(.todos > .todo, .mark-rows > .mark-row).dragging { background: var(--panel); border-radius: var(--radius); }
+:root[data-rows='compact'] .todos > .todo > .tick { margin-top: 0; }
+:root[data-rows='compact'] :is(.todos > .todo > .todo-main, .mark-rows .mark-main) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 7px 0; }
+:root[data-rows='compact'] .todos > .todo > .todo-main > .todo-text { flex: 0 1 auto; width: auto; text-align: left; }
+:root[data-rows='compact'] :is(.todos > .todo > .todo-main, .mark-rows .mark-main) > .meta { margin: 0; } :root[data-rows='compact'] .todos > .todo > .todo-main > :not(.todo-text, .meta) { flex-basis: 100%; } :root[data-rows='compact'] .todos > .todo > .todo-main > .btn { flex-basis: auto; }
+:root[data-rows='compact'] .todos > .todo > .icon-btn, :root[data-rows='compact'] .mark-row > .icon-btn { height: 40px; }
+:root[data-rows='compact'] .lines > .line { min-height: 40px; } :root[data-rows='compact'] .lines > .line > button { padding: 6px 0; }
+.mail-more { display: none; } :root[data-rows='compact'] .mail { gap: 12px; padding: 0 4px 0 12px; } :root[data-rows='compact'] .mail > .tile { width: 28px; height: 28px; } :root[data-rows='compact'] .mail-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 8px 0; text-align: left; }
+@media (max-width: 720px) { :root[data-rows='compact'] .mark-rows > .mark-row { flex-wrap: nowrap; } :root[data-rows='compact'] .mark-rows .mark-main { flex: 1; } :root[data-rows='compact'] .mark-rows .icon-btn { margin: 0; } :root[data-rows='compact'] .mark-later { display: none; } }
+.mail-group { display: grid; gap: 8px; } .mail-group h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.0625rem; } .mail-group h2 span { font-weight: 400; color: var(--muted); } .mail-group h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+.hits .said { align-items: flex-start; flex-wrap: wrap; gap: 0 12px; padding: 8px 10px; } .hits .said > .icon { margin-top: 3px; color: var(--accent-ink); } .hits .said span { flex: 1 1 calc(100% - 40px); font-weight: 600; font-variant-numeric: tabular-nums; } .hits .said small { margin-left: 30px; } .hits .said + li:not(.said) { margin-top: 8px; }
+.hit-try { display: flex; flex-wrap: wrap; gap: 6px; }

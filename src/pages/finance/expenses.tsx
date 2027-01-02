@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { fmtFull, fmtLong, today } from '../../core/dates';
 import { attempt, Empty, Field, openMenu, Segmented, toast, toastDeleted, Toggle, Dialog, renameItem } from '../../core/ui';
 import { saveFile, toCsv } from '../../core/download';
@@ -9,7 +9,7 @@ import { accounts, addCategory, addTx, allCategories, between, cat, categories, 
 import { byCategory, unsorted, type Unsorted } from './sums';
 import { money, pounds, type Pence } from './money';
 import { periodAt } from './pay';
-import { Amount, Card, CategorySelect, RowTools, FormDialog, importing, MoneyField } from './parts';
+import { finding, Amount, Card, CategorySelect, RowTools, FormDialog, importing, MoneyField } from './parts';
 
 export const TxEditor = ({ rec, close }: { rec?: Rec<Tx>; close: () => void }) => {
   const entry = rec && entries.value.find(e => e.id === rec.id);
@@ -112,6 +112,7 @@ export const Expenses = ({ open }: { open: (r?: Rec<Tx>) => void }) => {
   const [back, setBack] = useState(() => { const now = periodAt(t, mode, plan); return between(now.from, now.to).length ? 0 : 1; });
   const [pick, setPick] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  useEffect(() => { if (finding.value) { setQ(finding.value); setPick(null); finding.value = ''; } }, [finding.value]);
   const [show, setShow] = useState(60), [pots, setPots] = useState(false), [every, setEvery] = useState(false);
   const [catEdit, setCatEdit] = useState<Cat | 'new' | null>(null), [allCats, setAllCats] = useState(false);
   const p = periodAt(t, mode, plan, back);

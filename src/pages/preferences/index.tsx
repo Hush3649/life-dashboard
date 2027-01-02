@@ -124,6 +124,7 @@ const Page = () => {
         <div class="set"><span>Font</span><Segmented label="Font" value={setting('font')} set={v => setSetting('font', v)} options={[{ value: 'clean', label: 'Clean' }, { value: 'mono', label: 'Mono' }]} /></div>
         <label class="set"><span>Text size</span><span class="slide"><input type="range" min={85} max={140} step={5} value={setting('textSize')} onChange={e => setSetting('textSize', +e.currentTarget.value)} /><output>{setting('textSize')}%</output></span></label>
         <label class="set"><span>Corner roundness</span><span class="slide"><input type="range" min={0} max={20} step={2} value={setting('corners')} onChange={e => setSetting('corners', +e.currentTarget.value)} /><output>{setting('corners')}</output></span></label>
+        <div class="set"><span>Lists</span><Segmented label="Lists" value={setting('rows')} set={v => setSetting('rows', v)} options={[{ value: 'compact', label: 'Compact' }, { value: 'roomy', label: 'Roomy' }]} /></div>
         <Toggle label="Reduce motion" on={setting('reduceMotion')} set={v => setSetting('reduceMotion', v)} />
         <Toggle label="High contrast" on={setting('highContrast')} set={v => setSetting('highContrast', v)} />
         <button type="button" class="link" onClick={() => { for (const k of ['mode', 'night', 'banner', 'accent', 'font', 'textSize', 'corners', 'reduceMotion', 'highContrast'] as const) setSetting(k, DEFAULTS[k]); }}>Put the appearance back to default</button>
