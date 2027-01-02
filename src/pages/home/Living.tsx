@@ -83,7 +83,7 @@ export const Living = ({ street, night, list, site }: { street: boolean; night: 
   const beside = (p: Person): Record<string, string> => {
     const r = ref.current!.getBoundingClientRect(), v = ref.current!.closest('.banner')!.getBoundingClientRect(), z = r.height / HEIGHT, wide = Math.min(260, innerWidth * 0.62);
     const from = Math.max(0, v.left - r.left) + 10, to = Math.min(r.width, v.right - r.left) - wide - 10, x = p.x * z, over = (p.y - 20) * z, fit = (n: number) => `${Math.max(from, Math.min(to, n))}px`;
-    return over > 120 ? { width: `${wide}px`, left: fit(x - wide / 2), bottom: `${r.height - over}px` } : { width: `${wide}px`, left: fit(x + 16 * z <= to ? x + 16 * z : x - wide - 16 * z), top: `${Math.max(6, Math.min(p.y * z - 90, r.height - 130))}px` };
+    return over > 146 ? { width: `${wide}px`, left: fit(x - wide / 2), bottom: `${r.height - over}px` } : { width: `${wide}px`, left: fit(x + 16 * z <= to ? x + 16 * z : x - wide - 16 * z), top: `${Math.max(6, Math.min(p.y * z - 90, r.height - 130))}px` };
   };
   const talk = (p: Person | undefined) => { if (!p) return setSaid(null); greet(p, Math.round(7000 / TICK)); setSaid({ ...wordsOf(p.who), style: beside(p) }); if (calm) paint.current(); };
   return <>
