@@ -78,6 +78,7 @@ const Row = ({ r, edit, flash, pickTag, tagMenu }: { r: Rec<Bookmark>; edit: () 
   const menu = (): MenuItem[] => [
     { label: 'Edit', run: edit },
     { label: 'Copy address', run: () => void attempt(async () => { await navigator.clipboard.writeText(d.url); toast('Copied'); }) },
+    { label: d.favourite ? 'Not a favourite' : 'Favourite', run: () => bookmarks.patch(r.id, { favourite: !d.favourite }) },
     { label: d.later ? 'Mark as read' : 'Read later', run: () => setLater(r, !d.later) },
     { label: 'Move', children: [{ id: null as string | null, name: 'No folder' }, ...sortedFolders().map(f => ({ id: f.id as string | null, name: f.data.name }))].filter(f => f.name !== (folder || 'No folder')).map(f => ({ label: f.id ? `To ${f.name}` : 'Out of its folder', run: () => bookmarks.patch(r.id, { folder: f.id }) })) },
     { label: 'Delete', danger: true, run: () => removeOne(r) },
@@ -90,7 +91,7 @@ const Row = ({ r, edit, flash, pickTag, tagMenu }: { r: Rec<Bookmark>; edit: () 
         <p class="meta"><span>{host}</span>{folder && <span>{folder}</span>}{d.check?.state === 'dead' && <span class="late">Dead link: {d.check.why.toLowerCase()}</span>}{d.check?.state === 'unsure' && <span>Could not check: {d.check.why.toLowerCase()}</span>}{d.notes && <span class="clip">{d.notes}</span>}</p>
         {d.tags.length > 0 && <p class="tag-line">{d.tags.map(t => <button type="button" key={t} onClick={() => pickTag(t)} onContextMenu={e => openMenu(e, tagMenu(t), `#${t}`)}>#{t}</button>)}</p>}
       </div>
-      <button type="button" class="icon-btn star" aria-label={`Read later: ${d.title}`} title={d.later ? 'Mark as read' : 'Read later'} aria-pressed={d.later} onClick={() => setLater(r, !d.later)}><Icon of={BOOK} size={16} /></button>
+      <button type="button" class="icon-btn star mark-later" aria-label={`Read later: ${d.title}`} title={d.later ? 'Mark as read' : 'Read later'} aria-pressed={d.later} onClick={() => setLater(r, !d.later)}><Icon of={BOOK} size={16} /></button>
       <button type="button" class="icon-btn star" aria-label={`Favourite: ${d.title}`} title="Favourite" aria-pressed={d.favourite} onClick={() => bookmarks.patch(r.id, { favourite: !d.favourite })}><Icon of={d.favourite ? 'starred' : 'star'} size={16} /></button>
       <button type="button" class="icon-btn" aria-label={`More for ${d.title}`} onClick={e => openMenu(e, menu(), d.title)}><Icon of="dots" size={16} /></button>
     </li>

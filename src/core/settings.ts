@@ -76,6 +76,8 @@ export interface Settings {
   pageList: string[];
   /** The sections of each page, by page and tab: see core/Parts.tsx. */
   pageParts: Record<string, PageParts>;
+  /** How much room each row of a long list takes. */
+  rows: 'compact' | 'roomy';
   /** Offers on empty pages that were turned down. See src/offers. */
   offersOff: string[];
   /** Quick links show their names beside their logos. */
@@ -108,7 +110,7 @@ export const DEFAULTS: Settings = {
   sidebar: 'full', sidebarSize: 'medium', sidebarWidth: 272, sections: [], sectionsOff: [], sectionsArchived: [], pagesArchived: [], name: '', calendarHidden: [], countdownView: 'grid', calendarTypesOff: [],
   night: 'rain', banner: 'map', bannerPicture: '', creatureName: '', creatureCoat: 'patches', creatureFed: 0, creatureRoom: false, googleSend: [], googleNewEvents: false, mapStreets: false,
   weatherPlace: { name: 'Edinburgh', region: 'Scotland, United Kingdom', lat: 55.95206, lon: -3.19648, zone: 'Europe/London' },
-  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, linkNames: true, offersOff: [],
+  homeCards: [], homeOff: [], homeCheckins: true, homeParts: true, homeOnce: true, homeScale: 'medium', homeEvents: true, homeEventsSeen: { day: '', ids: [] }, pageScale: {}, pageList: [], pageParts: {}, rows: 'compact', linkNames: true, offersOff: [],
 };
 const KIND = 'setting';
 /** Reading this inside a component keeps it up to date. */

@@ -6,7 +6,6 @@ import { patchMany, type Rec } from '../../core/store';
 import { reorder } from '../../core/order';
 import { addDays, addMonths, fmtFull, fmtLong, fmtMonth, fmtShort, fmtWeekday, fromDay, monthStart, today, weekStart, type Day } from '../../core/dates';
 import { clearFocus, go, route } from '../../core/nav';
-import { tintOf } from '../../core/looks';
 import { CardName, Dialog, Empty, Field, openMenu, PageHead, Segmented, Tile, toast, toastDeleted, useSortable, type MenuItem, useCardView } from '../../core/ui';
 import { sleeps, steps, workouts } from '../fitness/data';
 import { placeName, placeOf } from '../goals/data';
@@ -152,7 +151,7 @@ const Keeping = () => {
     <>
       <section class="card hab-card"><p class="keep-say">{summary(list)}</p><p class="muted">Each figure covers the last four weeks. The bars go back eight.</p></section>
       <ul class="keep-grid">{list.map(x => (
-        <li class="card keep-item" key={x.id} style={{ '--tint': tintOf(x.page) }} onContextMenu={e => openMenu(e, menu(x), x.name)}>
+        <li class="card keep-item" key={x.id} style={{ '--keep': x.now === null ? undefined : `var(--${toneOf(x.now)})` }} onContextMenu={e => openMenu(e, menu(x), x.name)}>
           <header class="hab-head"><Tile icon={iconOf(x)} page={x.page} /><div class="hab-grow"><h2>{x.name}</h2><small>{x.aim}</small></div><button type="button" class="icon-btn" aria-label={`More for ${x.name}`} onClick={e => openMenu(e, menu(x), x.name)}><Icon of="dots" size={16} /></button></header>
           <p class="figure">{x.now === null ? '–' : pct(x.now)}<small>{x.now === null ? 'Nothing in the last four weeks' : <><b class={`keep-word ${toneOf(x.now)}`}>{wordFor(x.now)}</b>{changeText(x) && ` · ${changeText(x)}`}</>}</small></p>
           <Bars x={x} />
@@ -206,7 +205,7 @@ const KeepingCard = () => {
   return (
     <section class="card hab-card">
       <header class="hab-head"><h2><CardName>Keeping up</CardName></h2><button type="button" class="link" aria-label="Open keeping up" onClick={() => go('habits', 'keeping')}>Open</button></header>
-      <ul class="keep-lines">{list.map(x => <li key={x.id} style={{ '--tint': tintOf(x.page) }}><span>{x.name}</span><small>{wordFor(x.now!)}</small><b>{pct(x.now!)}</b><span class="progress"><i style={{ width: pct(x.now!) }} /></span></li>)}</ul>
+      <ul class="keep-lines">{list.map(x => <li key={x.id} style={{ '--tint': `var(--${toneOf(x.now!)})` }}><span>{x.name}</span><small>{wordFor(x.now!)}</small><b>{pct(x.now!)}</b><span class="progress"><i style={{ width: pct(x.now!) }} /></span></li>)}</ul>
     </section>
   );
 };

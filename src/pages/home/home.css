@@ -37,6 +37,8 @@
 /* Cards and daily questions shrink as a whole, writing and pictures included. A box opened from inside a card stays full size. */
 @media (min-width: 721px) {
   .slot-corner { display: block; } .home-scaled { display: grid; gap: 14px; } .home-scaled :is(.slot > .card, .checkin) { zoom: var(--card-scale); } .home-scaled .card dialog { zoom: calc(1 / var(--card-scale)); }
+  /* Small print stays readable however small a card is. */
+  .home-scaled .slot > .card :is(small, .brief-block h3, .link, .days-left.small, .muted.small, .rn-when), .home-scaled .slot > .wx a, .home-scaled .checkin :is(small, .link) { font-size: max(.8125rem, calc(.78125rem / var(--card-scale))); }
   .home-scaled .checkins { gap: 14px; } .hello h1 { font-size: 2.25rem; } .hello p { font-size: 1rem; }
 }
 @media (max-width: 720px) { .wide-set { display: none; } .slot-tools .icon-btn { width: 42px; height: 42px; } .slot-tools .wide-only { display: none; } .hello .actions { width: 100%; } .photo-grid { grid-template-columns: 1fr 1fr; } }

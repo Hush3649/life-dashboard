@@ -343,6 +343,7 @@ const BodyTab = ({ open }: P) => {
 
 const SleepTab = ({ open, flash }: P) => {
   const t = today.value;
+  const [more, setMore] = useState(false);
   const bars = Array.from({ length: 30 }, (_, i) => addDays(t, i - 29)).map(d => ({ day: d, value: (onDay(sleeps.all, d)?.data.minutes ?? 0) / 60 }));
   const list = [...sleeps.all].sort((a, b) => b.data.day.localeCompare(a.data.day));
   const avg = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
@@ -354,10 +355,10 @@ const SleepTab = ({ open, flash }: P) => {
       <Parts page="fitness:sleep" list={[
       list.length > 0 && { id: 'sums', title: 'The last week', el: <section class="card fit-sums"><Photo of="stars" /><p><b>{hours === null ? '–' : fmtMins(hours)}</b><small>average, last 7 days</small></p><p><b>{quality === null ? '–' : QUALITY[Math.round(quality)]}</b><small>usual quality</small></p><p><b>{week.filter(s => (s.data.minutes ?? 0) >= target('sleep') * 60).length}</b><small>nights on target</small></p></section> },
       bars.some(b => b.value) && { id: 'chart', title: 'Last 30 nights', el: <section class="card"><h2>Sleep, last 30 nights</h2><BarChart name="Sleep" bars={bars} goal={{ value: target('sleep'), label: `Target ${target('sleep')}h` }} show={h => fmtMins(h * 60)} axis={h => `${fmtNum(h, 1)}h`} tip={p => { const q = onDay(sleeps.all, p.day)?.data.quality; return q ? QUALITY[q] : p.value ? '' : 'Not logged'; }} /></section> },
-      list.length > 0 && { id: 'nights', title: 'Nights', el: <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, 60).map(s => (
+      list.length > 0 && { id: 'nights', title: 'Nights', el: <section class="card"><h2>Nights</h2><ul class="lines">{list.slice(0, more ? 200 : 14).map(s => (
         <li class={`line ${flash === s.id ? 'flash' : ''}`} id={`rec-${s.id}`} key={s.id} onContextMenu={e => openMenu(e, [{ label: 'Edit', run: () => open({ f: 'sleep', day: s.data.day }) }, { label: 'Delete', danger: true, run: () => { sleeps.remove(s.id); toastDeleted('Sleep', s.id); } }], fmtFull(s.data.day))}><button type="button" onClick={() => open({ f: 'sleep', day: s.data.day })}><span>{fmtWeekday(s.data.day)} {fmtShort(s.data.day)}{s.data.notes && <small class="fit-block">{s.data.notes}</small>}</span>
           <span class="fit-night">{s.data.minutes ? fmtMins(s.data.minutes) : ''}{s.data.quality && <span class="fit-pips" role="img" aria-label={QUALITY[s.data.quality]}>{[1, 2, 3, 4, 5].map(q => <i key={q} class={q <= s.data.quality! ? 'on' : ''} />)}</span>}</span></button></li>
-      ))}</ul></section> },
+      ))}</ul>{list.length > 14 && <button type="button" class="link" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${Math.min(200, list.length)}`}</button>}</section> },
       ]} />
     </>
   );
