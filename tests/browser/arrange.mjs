@@ -78,7 +78,7 @@ try {
   await page.evaluate(() => window.set('homeOnce', false)); await wait(200);
   assert(await has('[data-card=today]', 'Ring the dentist'));
   await page.evaluate(() => window.set('homeOnce', true));
-  await click('Money', '.pg-head'); await page.waitForFunction(() => !document.querySelector('[data-part=money] .home-grid'), { timeout: 3000 }); await click('Money', '.pg-head'); await wait(300);
+  await page.$eval('[data-part=money] .pg-fold', b => b.click()); await page.waitForFunction(() => !document.querySelector('[data-part=money] .home-grid'), { timeout: 3000 }); await page.$eval('[data-part=money] .pg-fold', b => b.click()); await wait(300);
   await click('Arrange'); await click('Move Money up'); await click('Done'); await wait(200);
   assert(home.indexOf('money') > (await parts()).indexOf('money'));
   await page.click('[data-card="page:finance"] h2', { button: 'right' }); await wait(150);
