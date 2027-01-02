@@ -11,10 +11,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'release' { [T.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
       'menu' { [T.Hand]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [T.Hand]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero) }
       'keys' { [Windows.Forms.SendKeys]::SendWait($w[1]) }
-      'bare' {
-        # The spare machine's own message about its paging file comes up over everything, so it is closed.
+      'bare' { $shell.MinimizeAll() }
+      'tidy' { # the spare machine's own message about its paging file comes up over everything
         $h = [T.Hand]::FindWindow('#32770', 'System Properties'); if ($h -ne [IntPtr]::Zero) { $null = [T.Hand]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300 }
-        $shell.MinimizeAll()
       }
       'photo' {
         $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height
