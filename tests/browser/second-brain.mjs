@@ -96,7 +96,7 @@ try {
   await page.type('dialog textarea', 'Ring the vet about Tuesday');
   await page.evaluate(() => [...document.querySelectorAll('dialog .toggle')].find(t => t.textContent.startsWith('Stick on')).click());
   await click('Add sticky'); await gone();
-  const box = () => page.$eval('.post-it', e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const box = () => page.$eval('.post-it', e => { const o = e.offsetParent.getBoundingClientRect(); return { x: o.x + e.offsetLeft, y: o.y + e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; }); // As if it hung straight.
   const drag = async (x, y, dx, dy) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up(); await wait(120); };
   let b = await box();
   await drag(b.x + 50, b.y + 14, -500, 200);
