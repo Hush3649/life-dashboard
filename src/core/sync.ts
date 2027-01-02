@@ -218,7 +218,7 @@ export const approvePlayer = async (digits: string) => {
   if (!check(await api().rpc('player_approve', { digits }))) throw new Error('That code is not right, or it has run out. Use the one on the laptop now.');
 };
 export const removePlayer = async () => { check(await api().rpc('player_remove')); };
-/** The orb on the Windows desktop. It has a key of its own and is not signed in. See supabase/migrations/20270102080000_orb.sql. */
+/** The orb on the Windows desktop. It has a key of its own and is not signed in. See supabase/migrations/20270102081000_orb.sql. */
 export const orbInvite = async () => check(await api().rpc('orb_invite')) as string | null;
 export const orbTake = async () => check(await api().rpc('orb_take')) as unknown;
 export const orbFiled = async (ids: string[]) => { check(await api().rpc('orb_filed', { ids })); };
