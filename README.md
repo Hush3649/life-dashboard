@@ -113,6 +113,7 @@ Dark glass over a blurred night photo. Only the map, the rooms and the cat are p
 - Icons: `<Icon of="wallet" />`, names in `src/core/icons.tsx` (Lucide). `<Tile icon="wallet" tint="var(--green)" />` puts one on a soft square.
 - Colours: `--blue --green --teal --yellow --orange --red --pink --purple --grey`, `--good --warn --bad`, `--accent` for the one main action. Surfaces: `--glass` for cards, `--raised` for fields and tracks, `--panel` for anything that must not be see-through, `--line` for hairlines.
 - Shapes: `--radius` for controls, `--radius-card` for cards, `--radius-small` for small marks. Progress is `<span class="progress"><i style="width:40%" /></span>`, tinted with `--tint`. Big numbers are `.figure`, small labels above them `.eyebrow`.
+- The app's icon is a red heart: `public/heart.svg` for browser tabs, `heart-192.png` and `heart-512.png` for installed apps. Give a changed icon a new file name, or installed copies may keep the old one.
 - No square meters, hard borders, dashed boxes or coloured stripes down one side.
 
 ## Home and menus
