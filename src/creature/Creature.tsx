@@ -257,18 +257,18 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
   const swung = useRef(false);
   /** Picked up with a mouse or pen. Out of the window, the helper on the desktop takes him over, if there is one. */
   const grab = (e: PointerEvent) => {
-    const body = e.currentTarget as HTMLElement, from = { x: e.clientX, y: e.clientY };
+    const body = box.current!, from = { x: e.clientX, y: e.clientY };
     let up = false, out = false;
     swung.current = false;
     const inside = (m: PointerEvent) => m.clientX >= 0 && m.clientY >= 0 && m.clientX < innerWidth && m.clientY < innerHeight;
     const move = (m: PointerEvent) => {
       if (!up && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 7) return;
-      if (!up) { up = swung.current = true; turn.current++; clearTimeout(timer.current); setSays(null); setProp(null); setHop(null); if (room) setSetting('creatureRoom', false); document.body.classList.add('is-dragging'); }
+      if (!up) { up = swung.current = true; turn.current++; clearTimeout(timer.current); setSays(null); setProp(null); setHop(null); if (room) setSetting('creatureRoom', false); document.body.classList.add('is-dragging'); body.setPointerCapture(e.pointerId); getSelection()?.removeAllRanges(); }
       if (!inside(m) && !out) { out = true; void carry(); } else if (inside(m) && out) { out = false; void comeBack(); }
       if (!out || desk.peek() !== 'out') inHand.value = { x: Math.max(0, Math.min(innerWidth, m.clientX)), y: Math.max(0, Math.min(innerHeight, m.clientY)) }; else inHand.value = null;
     };
     const end = (m: PointerEvent) => {
-      for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]] as const) body.removeEventListener(t, f);
+      for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]] as const) document.removeEventListener(t, f);
       document.body.classList.remove('is-dragging');
       inHand.value = null;
       if (!up) return;
@@ -276,9 +276,22 @@ export const Creature = ({ places, ground }: { places: Place[]; ground?: Ground 
       drop(Math.max(0, Math.min(innerWidth, m.clientX)), Math.max(0, Math.min(innerHeight, m.clientY)));
       if (out && desk.peek() === 'none') talk('I could live out there. See Settings, under Your cat.', 9000);
     };
-    body.setPointerCapture(e.pointerId);
-    for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]] as const) body.addEventListener(t, f);
+    for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]] as const) document.addEventListener(t, f);
   };
+  // In front of a button he lets clicks through to it, but a drag that starts on him is still for him.
+  useEffect(() => {
+    if (!inWay || away) return;
+    const down = (e: PointerEvent) => {
+      const r = box.current?.getBoundingClientRect(), on = e.target as HTMLElement;
+      if (!r || e.pointerType === 'touch' || e.button !== 0 || on.closest('input, textarea, select, canvas, [draggable=true], [role=slider], dialog, .menu')) return;
+      if (e.clientX < r.left + r.width * .15 || e.clientX > r.right - r.width * .15 || e.clientY < r.top + r.height * .3 || e.clientY > r.bottom) return;
+      grab(e);
+      const click = (c: Event) => { if (swung.current) { c.preventDefault(); c.stopPropagation(); swung.current = false; } };
+      document.addEventListener('pointerup', () => { document.addEventListener('click', click, true); setTimeout(() => document.removeEventListener('click', click, true), 60); }, { once: true });
+    };
+    document.addEventListener('pointerdown', down);
+    return () => document.removeEventListener('pointerdown', down);
+  }, [inWay, away]);
 
   const poke = () => {
     if (swung.current) { swung.current = false; return; }
