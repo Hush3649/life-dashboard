@@ -25,12 +25,12 @@ export const ticks = (lo: number, hi: number, want = 4): number[] => {
   for (let v = Math.floor(lo / step) * step; v < hi + step - 1e-6; v += step) out.push(v);
   return out;
 };
-const H = 220, TOP = 14, LEFT = 58, BOTTOM = 26;
+const FULL = 220, H = FULL, TOP = 14, LEFT = 58, BOTTOM = 26;
 const Key = ({ items }: { items: { name: string; cls: string }[] }) => <p class="chart-key">{items.map(i => <span key={i.name}><i class={i.cls} />{i.name}</span>)}</p>;
 
 export interface Line { name: string; points: Pence[] }
 /** Money over time. Stepped, because a balance jumps on the day something happens. The first line is the main one. */
-export const LineChart = ({ lines, label, x, xFull, marks = [], stepped = true }: { lines: Line[]; label: string; x: (i: number) => string; xFull?: (i: number) => string; marks?: { at: number; name: string }[]; stepped?: boolean }) => {
+export const LineChart = ({ lines, label, x, xFull, marks = [], stepped = true, height: H = FULL }: { lines: Line[]; label: string; x: (i: number) => string; xFull?: (i: number) => string; marks?: { at: number; name: string }[]; stepped?: boolean; height?: number }) => {
   const [ref, w] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const n = Math.max(...lines.map(l => l.points.length));
@@ -54,7 +54,7 @@ export const LineChart = ({ lines, label, x, xFull, marks = [], stepped = true }
   return (
     <figure class="chart">
       {lines.length > 1 && <Key items={lines.map((l, i) => ({ name: l.name, cls: i ? 'line-2' : 'line-1' }))} />}
-      <div class="plot" ref={ref} tabIndex={0} role="group" aria-label={`${label}. Use the left and right arrow keys to read it.`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)}>
+      <div class="plot" style={{ height: `${H}px` }} ref={ref} tabIndex={0} role="group" aria-label={`${label}. Use the left and right arrow keys to read it.`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)}>
         {w > 0 && (
           <svg width={w} height={H} aria-hidden="true">
             {ys.map(v => <g key={v}><line class={v === 0 ? 'axis' : 'grid'} x1={LEFT} x2={w - 10} y1={Math.round(py(v)) + 0.5} y2={Math.round(py(v)) + 0.5} /><text x={LEFT - 8} y={py(v) + 4} text-anchor="end">{pounds(v)}</text></g>)}
@@ -77,10 +77,10 @@ export const LineChart = ({ lines, label, x, xFull, marks = [], stepped = true }
     </figure>
   );
 };
-export const BalanceChart = ({ from, lines, marks, label }: { from: Day; lines: Line[]; marks?: { at: number; name: string }[]; label: string }) => {
+export const BalanceChart = ({ from, lines, marks, label, height }: { height?: number; from: Day; lines: Line[]; marks?: { at: number; name: string }[]; label: string }) => {
   const day = (i: number) => { const d = fromDay(from); d.setDate(d.getDate() + i); return d; };
   const iso = (i: number) => { const d = day(i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  return <LineChart lines={lines} marks={marks} label={label} x={i => fmtShort(iso(i))} xFull={i => fmtFull(iso(i))} />;
+  return <LineChart height={height} lines={lines} marks={marks} label={label} x={i => fmtShort(iso(i))} xFull={i => fmtFull(iso(i))} />;
 };
 
 export interface Bar { label: string; full: string; in: Pence; out: Pence; note?: string }
