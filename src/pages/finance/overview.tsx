@@ -6,11 +6,13 @@ import { confirmBox, Field, Segmented, toastDeleted } from '../../core/ui';
 import { Icon } from '../../core/icons';
 import { Parts } from '../../core/Parts';
 import type { Rec } from '../../core/store';
-import { accounts, balanceOf, between, entries, fin, importsDone, inBillsPots, isBillsPot, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
+import { accounts, balanceOf, between, entries, fin, goals, goalSaved, importsDone, inBillsPots, isBillsPot, knownTo, mainPay, putBy, setFin, spendable, staleDays, totals, txs, payPlan, type Account } from './data';
 import { afterNextMonth, byCategory, everyday, forecast, history, nextSubRenewals, safeToSpend, tips } from './sums';
 import { money, pounds, type Pence } from './money';
 import { payDates, periodAt } from './pay';
 import { Card, FormDialog, importing, MoneyField, RowTools, tab, type TabId } from './parts';
+import { Glance } from '../goals/Glance';
+import { moneyGoals } from './life-goals';
 import { openIncome } from './earnings';
 import { BalanceChart, InOutChart } from './charts';
 
@@ -73,6 +75,10 @@ export const Overview = () => {
   const row = (a: Rec<Account>) => <li class="line" key={a.id}><button type="button" title={`Up to ${fmtShort(knownTo(a))}`} onClick={() => setEditing(a)}><span>{a.data.name}{isBillsPot(a) ? <small class="tag">Bills</small> : a.data.type === 'everyday' && <small class="tag">Everyday</small>}</span><b>{money(balanceOf(a))}</b></button><RowTools name={a.data.name} edit={() => setEditing(a)} remove={() => void removeAccount(a)} /></li>;
   const after = accounts.all.length ? afterNextMonth(t) : null, hasBalance = accounts.all.length > 0;
   const cats = byCategory(t, mode, period.from === current.from ? 0 : 1).filter(c => c.spent > 0).slice(0, 5), most = Math.max(1, ...cats.map(c => c.spent));
+  const saving = [
+    ...goals.all.filter(g => goalSaved(g) < g.data.target).map(g => ({ id: g.id, title: g.data.name, at: Math.max(0, goalSaved(g) / g.data.target), line: `${money(goalSaved(g))} of ${money(g.data.target)}`, to: g.data.by })),
+    ...moneyGoals().filter(g => !g.saving && !(g.target && (g.saved ?? 0) >= g.target)).map(g => ({ id: g.id, title: g.title, at: g.target ? Math.max(0, (g.saved ?? 0) / g.target) : 0, line: g.target ? `${money(g.saved ?? 0)} of ${money(g.target)}` : 'No amount set yet', to: g.by })),
+  ];
   const open = (id: TabId) => { tab.value = id; document.querySelector('main')?.scrollTo({ top: 0 }); };
   return (
     <>
@@ -86,6 +92,8 @@ export const Overview = () => {
       {stale !== null && stale > 7 && <p class="notice">Your balance was last updated {stale} days ago, so these numbers may be off. <button type="button" class="link" onClick={() => { importing.value = true; }}>Import a statement</button>{importsDone().length === 0 && accounts.all[0] && <> or <button type="button" class="link" onClick={() => setEditing(accounts.all[0])}>type the balance</button></>}</p>}
       <Parts page="finance:overview" list={[
       said.length > 0 && { id: 'tips', title: 'Worth knowing', el: <ul class="tips ov-tips">{said.map(s => <li key={s.id}><button type="button" onClick={() => (s.page ? go(s.page) : (tab.value = (s.tab ?? 'overview') as TabId))}><Icon of="right" size={12} /><span>{s.text}</span></button></li>)}</ul> },
+
+      saving.length > 0 && { id: 'goals', title: 'What you are saving for', head: true, action: <button type="button" class="link" onClick={() => open('savings')}>See them all</button>, el: <section class="card goals-here"><ul>{saving.slice(0, 6).map(g => <li key={g.id}><button type="button" class="goal-open" onClick={() => go('finance', g.id)}><Glance at={g.at} title={g.title} line={g.line} to={g.to} /></button></li>)}</ul></section> },
 
       { id: 'soon', title: 'Coming up', head: true, el: <div class="ov-row">
         {soon.length > 0 && <Card title="Going out soon" action={<button type="button" class="link" onClick={() => go('subscriptions')}>All</button>}>

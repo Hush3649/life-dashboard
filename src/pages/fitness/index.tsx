@@ -17,6 +17,7 @@ import {
 import { EnergyCard, EnergyDays, ProfileForm, WeightForecast } from './calories';
 import { addExamples, exampleRecords, removeExamples } from './examples';
 import { blankSession, blankWorkout, DayForm, FoodForm, GoalForm, ImportForm, PlanForm, QUALITY, sessionFrom, SessionForm, sessionLine, SleepForm, TargetForm, WorkoutForm } from './forms';
+import { GoalsHere } from '../goals/Glance';
 import { currentValue, liftPoints, outlook, progress, show, smooth, weightPoints } from './goals';
 import { activePlans, allTips, applyTip, isEmpty, kcalFor, liveSessions, log, matches, putAside, sessionDone, toggleSession, watch } from './live';
 import { offDays } from './nights';
@@ -255,6 +256,7 @@ const GoalsTab = ({ open, flash }: P) => {
       <div class="buttons"><button type="button" class="btn primary" onClick={() => open({ f: 'goal' })}><Icon of="plus" size={12} />New goal</button></div>
       {!all.length && <Empty title="No fitness goals yet"><p>Set one and it tracks itself from what you log, with an honest idea of how long it takes.</p></Empty>}
       <div class="cards">{todo.map(g => <GoalCard key={g.id} g={g} open={open} flash={flash === g.id} />)}</div>
+      <GoalsHere page="fitness" />
       {done.length > 0 && <><h2>Reached</h2><div class="cards">{done.map(g => <GoalCard key={g.id} g={g} open={open} flash={flash === g.id} />)}</div></>}
     </>
   );

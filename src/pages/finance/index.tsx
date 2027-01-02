@@ -24,7 +24,7 @@ import { financeAnswers } from './answers';
 import './finance.css';
 
 const TABS: [TabId, string][] = [['overview', 'Overview'], ['expenses', 'Spending'], ['savings', 'Save'], ['plan', 'Ahead'], ['earnings', 'Pay and debts']];
-const TAB_OF: Record<string, TabId> = { 'fin-income': 'earnings', 'fin-transaction': 'expenses', 'fin-goal': 'savings', 'fin-debt': 'earnings', 'fin-planned': 'plan', 'fin-scenario': 'plan' };
+const TAB_OF: Record<string, TabId> = { 'fin-income': 'earnings', 'fin-transaction': 'expenses', 'fin-goal': 'savings', goal: 'savings', 'fin-debt': 'earnings', 'fin-planned': 'plan', 'fin-scenario': 'plan' };
 
 const Page = () => {
   const [tx, setTx] = useState<Rec<Tx> | 'new' | null>(null);

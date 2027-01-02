@@ -57,7 +57,7 @@ try {
   await fill('Start', day(-60));
   await fill('Target date', day(120));
   await click('Save');
-  await click('Plan the path');
+  await page.click('.path-flip'); await wait(90);
   for (const [m, d] of [['Update the CV', -20], ['Finish the leadership course', 25], ['Apply for three roles', 70]]) {
     await fill('New milestone for', m);
     await fill('Due date for the new milestone', day(d));
@@ -73,11 +73,9 @@ try {
   await click('Save');
   await page.click('.stop-panel .steps input');
   await wait(80);
-  assert(await has('.path-flip', '1 of 3 milestones, 50%'), 'steps count towards progress');
+  assert(await has('.goal-facts', '1 of 3 milestones') && await has('.goal-ring', '50%'), 'steps count towards progress');
   await page.click('.feel-pips button:nth-child(4)');
-  assert(await has('.big-goal .days-left', '120days to go'), 'a goal with an end date counts down');
-  const [w, full] = await page.$eval('.goal-parts', e => [...e.querySelectorAll('b')].reduce((n, b) => [n[0] + b.offsetWidth, n[1] + b.parentElement.clientWidth], [0, 0]));
-  assert(Math.abs(w / full - 0.5) < 0.03 && await page.$eval('.goal-parts', e => e.offsetHeight < 20), 'the bar is half full');
+  assert(await has('.big-goal .days-left', '120 days to go'), 'a goal with an end date counts down');
   await shot('area-path');
   await click('Timeline');
   assert.equal((await page.$$('.gantt-stop')).length, 3);
@@ -134,11 +132,17 @@ try {
   await fill('Target date', day(-1));
   await fill('Start', day(-50));
   await click('Save');
+  assert.deepEqual(await texts('.goal-tabs [role=tab]'), ['All 2', 'Career 1', 'No area 1']);
+  await click('Career 1');
+  assert.deepEqual(await texts('.goals .goal-title'), ['Move into a senior role'], 'a tab shows only its area');
+  await click('No area 1');
+  await page.click('.path-flip'); await wait(90);
   await click('Done: Run a half marathon');
   assert.equal(await total(), 200);
   assert(await has('.level', 'Level 2'));
   await shot('goals');
-  await click('Move into a senior role');
+  await click('More for Move into a senior role');
+  await click('Edit');
   await click('Cancel');
 
   // Dates reach the calendar, and a milestone there opens its goal.
@@ -226,7 +230,7 @@ try {
     }
   }
   await click('Career');
-  await click('1 of 3 milestones, 50%');
+  await page.click('.path-flip'); await wait(90);
   await page.evaluate(() => document.querySelector('.big-goal').scrollIntoView());
   await shot('phone-path');
   await page.evaluate(() => document.querySelector('main').scrollTo(0, 0));
